@@ -23,6 +23,13 @@ export const queryKeys = {
     all: ['bots'] as const,
     skill: (botId: string | null | undefined) =>
       ['bots', botId, 'skill'] as const,
+    lifecycle: (botId: string | null | undefined, asof?: string | null) =>
+      ['bots', botId, 'lifecycle', asof ?? null] as const,
+  },
+  users: {
+    all: ['users'] as const,
+    lifecycle: (userId: string | null | undefined, asof?: string | null) =>
+      ['users', userId, 'lifecycle', asof ?? null] as const,
   },
   fleet: {
     all: ['fleet'] as const,

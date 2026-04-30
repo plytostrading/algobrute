@@ -1341,3 +1341,67 @@ export interface PassportPromotionResponse {
   /** Full StrategyPassport serialized to JSON */
   passport_json: string;
 }
+
+// ---------------------------------------------------------------------------
+// Qualification lifecycle (Lane 3A backend — algobrute-engine commit adeecb4)
+//
+// Mirrors algobrute.services.lifecycle_summary.BotLifecycleSummary.
+// Source contract: docs/devplan/qualification-lifecycle/FRONTEND_CONTRACT.md
+// ---------------------------------------------------------------------------
+
+/** A single regime's qualification level on a passport. */
+export type PassportQualificationLevel =
+  | 'unqualified'
+  | 'backfill_diffuse'
+  | 'provisional'
+  | 'qualified';
+
+/** Active monitoring/trading mode of the strategy harness. */
+export type HarnessMode = 'dormant' | 'observing' | 'active';
+
+/**
+ * Customer-facing display copy attached to a qualification level or
+ * harness mode by the backend service.  Keeps the UI free of any
+ * lifecycle-state-to-copy mapping logic — the backend owns the wording.
+ */
+export interface QualificationDisplay {
+  /** e.g. "Active", "Setting up", "Learning" */
+  short_label: string;
+  /** 1-2 sentence customer-facing explanation */
+  caption: string;
+  /** null when nothing actionable */
+  suggested_action: string | null;
+  is_actionable: boolean;
+}
+
+/**
+ * GET /api/v1/bots/{bot_id}/lifecycle?asof=YYYY-MM-DD response shape.
+ * Also returned as ``BotLifecycleSummary[]`` by the per-user variant
+ * ``GET /api/v1/users/{user_id}/lifecycle?asof=YYYY-MM-DD``.
+ */
+export interface BotLifecycleSummary {
+  /** Bot UUID */
+  bot_id: string;
+  /** Passport UUID feeding the bot */
+  passport_id: string;
+
+  overall_level: PassportQualificationLevel;
+  harness_mode: HarnessMode;
+
+  overall_display: QualificationDisplay;
+  mode_display: QualificationDisplay;
+
+  /** Regime name -> qualification level (e.g. "NORMAL" -> "qualified") */
+  per_regime_levels: Record<string, PassportQualificationLevel>;
+  /** Regime name -> short customer-facing label (matches overall_display.short_label vocabulary) */
+  per_regime_short_labels: Record<string, string>;
+  /** e.g. "Active in NORMAL.  Setting up in CRISIS." */
+  capability_phrase: string;
+
+  /** Regime names that have decayed past their freshness window. */
+  expired_regimes: string[];
+  /** Regime names approaching decay (warning-only, still qualified). */
+  warning_regimes: string[];
+  /** null when the passport has no usable creation timestamp. */
+  passport_age_days: number | null;
+}

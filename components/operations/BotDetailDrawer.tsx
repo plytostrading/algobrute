@@ -30,6 +30,7 @@ import { getBotStateLabel } from '@/lib/regimeLabel';
 import { formatCurrency } from '@/utils/formatters';
 import { toast } from 'sonner';
 import BotActivityMonitor from '@/components/operations/BotActivityMonitor';
+import LifecyclePanel from '@/components/operations/LifecyclePanel';
 import StrategyDNA from '@/components/portfolio/StrategyDNA';
 import { useBacktestList } from '@/hooks/useBacktestWorkflow';
 import type { BotSnapshot, BotState, BacktestJobSummary } from '@/types/api';
@@ -235,6 +236,17 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                     Strategy DNA
                   </h3>
                   <StrategyDNA jobId={dnaJobId} compact />
+                </section>
+
+                {/* ── Qualification lifecycle (Lane 3B) ── */}
+                <section>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                    Lifecycle
+                  </h3>
+                  <LifecyclePanel
+                    botId={bot.bot_id}
+                    headerLabel={getBotIdentifier(bot)}
+                  />
                 </section>
 
                 {/* ── Monitoring indicators ── */}
