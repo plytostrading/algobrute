@@ -15,7 +15,8 @@
     "test:e2e:smoke": "playwright test e2e/smoke.spec.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "chromatic": "chromatic --exit-zero-on-changes"
+    "chromatic": "chromatic --exit-zero-on-changes",
+    "test:e2e:lifecycle": "playwright test e2e/lifecycle.spec.ts"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.4",
