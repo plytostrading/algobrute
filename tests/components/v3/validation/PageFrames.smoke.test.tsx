@@ -17,6 +17,6 @@ describe('PageFrames smoke', () => {
   });
   it('NotYetValidatedFrame renders the empty-state message', () => {
     render(<NotYetValidatedFrame passportId="pid-1" />);
-    expect(screen.getByText(/not yet validated/i)).toBeInTheDocument();
+    expect(screen.getByText(/has not yet been validated/i)).toBeInTheDocument();
   });
 });
