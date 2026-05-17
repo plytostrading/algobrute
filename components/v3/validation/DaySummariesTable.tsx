@@ -8,7 +8,10 @@ export function DaySummariesTable({ className }: { className?: string }) {
   const currentRowRef = useRef<HTMLTableRowElement | null>(null);
 
   useEffect(() => {
-    currentRowRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const node = currentRowRef.current;
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }, [scrubberPos]);
 
   return (
