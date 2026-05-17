@@ -14,6 +14,7 @@ import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetWeather } from '@/hooks/useFleetWeather';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
 import { useFleetCorrelation } from '@/hooks/useFleetCorrelation';
+import EmptyFleetState from '@/components/EmptyFleetState';
 import type { BotSnapshot } from '@/types/api';
 
 // ---------------------------------------------------------------------------
@@ -81,6 +82,28 @@ export default function OperationsPage() {
   }
 
   const bots = sortBots(fleetState?.bot_snapshots ?? []);
+
+  // Empty-fleet short-circuit: fleetState is authoritative ("always 200" even
+  // for new users with no bots). When the fleet is empty, every downstream
+  // panel here (weather, correlation, sizer, analytics sidebar) has nothing
+  // to show — render the empty-state CTA instead of an unhelpful operations
+  // skeleton.
+  if (fleetState && fleetState.n_bots === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">Operations</h2>
+          <p className="text-sm text-muted-foreground">
+            Monitor and manage your live trading fleet
+          </p>
+        </div>
+        <EmptyFleetState
+          title="No bots deployed"
+          body="Once a bot is live, this page becomes your operations console — bot status, recommendations, correlation alerts, and posterior-sizer canary monitoring."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

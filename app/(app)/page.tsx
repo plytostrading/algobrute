@@ -22,9 +22,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
 import { useFleetNarrative } from '@/hooks/useFleetNarrative';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
+import { useFleetState } from '@/hooks/useFleetState';
 import { useBots } from '@/hooks/useBots';
 import { useUserProfile } from '@/hooks/useUserProfile';
 import { useFleetBenchmark } from '@/hooks/useFleetBenchmark';
+import EmptyFleetState from '@/components/EmptyFleetState';
 import { weatherScoreToGrade } from '@/lib/colors';
 import type { FleetWeatherReport, FleetNarrative, Recommendation } from '@/types/api';
 import type {
@@ -136,6 +138,7 @@ export default function CommandCenter() {
   const { data: narrative } = useFleetNarrative();
   const { data: recommendations } = useFleetRecommendations();
   const { data: bots } = useBots();
+  const { data: fleetState } = useFleetState();
   const { data: profile } = useUserProfile();
   const { data: benchmarkData } = useFleetBenchmark();
 
@@ -222,7 +225,17 @@ export default function CommandCenter() {
     );
   }
 
-  // Error / backend offline state
+  // Empty-fleet short-circuit: fleetState always returns 200 (even with no
+  // bots), so n_bots === 0 is the authoritative "user has nothing deployed"
+  // signal. Other fleet endpoints (weather, narrative, benchmark) legitimately
+  // 404 in this state — short-circuit here so we don't misreport "backend
+  // down" to first-time users.
+  if (fleetState && fleetState.n_bots === 0) {
+    return <EmptyFleetState />;
+  }
+
+  // Error / backend offline state — only reached when fleet has bots but
+  // aggregate endpoints failed for non-emptiness reasons.
   if (!weather || !riskIntelligence) {
     return (
       <div className="flex items-center justify-center h-40">

@@ -11,6 +11,7 @@ import FleetSensitivityPanel from '@/components/portfolio/FleetSensitivityPanel'
 import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
 import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
+import EmptyFleetState from '@/components/EmptyFleetState';
 import type { RegimeType } from '@/types';
 
 export default function PortfolioPage() {
@@ -38,6 +39,19 @@ export default function PortfolioPage() {
         <Skeleton className="h-80 rounded-xl" />
         <Skeleton className="h-32 rounded-xl" />
       </div>
+    );
+  }
+
+  // Empty-fleet short-circuit: fleetState is the authoritative empty signal
+  // (always returns 200 even for new users). Other endpoints (weather,
+  // narrative, benchmark) legitimately 404 here; rendering "backend down"
+  // for what is actually a no-bots-yet state misled first-time users.
+  if (fleetState && fleetState.n_bots === 0) {
+    return (
+      <EmptyFleetState
+        title="No portfolio yet"
+        body="Deploy your first bot to populate fleet weather, holdings breakdown, correlation matrix, and sensitivity analysis."
+      />
     );
   }
 
