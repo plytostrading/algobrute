@@ -94,6 +94,14 @@ export default function StrategyLifecyclePage() {
   return (
     <div className="flex flex-col gap-4" data-testid="strategy-page">
       <StrategyHeader view={data} />
+      <div className="flex justify-end" data-testid="strategy-actions">
+        <Link
+          href={`/v3/validation/${passportId}`}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          View validation replay →
+        </Link>
+      </div>
       <div className="flex flex-col gap-3" data-testid="strategy-timeline">
         <OriginationStageCard view={data} />
         <LightBacktestStageCard view={data} />
