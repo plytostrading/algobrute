@@ -24,7 +24,7 @@ export default function RootLayout({
           id="theme-init"
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var m=localStorage.getItem('color-mode');document.documentElement.classList.toggle('dark',m==='dark');document.documentElement.classList.toggle('light',m!=='dark');}catch(e){document.documentElement.classList.add('light');}})();`,
+            __html: `(function(){try{var m=localStorage.getItem('color-mode');document.documentElement.classList.toggle('dark',m!=='light');document.documentElement.classList.toggle('light',m==='light');}catch(e){document.documentElement.classList.add('dark');}})();`,
           }}
         />
         <GoogleAuthProvider>
