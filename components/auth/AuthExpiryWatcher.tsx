@@ -17,12 +17,21 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/store/AuthContext';
 
+const AUTH_BYPASS_ACTIVE =
+  process.env.NEXT_PUBLIC_AUTH_BYPASS_DEV === 'true' &&
+  process.env.NODE_ENV === 'development';
+
 export default function AuthExpiryWatcher() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { logout } = useAuth();
 
   useEffect(() => {
+    if (AUTH_BYPASS_ACTIVE) {
+      // Dev bypass — 401s from upstream API calls are expected (no real session).
+      // Do not redirect to /login; let the UI render in its no-auth state.
+      return;
+    }
     const handleExpiry = () => {
       void logout().finally(() => {
         queryClient.clear();
