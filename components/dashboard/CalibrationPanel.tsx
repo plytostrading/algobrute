@@ -90,7 +90,7 @@ function Body({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b text-xs uppercase tracking-wide text-text-2">
               <th className="px-2 py-2 text-left font-medium">Bot</th>
               <th className="px-2 py-2 text-left font-medium">Trust</th>
               <th className="px-2 py-2 text-right font-medium">Trades</th>
@@ -133,7 +133,7 @@ function Row({ row: r }: { row: BotCalibrationRow }) {
     <tr className="border-b last:border-0">
       <td className="px-2 py-2">
         <div className="font-mono text-xs">{r.ticker}</div>
-        <div className="text-[10px] text-muted-foreground">{r.strategy_id}</div>
+        <div className="text-[10px] text-text-2">{r.strategy_id}</div>
       </td>
       <td className="px-2 py-2">
         <TrustBadge band={r.trust_band} />
@@ -150,7 +150,7 @@ function Row({ row: r }: { row: BotCalibrationRow }) {
       <td
         className={`px-2 py-2 text-right font-mono text-xs ${
           r.sharpe_delta === null
-            ? 'text-muted-foreground'
+            ? 'text-text-2'
             : drift
               ? 'text-destructive'
               : r.sharpe_delta >= 0
@@ -173,7 +173,7 @@ function Row({ row: r }: { row: BotCalibrationRow }) {
           ? r.realized_slippage_bps_mean.toFixed(1)
           : '—'}
         {r.breakeven_slippage_bps !== null && (
-          <span className="ml-1 text-[10px] text-muted-foreground">
+          <span className="ml-1 text-[10px] text-text-2">
             / be {r.breakeven_slippage_bps.toFixed(0)}
           </span>
         )}
@@ -208,7 +208,7 @@ function TrustBadge({ band }: { band: BotCalibrationRow['trust_band'] }) {
     );
   }
   return (
-    <Badge variant="outline" className="gap-1 text-[10px] text-muted-foreground">
+    <Badge variant="outline" className="gap-1 text-[10px] text-text-2">
       <Clock className="h-3 w-3" />
       No evidence
     </Badge>
@@ -234,11 +234,11 @@ function Stat({
         : 'text-text';
   return (
     <div className="rounded-lg border bg-surface p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-xs font-medium uppercase tracking-wide text-text-2">
         {label}
       </div>
       <div className={`mt-2 text-2xl font-semibold ${toneClass}`}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+      <div className="mt-1 text-xs text-text-2">{sub}</div>
     </div>
   );
 }
@@ -246,9 +246,9 @@ function Stat({
 function Empty() {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-10 text-center">
-      <Gauge className="h-6 w-6 text-muted-foreground" />
+      <Gauge className="h-6 w-6 text-text-2" />
       <div className="text-sm font-medium">No bots tracked yet</div>
-      <div className="max-w-sm text-xs text-muted-foreground">
+      <div className="max-w-sm text-xs text-text-2">
         Once you deploy bots — demo or passport-backed — this panel will
         disclose how their live performance tracks against the predictions
         in their backtest passports.

@@ -67,7 +67,7 @@ export function LorenzCurve({
 
   if (points.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-48 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: no positive contributions` : 'No data'}
       </div>
     );
@@ -79,11 +79,11 @@ export function LorenzCurve({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between">
         {title && (
-          <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
             {title}
           </div>
         )}
-        <div className="text-[11px] text-muted-foreground">
+        <div className="text-[11px] text-text-2">
           Gini ={' '}
           <span className="font-mono font-semibold text-text">
             {gini.toFixed(2)}

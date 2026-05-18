@@ -46,7 +46,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
         <Badge variant={stateColors.badgeVariant} className="text-[10px] h-5 shrink-0">
           {stateColors.label}
         </Badge>
-        <span className="font-mono-data text-xs text-muted-foreground truncate">{displayId}</span>
+        <span className="font-mono-data text-xs text-text-2 truncate">{displayId}</span>
       </div>
 
       {/* Drift / rediscovery icons — shown only when true */}
@@ -70,7 +70,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
           {plPositive ? '+' : ''}
           {formatCurrencyCompact(bot.unrealized_pnl)}
         </p>
-        <p className="font-mono-data text-[10px] text-muted-foreground mt-0.5 leading-none">
+        <p className="font-mono-data text-[10px] text-text-2 mt-0.5 leading-none">
           {formatCurrencyCompact(bot.current_capital)}
         </p>
       </div>

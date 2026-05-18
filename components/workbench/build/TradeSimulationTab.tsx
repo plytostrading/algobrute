@@ -45,7 +45,7 @@ export default function TradeSimulationTab({
             </div>
             <div>
               <CardTitle className="text-sm font-medium">Trade Simulation Workspace</CardTitle>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-text-2">
                 Load a completed backtest, launch or pin a validation run, and inspect the full
                 holdout replay with the saved discovery baseline.
               </p>
@@ -54,7 +54,7 @@ export default function TradeSimulationTab({
         </CardHeader>
         <CardContent className="grid gap-3 lg:grid-cols-[minmax(0,360px)_1fr]">
           <div className="grid gap-1.5">
-            <p className="text-[11px] font-medium text-muted-foreground">Saved backtest</p>
+            <p className="text-[11px] font-medium text-text-2">Saved backtest</p>
             <Select
               value={selectedSavedBacktest?.job_id ?? undefined}
               onValueChange={(jobId) => {
@@ -82,7 +82,7 @@ export default function TradeSimulationTab({
               </SelectContent>
             </Select>
           </div>
-          <div className="rounded-md border bg-muted/10 p-3 text-xs text-muted-foreground">
+          <div className="rounded-md border bg-muted/10 p-3 text-xs text-text-2">
             {selectedSavedBacktest ? (
               <>
                 <p className="font-medium text-text">

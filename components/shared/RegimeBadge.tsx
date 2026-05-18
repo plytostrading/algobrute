@@ -68,7 +68,7 @@ const TRANSITION_DISPLAY: Record<
 > = {
   stable: {
     label: '\u2014 Stable',
-    textClass: 'text-muted-foreground',
+    textClass: 'text-text-2',
   },
   early_warning: {
     label: '\u26A0 Early Warning',

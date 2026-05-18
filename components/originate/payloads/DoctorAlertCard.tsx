@@ -140,12 +140,12 @@ export default function DoctorAlertCard({ payload }: DoctorAlertCardProps) {
         {payload.message ? (
           <p data-testid="doctor-message">{payload.message}</p>
         ) : (
-          <p className="text-muted-foreground italic">
+          <p className="text-text-2 italic">
             No additional message supplied.
           </p>
         )}
         {payload.detector_evidence_count > 0 && (
-          <p className="text-[10px] mt-1 flex items-center gap-1 text-muted-foreground">
+          <p className="text-[10px] mt-1 flex items-center gap-1 text-text-2">
             <CheckCircle2 className="h-3 w-3" />
             {payload.detector_evidence_count} failure-mode detector
             {payload.detector_evidence_count === 1 ? '' : 's'} fired

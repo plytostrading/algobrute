@@ -82,7 +82,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-4 py-16">
-          <p className="text-sm text-muted-foreground">Select a completed backtest above to view analytics.</p>
+          <p className="text-sm text-text-2">Select a completed backtest above to view analytics.</p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
             Run a backtest in the Workbench →
           </Link>
@@ -97,7 +97,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
           <p className="text-sm text-destructive">{detail}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             Select another completed backtest from the selector, or rerun this backtest.
           </p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
@@ -156,7 +156,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
         {perfRow1.map((m) => (
           <Card key={m.label} className="gap-1 py-3">
             <CardHeader className="pb-0">
-              <CardTitle className="text-xs font-medium text-muted-foreground">{m.label}</CardTitle>
+              <CardTitle className="text-xs font-medium text-text-2">{m.label}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               {loading ? <Skeleton className="h-7 w-20" /> : <span className={`font-mono-data text-xl font-bold ${m.color}`}>{m.value}</span>}
@@ -169,7 +169,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
         {perfRow2.map((m) => (
           <Card key={m.label} className="gap-1 py-3">
             <CardHeader className="pb-0">
-              <CardTitle className="text-xs font-medium text-muted-foreground">{m.label}</CardTitle>
+              <CardTitle className="text-xs font-medium text-text-2">{m.label}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               {loading ? <Skeleton className="h-7 w-20" /> : <span className={`font-mono-data text-xl font-bold ${m.color}`}>{m.value}</span>}
@@ -188,7 +188,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
             <div className="h-[240px]">
               {monthlyReturns.length === 0 ? (
                 <div className="text-center pt-10">
-                  <p className="text-xs text-muted-foreground">No closed trades found for this backtest yet.</p>
+                  <p className="text-xs text-text-2">No closed trades found for this backtest yet.</p>
                   <Link href="/workbench" className="text-[11px] text-primary underline-offset-4 hover:underline">
                     Rerun backtest with a wider date range →
                   </Link>
@@ -224,7 +224,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
             <div className="h-[240px]">
               {cumulativeReturns.length === 0 ? (
                 <div className="text-center pt-10">
-                  <p className="text-xs text-muted-foreground">No cumulative series available yet.</p>
+                  <p className="text-xs text-text-2">No cumulative series available yet.</p>
                   <Link href="/workbench" className="text-[11px] text-primary underline-offset-4 hover:underline">
                     Run or rerun backtest →
                   </Link>
@@ -275,7 +275,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
           <div className="grid grid-cols-5 gap-4">
             {distMetrics.map((m) => (
               <div key={m.label}>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{m.label}</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">{m.label}</span>
                 {loading ? <Skeleton className="h-6 w-16 mt-1" /> : <span className="font-mono-data text-base font-bold">{m.value}</span>}
               </div>
             ))}

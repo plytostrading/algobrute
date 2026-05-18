@@ -87,20 +87,20 @@ function statusStyle(status: StageStatus): StatusStyle {
     case 'skipped':
       return {
         Icon: Circle,
-        iconClass: 'text-muted-foreground/60',
+        iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-muted text-muted-foreground border-border',
+        pillClass: 'bg-muted text-text-2 border-border',
         defaultLabel: 'Skipped',
       };
     case 'pending':
     default:
       return {
         Icon: Clock,
-        iconClass: 'text-muted-foreground/60',
+        iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-muted text-muted-foreground border-border',
+        pillClass: 'bg-muted text-text-2 border-border',
         defaultLabel: 'Pending',
       };
   }
@@ -137,14 +137,14 @@ export default function StageCard({
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold leading-tight">
                   {stageNumber !== undefined && (
-                    <span className="mr-1.5 text-xs text-muted-foreground font-mono">
+                    <span className="mr-1.5 text-xs text-text-2 font-mono">
                       {stageNumber}.
                     </span>
                   )}
                   {title}
                 </h3>
                 {subtitle && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+                  <p className="mt-0.5 text-xs text-text-2">{subtitle}</p>
                 )}
               </div>
               <Badge

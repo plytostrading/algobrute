@@ -212,7 +212,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
       {/* Grouped bot outcome violins with selector */}
       <div className="rounded-md border bg-surface/40 p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
             Bot outcomes by{' '}
             <select
               value={groupBy}
@@ -225,7 +225,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
               <option value="intervention">intervention profile</option>
             </select>
           </div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-[11px] text-text-2">
             Switching the grouping dimension reveals different structure.
           </div>
         </div>
@@ -241,7 +241,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="rounded-md border bg-surface/40 p-3">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-text-2">
             Holding-period outcomes
           </div>
           <HoldingPeriodSmallMultiples wins={holdingValues.wins} losses={holdingValues.losses} />
@@ -279,7 +279,7 @@ function HoldingPeriodSmallMultiples({ wins, losses }: { wins: number[]; losses:
 
   return (
     <div className="space-y-2">
-      <div className="text-[11px] text-muted-foreground">
+      <div className="text-[11px] text-text-2">
         Winners (green) vs losers (red) across holding durations — does
         the platform tend to close losers faster and let winners run?
       </div>
@@ -320,7 +320,7 @@ function HoldingPeriodSmallMultiples({ wins, losses }: { wins: number[]; losses:
             />
           ))}
         </svg>
-        <div className="mt-1 flex justify-between text-[9px] text-muted-foreground">
+        <div className="mt-1 flex justify-between text-[9px] text-text-2">
           <span>0d</span>
           <span>{Math.round(maxVal / 2)}d</span>
           <span>{maxVal}d</span>

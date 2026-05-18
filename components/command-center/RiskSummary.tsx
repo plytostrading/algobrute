@@ -67,14 +67,14 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-sm font-semibold capitalize">{risk.weather.condition}</span>
-                <span className="text-xs text-muted-foreground">· Risk level: {risk.weather.riskLevel}</span>
+                <span className="text-xs text-text-2">· Risk level: {risk.weather.riskLevel}</span>
                 {weatherTimestamp && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-2">
                     · Updated {formatRelativeTimeFromISOString(weatherTimestamp)}
                   </span>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">{risk.weather.narrative}</p>
+              <p className="text-sm text-text-2 leading-relaxed">{risk.weather.narrative}</p>
             </div>
           </div>
         </CardContent>
@@ -104,7 +104,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
                 <div key={item.label}>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-xs font-medium">{item.label}</span>
-                    <span className="font-mono-data text-xs text-muted-foreground">
+                    <span className="font-mono-data text-xs text-text-2">
                       {item.current}{item.unit} / {item.limit}{item.unit}
                     </span>
                   </div>
@@ -120,7 +120,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold">{topRec.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{topRec.description}</p>
+                  <p className="text-xs text-text-2 mt-0.5 line-clamp-1">{topRec.description}</p>
                 </div>
                 <RecommendationActionButton
                   recommendationType={topRec.recommendationType ?? toRecommendationType(topRec.type)}

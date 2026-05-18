@@ -85,7 +85,7 @@ export default function BacktestProgressStepper({
       <div className="flex flex-col gap-3 py-1">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">Queued — waiting for worker…</span>
-          <span className="text-xs tabular-nums text-muted-foreground">0%</span>
+          <span className="text-xs tabular-nums text-text-2">0%</span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
@@ -93,7 +93,7 @@ export default function BacktestProgressStepper({
             style={{ width: '0%' }}
           />
         </div>
-        <div className="mt-1 flex items-center gap-2 text-muted-foreground">
+        <div className="mt-1 flex items-center gap-2 text-text-2">
           <Clock className="h-4 w-4 shrink-0 animate-pulse" />
           <span className="text-xs">
             Your backtest is queued and will start shortly.
@@ -116,7 +116,7 @@ export default function BacktestProgressStepper({
       {/* Header row: label + percentage */}
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Running backtest…</span>
-        <span className="text-xs tabular-nums text-muted-foreground">
+        <span className="text-xs tabular-nums text-text-2">
           {Math.round(displayPct)}%
         </span>
       </div>
@@ -143,15 +143,15 @@ export default function BacktestProgressStepper({
               ) : isCurrent ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
               ) : (
-                <Circle className="h-4 w-4 shrink-0 text-muted-foreground/30" />
+                <Circle className="h-4 w-4 shrink-0 text-text-2/30" />
               )}
               <span
                 className={
                   isCompleted
-                    ? 'text-xs text-muted-foreground line-through'
+                    ? 'text-xs text-text-2 line-through'
                     : isCurrent
                       ? 'text-xs font-medium text-text'
-                      : 'text-xs text-muted-foreground/50'
+                      : 'text-xs text-text-2/50'
                 }
               >
                 {label}

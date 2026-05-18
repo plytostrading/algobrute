@@ -54,7 +54,7 @@ export default function StrategyLifecyclePage() {
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
           <AlertTriangle className="h-8 w-8 text-destructive" />
           <p className="text-sm font-medium">Couldn&apos;t load this strategy</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             {error?.message ?? 'Unexpected error while loading the lifecycle.'}
           </p>
           <Button variant="outline" size="sm" asChild>
@@ -72,9 +72,9 @@ export default function StrategyLifecyclePage() {
     return (
       <Card data-testid="strategy-page-empty">
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertTriangle className="h-8 w-8 text-muted-foreground" />
+          <AlertTriangle className="h-8 w-8 text-text-2" />
           <p className="text-sm font-medium">Strategy not found</p>
-          <p className="max-w-md text-xs text-muted-foreground">
+          <p className="max-w-md text-xs text-text-2">
             No light-backtest passport matches{' '}
             <span className="font-mono">{passportId?.slice(0, 8) ?? '—'}…</span>{' '}
             for this account.  The passport may have been retired, or it may

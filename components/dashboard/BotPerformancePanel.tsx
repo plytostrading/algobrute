@@ -95,9 +95,9 @@ export function BotPerformancePanel() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-10 text-center">
-            <Activity className="h-6 w-6 text-muted-foreground" />
+            <Activity className="h-6 w-6 text-text-2" />
             <div className="text-sm font-medium">No bots deployed yet</div>
-            <div className="max-w-sm text-xs text-muted-foreground">
+            <div className="max-w-sm text-xs text-text-2">
               Deploy approved passports as paper bots from the Backtest evidence
               panel above to start populating your performance history.
             </div>
@@ -162,7 +162,7 @@ function BotSelector({
         {bots.map((b) => (
           <SelectItem key={b.bot_id} value={b.bot_id}>
             <span className="font-mono">{b.ticker}</span>
-            <span className="ml-2 text-muted-foreground">{b.strategy_id}</span>
+            <span className="ml-2 text-text-2">{b.strategy_id}</span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -227,11 +227,11 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
       <div className="h-80 rounded-md border bg-bg p-2">
         {chartData.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <LineChartIcon className="h-6 w-6 text-muted-foreground" />
+            <LineChartIcon className="h-6 w-6 text-text-2" />
             <div className="text-sm font-medium">
               No closed trades in this window yet
             </div>
-            <div className="max-w-sm text-xs text-muted-foreground">
+            <div className="max-w-sm text-xs text-text-2">
               Equity curve will populate once your {summary.ticker} bot closes
               its first trade. Regime context below remains visible meanwhile.
             </div>
@@ -317,7 +317,7 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
       {/* SH events list */}
       {data.sh_events.length > 0 && (
         <div className="rounded-md border bg-muted/20 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-2">
             Self-healing events ({data.sh_events.length})
           </div>
           <ul className="space-y-1 text-sm">
@@ -326,7 +326,7 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
                 <Badge variant="outline" className="text-[10px] uppercase">
                   {ev.event_type.replace(/_/g, ' ')}
                 </Badge>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-text-2">
                   {new Date(ev.timestamp).toLocaleString()}
                 </span>
                 <span className="truncate">{ev.reason}</span>
@@ -439,12 +439,12 @@ function StatTile({
         : 'text-text';
   return (
     <div className="rounded-lg border bg-surface p-4">
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-text-2">
         <span>{label}</span>
         {icon}
       </div>
       <div className={`mt-2 text-2xl font-semibold ${toneClass}`}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground truncate" title={sub}>
+      <div className="mt-1 text-xs text-text-2 truncate" title={sub}>
         {sub}
       </div>
     </div>

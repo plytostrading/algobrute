@@ -94,7 +94,7 @@ export default function AppSidebar() {
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">AlgoBrute</span>
-                  <span className="truncate text-xs text-muted-foreground">Trading Platform</span>
+                  <span className="truncate text-xs text-text-2">Trading Platform</span>
                 </div>
               </Link>
             </SidebarMenuButton>
@@ -172,7 +172,7 @@ export default function AppSidebar() {
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-semibold">{displayName}</span>
-                    <span className="truncate text-xs text-muted-foreground capitalize">{subtitle}</span>
+                    <span className="truncate text-xs text-text-2 capitalize">{subtitle}</span>
                   </div>
                   <ChevronUp className="ml-auto size-4" />
                 </SidebarMenuButton>

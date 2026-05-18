@@ -98,7 +98,7 @@ export default function AskPortfolioFloat() {
           <ScrollArea className="max-h-[340px]">
             <div className="flex flex-col gap-3 p-4">
               {messages.length === 0 && (
-                <p className="text-center text-xs text-muted-foreground py-4">
+                <p className="text-center text-xs text-text-2 py-4">
                   Ask anything about your portfolio, bots, or strategy
                   performance.
                 </p>
@@ -117,7 +117,7 @@ export default function AskPortfolioFloat() {
                 </div>
               ))}
               {ask.isPending && (
-                <div className="self-start flex items-center gap-2 bg-muted rounded-lg px-3 py-2 text-xs text-muted-foreground">
+                <div className="self-start flex items-center gap-2 bg-muted rounded-lg px-3 py-2 text-xs text-text-2">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   Thinking…
                 </div>

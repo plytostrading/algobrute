@@ -78,7 +78,7 @@ export default function FleetStatusGrid() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <Circle className={`h-2 w-2 fill-current ${stateColors.dotColor}`} />
-                      <span className="font-mono-data text-xs text-muted-foreground truncate">
+                      <span className="font-mono-data text-xs text-text-2 truncate">
                         {bot.bot_id.substring(0, 8)}…
                       </span>
                       <Badge variant={stateColors.badgeVariant} className="text-[10px] h-5">
@@ -86,28 +86,28 @@ export default function FleetStatusGrid() {
                       </Badge>
                     </div>
 
-                    <p className="text-xs text-muted-foreground line-clamp-1 mb-3">
+                    <p className="text-xs text-text-2 line-clamp-1 mb-3">
                       {botNarrative(bot)}
                     </p>
 
                     {/* Metrics row */}
                     <div className="grid grid-cols-4 gap-3">
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Capital</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Capital</p>
                         <p className="font-mono-data text-sm font-medium">{formatCurrency(bot.current_capital)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Unrealized P&L</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Unrealized P&L</p>
                         <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-destructive'}`}>
                           {unrealizedPositive ? '+' : ''}{formatCurrency(bot.unrealized_pnl)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Open Trades</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Open Trades</p>
                         <p className="font-mono-data text-sm font-medium">{bot.n_open_trades}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Sharpe</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Sharpe</p>
                         <p className="font-mono-data text-sm font-medium">{sharpeDisplay}</p>
                       </div>
                     </div>
@@ -152,7 +152,7 @@ export default function FleetStatusGrid() {
             })}
 
             {bots?.length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-8">
+              <p className="text-sm text-text-2 text-center py-8">
                 No bots deployed yet.
               </p>
             )}

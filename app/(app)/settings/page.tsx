@@ -194,13 +194,13 @@ function RiskProfileCard({ profile }: { profile: UserProfile }) {
           <div className="space-y-4">
             <Row label="Email" value={profile.email} />
             <Row label="Expertise" value={<Badge variant="secondary" className="capitalize">{profile.expertise_level}</Badge>} />
-            <Row label="Risk Comfort" value={profile.risk_comfort_level ? <Badge variant="secondary" className="capitalize">{profile.risk_comfort_level}</Badge> : <span className="text-muted-foreground text-sm">—</span>} />
+            <Row label="Risk Comfort" value={profile.risk_comfort_level ? <Badge variant="secondary" className="capitalize">{profile.risk_comfort_level}</Badge> : <span className="text-text-2 text-sm">—</span>} />
             <Row label="Capital Base" value={profile.capital_base != null ? formatCurrency(profile.capital_base) : '—'} />
             <Row label="Max Drawdown Tolerance" value={profile.max_drawdown_tolerance_pct != null ? `${profile.max_drawdown_tolerance_pct}%` : '—'} />
             <Row label="Daily Loss Limit" value={profile.daily_loss_limit != null ? formatCurrency(profile.daily_loss_limit) : '—'} />
             <Row label="Target Annual Return" value={profile.target_annual_return_pct != null ? `${profile.target_annual_return_pct}%` : '—'} />
             {profile.capital_base == null && profile.risk_comfort_level == null && (
-              <p className="text-xs text-muted-foreground border-t pt-3">
+              <p className="text-xs text-text-2 border-t pt-3">
                 Risk parameters are not yet configured. Click <strong>Edit</strong> to set your capital base, drawdown tolerance, and loss limits.
               </p>
             )}
@@ -292,7 +292,7 @@ function AlpacaModePanel({
   return (
     <div className="space-y-4" data-testid={`alpaca-panel-${mode}`}>
       <div
-        className={`flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground ${descriptionClassName ?? ''}`}
+        className={`flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-text-2 ${descriptionClassName ?? ''}`}
       >
         {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
         <p>{description}</p>
@@ -305,7 +305,7 @@ function AlpacaModePanel({
               Connected
             </Badge>
             {accountId && (
-              <span className="text-sm text-muted-foreground font-mono-data">
+              <span className="text-sm text-text-2 font-mono-data">
                 Account: {accountId}
               </span>
             )}
@@ -452,7 +452,7 @@ function AlpacaCard() {
                 connected={status.paper_connected}
                 accountId={status.paper_account_id}
                 description="Paper trading credentials connect to Alpaca's paper sandbox. Trades are simulated; no real capital is at risk."
-                icon={<FlaskConical className="h-4 w-4 text-muted-foreground" />}
+                icon={<FlaskConical className="h-4 w-4 text-text-2" />}
               />
             </TabsContent>
 
@@ -476,7 +476,7 @@ function AlpacaCard() {
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm text-text-2">{label}</span>
       <span className="text-sm font-medium">{value}</span>
     </div>
   );
@@ -496,7 +496,7 @@ export default function SettingsPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-lg font-semibold">Settings</h2>
-        <p className="text-sm text-muted-foreground">Configure your risk profile and platform preferences</p>
+        <p className="text-sm text-text-2">Configure your risk profile and platform preferences</p>
       </div>
 
       {isError && (

@@ -55,7 +55,7 @@ export function EfficientFrontierScatter({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: no data` : 'No strategies to plot'}
       </div>
     );
@@ -66,7 +66,7 @@ export function EfficientFrontierScatter({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}

@@ -51,7 +51,7 @@ function ratingClassName(level: 'low' | 'medium' | 'high' | string | undefined):
     case 'low':
       return 'border-emerald-500/30 text-emerald-700 bg-emerald-500/10 dark:text-emerald-300';
     default:
-      return 'border-muted text-muted-foreground';
+      return 'border-muted text-text-2';
   }
 }
 
@@ -80,9 +80,9 @@ function ScenarioRow({ scenario, isPicked }: ScenarioRowProps) {
         className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-muted/40 transition-colors"
       >
         {open ? (
-          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-text-2" />
         ) : (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-2" />
         )}
         <span className="text-xs font-medium flex-1 min-w-0 truncate">
           {scenarioLabel(scenario)}
@@ -124,11 +124,11 @@ function ScenarioRow({ scenario, isPicked }: ScenarioRowProps) {
           {scenario.description ? (
             <p>{scenario.description}</p>
           ) : (
-            <p className="italic text-muted-foreground">
+            <p className="italic text-text-2">
               No description supplied — engine emits scenario id only.
             </p>
           )}
-          <p className="text-[10px] font-mono text-muted-foreground">id: {scenario.id}</p>
+          <p className="text-[10px] font-mono text-text-2">id: {scenario.id}</p>
         </div>
       )}
     </li>

@@ -69,7 +69,7 @@ export function CalibrationScatter({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: no calibration data` : 'No calibrated bots yet'}
       </div>
     );
@@ -95,7 +95,7 @@ export function CalibrationScatter({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}

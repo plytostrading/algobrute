@@ -244,7 +244,7 @@ export function ShEventBreakdownChart({
                 <li key={d.raw} className="text-sm">
                   <div className="flex items-center justify-between">
                     <span>{d.label}</span>
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-xs text-text-2">
                       {d.count}
                     </span>
                   </div>
@@ -353,7 +353,7 @@ export function StrategyAllocationOverTimeChart({
 
 function EmptyChart({ label }: { label: string }) {
   return (
-    <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+    <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
       {label}
     </div>
   );

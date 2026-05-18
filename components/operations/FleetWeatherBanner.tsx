@@ -63,7 +63,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-semibold">{displayLabel}</span>
-          <span className="text-xs text-muted-foreground">{weather.weather_score.toFixed(1)}</span>
+          <span className="text-xs text-text-2">{weather.weather_score.toFixed(1)}</span>
         </div>
       </button>
 
@@ -92,7 +92,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
       {/* Navigation link */}
       <Link
         href="/"
-        className="text-xs text-muted-foreground hover:text-text transition-colors shrink-0"
+        className="text-xs text-text-2 hover:text-text transition-colors shrink-0"
       >
         → Command Center
       </Link>

@@ -229,11 +229,11 @@ function MetricCard({
 }) {
   return (
     <div className="rounded-md border bg-muted/20 p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
         {label}
       </p>
       <p className="mt-1 font-mono-data text-lg font-semibold">{value}</p>
-      {detail ? <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p> : null}
+      {detail ? <p className="mt-1 text-[11px] text-text-2">{detail}</p> : null}
     </div>
   );
 }
@@ -284,7 +284,7 @@ function ValidationInsightCard({
         ) : null}
       </div>
       {isLoading ? (
-        <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-3 flex items-center gap-2 text-xs text-text-2">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Building grounded validation insight…
         </div>
@@ -339,7 +339,7 @@ function ValidationAnswerCard({
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {Object.entries(answer.additional_sections).map(([key, value]) => (
             <div key={key} className="rounded-md bg-bg/80 p-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
                 {formatEventType(key)}
               </p>
               <p className="mt-1 text-xs text-text">
@@ -360,7 +360,7 @@ function EventFeed({
 }) {
   if (events.length === 0) {
     return (
-      <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+      <div className="rounded-md border border-dashed p-3 text-xs text-text-2">
         Waiting for persisted telemetry events.
       </div>
     );
@@ -375,15 +375,15 @@ function EventFeed({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium">{formatEventType(event.event_type)}</p>
-            <span className="font-mono-data text-[11px] text-muted-foreground">
+            <span className="font-mono-data text-[11px] text-text-2">
               #{event.sequence_no}
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-[11px] text-text-2">
             {formatTimestamp(event.event_time)}
           </p>
           {event.ticker ? (
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-[11px] text-text-2">
               {event.ticker}
               {event.price != null ? ` · ${event.price.toFixed(2)}` : ''}
             </p>
@@ -680,7 +680,7 @@ export default function ValidationPlaybackPanel({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium">Playback Position</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-text-2">
                 Event {Math.min(playbackIndex + 1, timeline.timeline_points.length)} of{' '}
                 {timeline.timeline_points.length}
               </p>
@@ -734,7 +734,7 @@ export default function ValidationPlaybackPanel({
                 ? 'Discovery to Holdout Price Replay'
                 : 'Holdout Price Path'}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-text-2">
               {discoveryContinuationAvailable
                 ? 'The chart begins with the final 90 discovery sessions, then continues into the holdout replay using persisted backtest and validation artifacts.'
                 : 'Trade markers appear as telemetry arrives; the worker remains the execution source of truth.'}
@@ -806,7 +806,7 @@ export default function ValidationPlaybackPanel({
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="flex h-[240px] items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground">
+          <div className="flex h-[240px] items-center justify-center rounded-md border border-dashed text-xs text-text-2">
             Awaiting day-complete telemetry snapshots for chart playback.
           </div>
         )}
@@ -836,7 +836,7 @@ export default function ValidationPlaybackPanel({
       </div>
 
       {!isFullMode ? (
-        <div className="rounded-md border bg-muted/10 p-3 text-xs text-muted-foreground">
+        <div className="rounded-md border bg-muted/10 p-3 text-xs text-text-2">
           Open the `Trade Simulation` tab for the full event feed, decision-state inspection,
           comparison artifact, and validation Q&A.
         </div>
@@ -847,7 +847,7 @@ export default function ValidationPlaybackPanel({
           <div className="grid gap-3 xl:grid-cols-2">
             <div className="rounded-md border p-3">
               <p className="text-sm font-medium">Validation Capital Path</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-text-2">
                 Portfolio value, cash, and exposure across the visible holdout replay.
               </p>
               {capitalTimeline.length > 0 ? (
@@ -878,7 +878,7 @@ export default function ValidationPlaybackPanel({
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-muted-foreground">
+                <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-text-2">
                   Capital telemetry will appear once day-complete snapshots are available.
                 </div>
               )}
@@ -886,7 +886,7 @@ export default function ValidationPlaybackPanel({
 
             <div className="rounded-md border p-3">
               <p className="text-sm font-medium">Cumulative Realized P&L</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-text-2">
                 Closed-trade profit and loss accumulated through the visible holdout replay.
               </p>
               {realizedPnlTimeline.length > 0 ? (
@@ -928,7 +928,7 @@ export default function ValidationPlaybackPanel({
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-muted-foreground">
+                <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-text-2">
                   No closed trades are visible yet in this portion of the replay.
                 </div>
               )}
@@ -937,7 +937,7 @@ export default function ValidationPlaybackPanel({
 
           <div className="rounded-md border p-3">
             <p className="text-sm font-medium">Trade Outcome Profile</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-text-2">
               Realized return by closed trade, with excursion context from MFE and MAE.
             </p>
             {tradeOutcomeSeries.length > 0 ? (
@@ -967,7 +967,7 @@ export default function ValidationPlaybackPanel({
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-muted-foreground">
+              <div className="mt-3 rounded-md border border-dashed p-4 text-xs text-text-2">
                 This replay window has not closed any holdout trades yet.
               </div>
             )}
@@ -1037,7 +1037,7 @@ export default function ValidationPlaybackPanel({
                   />
                 </div>
                 <Separator className="my-3" />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-text-2">
                   {currentPoint
                     ? `${formatEventType(currentPoint.event_type)} at ${formatTimestamp(currentPoint.event_time)}`
                     : 'No current event selected yet.'}
@@ -1058,7 +1058,7 @@ export default function ValidationPlaybackPanel({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-medium">Discovery vs Holdout Comparison</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-text-2">
                     Uses the same persisted validation run artifacts the playback panel is rendering.
                   </p>
                 </div>
@@ -1106,7 +1106,7 @@ export default function ValidationPlaybackPanel({
               <div className="grid gap-2">
                 {Object.entries(comparison.narrative_drivers).map(([key, value]) => (
                   <div key={key} className="rounded-md bg-muted/20 p-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
                       {formatEventType(key)}
                     </p>
                     <p className="mt-1 text-xs text-text">{value}</p>
@@ -1120,7 +1120,7 @@ export default function ValidationPlaybackPanel({
             <div className="space-y-3 rounded-md border p-3">
               <div>
                 <p className="text-sm font-medium">Ask This Validation Run</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-text-2">
                   Questions are answered from the persisted playback and comparison artifacts for the
                   pinned run.
                 </p>

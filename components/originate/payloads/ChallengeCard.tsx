@@ -56,7 +56,7 @@ function severityClassName(s: Challenge['severity']): string {
     case 'low':
       return 'border-emerald-500/30 text-emerald-700 bg-emerald-500/10 dark:text-emerald-300';
     default:
-      return 'border-muted text-muted-foreground';
+      return 'border-muted text-text-2';
   }
 }
 
@@ -128,7 +128,7 @@ export default function ChallengeCard({ payload }: ChallengeCardProps) {
 
         {payload.categories_engaged.length > 0 && (
           <div className="pt-1 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
               Categories engaged:
             </span>
             {payload.categories_engaged.map((c) => (

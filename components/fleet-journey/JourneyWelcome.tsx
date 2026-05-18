@@ -43,7 +43,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
     <div className="rounded-xl border bg-gradient-to-br from-background to-muted/20 p-8">
       <div className="max-w-3xl space-y-6">
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-text-2">
             <Rocket className="h-3.5 w-3.5" />
             Your fleet hasn&apos;t started trading yet
           </div>
@@ -51,7 +51,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
             The platform is watching — just waiting for your bots to close
             their first trades.
           </h2>
-          <p className="text-base text-muted-foreground">
+          <p className="text-base text-text-2">
             This page becomes the risk-management audit trail of everything
             the platform does for you. It&apos;s designed to answer one
             question: <span className="font-semibold text-text">is the platform actually managing my risk, and is it doing it well?</span>
@@ -60,7 +60,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
 
         {/* What we already know */}
         <div className="space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
             What the platform already knows about your environment
           </div>
           <div className="grid gap-3 md:grid-cols-3">
@@ -93,7 +93,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
 
         {/* What lights up + when */}
         <div className="space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
             What each section below paints — once you&apos;re trading
           </div>
           <ul className="grid gap-2 text-sm md:grid-cols-2">
@@ -118,7 +118,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
             Deploy bots from your Workbench backtests
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-          <span className="text-xs text-muted-foreground">·</span>
+          <span className="text-xs text-text-2">·</span>
           <Link
             href="/portfolio"
             className="flex items-center gap-1 text-sm font-medium text-text hover:text-primary"
@@ -126,7 +126,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
             Inspect your existing bots
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-          <span className="text-xs text-muted-foreground">·</span>
+          <span className="text-xs text-text-2">·</span>
           <LinkPaperPassportsButton />
         </div>
       </div>
@@ -201,12 +201,12 @@ function Tile({
 }) {
   return (
     <div className="rounded-lg border bg-surface/60 p-3">
-      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <div className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-text-2">
         <span>{label}</span>
         {icon}
       </div>
       <div className="text-xl font-semibold">{value}</div>
-      <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>
+      <div className="mt-0.5 text-xs text-text-2">{sub}</div>
     </div>
   );
 }
@@ -215,7 +215,7 @@ function Bullet({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2">
       <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" />
-      <span className="text-muted-foreground">{children}</span>
+      <span className="text-text-2">{children}</span>
     </li>
   );
 }

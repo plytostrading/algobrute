@@ -21,7 +21,7 @@ export default function ProgressBar({ label, value, max = 100, color = 'primary'
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between">
-        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="text-xs text-text-2">{label}</span>
         {showValue && (
           <span className="numeric-data text-xs font-bold">{value}{unit}</span>
         )}

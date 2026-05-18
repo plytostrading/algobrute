@@ -24,7 +24,7 @@ export default function AlertStrip({ bots }: AlertStripProps) {
       role="status"
       aria-label="Fleet alerts"
     >
-      <span className="shrink-0 text-xs font-medium text-muted-foreground">
+      <span className="shrink-0 text-xs font-medium text-text-2">
         Alerts:
       </span>
 

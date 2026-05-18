@@ -265,7 +265,7 @@ function HeroRow({
 
       {/* Control strip — minimal */}
       {onParamsChange && (
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs text-text-2">
           <span>Viewing</span>
           <ParamSelect
             label="Window"
@@ -334,7 +334,7 @@ function HeroStat({
           : 'text-text';
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <div className="text-[10px] font-semibold uppercase tracking-widest text-text-2">
         {label}
       </div>
       <div
@@ -344,7 +344,7 @@ function HeroStat({
       >
         {value}
       </div>
-      <div className="mt-1 text-xs text-muted-foreground truncate" title={sub}>
+      <div className="mt-1 text-xs text-text-2 truncate" title={sub}>
         {sub}
       </div>
     </div>
@@ -411,9 +411,9 @@ export function InterventionLedger({ ledger }: { ledger: InterventionLedgerEntry
       <CardContent>
         {ledger.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-10 text-center">
-            <ShieldCheck className="h-6 w-6 text-muted-foreground" />
+            <ShieldCheck className="h-6 w-6 text-text-2" />
             <div className="text-sm font-medium">No interventions in this scope yet</div>
-            <div className="max-w-sm text-xs text-muted-foreground">
+            <div className="max-w-sm text-xs text-text-2">
               In calm regimes the platform should stay quiet. Widen the
               regime scope or wait for an adverse regime to see interventions
               accumulate.
@@ -435,7 +435,7 @@ function LedgerCard({ entry: e }: { entry: InterventionLedgerEntry }) {
   const Icon = ICON_BY_MECHANISM[e.mechanism] ?? Activity;
   const precisionTone =
     e.precision_pct === null
-      ? 'text-muted-foreground'
+      ? 'text-text-2'
       : e.precision_pct >= 75
         ? 'text-green-600'
         : e.precision_pct >= 50
@@ -445,7 +445,7 @@ function LedgerCard({ entry: e }: { entry: InterventionLedgerEntry }) {
     <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icon className="h-4 w-4 text-muted-foreground" />
+          <Icon className="h-4 w-4 text-text-2" />
           <div className="text-sm font-semibold">{e.label}</div>
         </div>
         <Badge variant="outline" className="text-[10px]">
@@ -454,15 +454,15 @@ function LedgerCard({ entry: e }: { entry: InterventionLedgerEntry }) {
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
         <div>
-          <div className="text-muted-foreground">Acted</div>
+          <div className="text-text-2">Acted</div>
           <div className="font-mono font-semibold">{e.n_acted}</div>
         </div>
         <div>
-          <div className="text-muted-foreground">Recommended</div>
+          <div className="text-text-2">Recommended</div>
           <div className="font-mono font-semibold">{e.n_recommended}</div>
         </div>
         <div>
-          <div className="text-muted-foreground">Precision</div>
+          <div className="text-text-2">Precision</div>
           <div className={`font-mono font-semibold ${precisionTone}`}>
             {e.precision_pct === null ? '—' : `${e.precision_pct.toFixed(0)}%`}
           </div>
@@ -535,7 +535,7 @@ export function RiskForwardLift({ lift }: { lift: JourneyLift }) {
             tone="neutral"
             icon={<Scale className="h-4 w-4" />}
             customBody={
-              <div className="text-xs text-muted-foreground">
+              <div className="text-xs text-text-2">
                 The composed sizing multiplier from all active fleet
                 controllers; visible in the Hero row above.
               </div>
@@ -569,10 +569,10 @@ function LiftTile({
       ? 'text-green-600'
       : tone === 'bad'
         ? 'text-destructive'
-        : 'text-muted-foreground';
+        : 'text-text-2';
   return (
     <div className="rounded-lg border bg-surface p-4">
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-text-2">
         <span>{label}</span>
         {icon}
       </div>
@@ -581,7 +581,7 @@ function LiftTile({
       ) : (
         <>
           <div className="mt-2 text-2xl font-semibold">{primary}</div>
-          <div className="mt-1 text-xs text-muted-foreground">baseline {baseline}</div>
+          <div className="mt-1 text-xs text-text-2">baseline {baseline}</div>
           <div className={`mt-1 text-xs font-semibold ${deltaClass}`}>{delta}</div>
         </>
       )}
@@ -606,11 +606,11 @@ export function RegimeEffectiveness({ rows }: { rows: RegimeEffectivenessRow[] }
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No regime data in window.</p>
+          <p className="text-sm text-text-2">No regime data in window.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b text-left text-[11px] uppercase tracking-wide text-text-2">
                 <th className="px-3 py-2">Regime</th>
                 <th className="px-3 py-2 text-right">Days</th>
                 <th className="px-3 py-2 text-right">Interventions fired</th>
@@ -627,7 +627,7 @@ export function RegimeEffectiveness({ rows }: { rows: RegimeEffectivenessRow[] }
                   </td>
                   <td className="px-3 py-2 text-right font-mono text-xs">{r.days_in_regime}</td>
                   <td className="px-3 py-2 text-right font-mono text-xs">{r.interventions_fired}</td>
-                  <td className="px-3 py-2 text-right font-mono text-xs text-muted-foreground">
+                  <td className="px-3 py-2 text-right font-mono text-xs text-text-2">
                     {r.days_in_regime > 0
                       ? `${(r.interventions_fired / r.days_in_regime).toFixed(2)}/day`
                       : '—'}
@@ -672,9 +672,9 @@ export function PerBotScatter({ bots }: { bots: JourneyBot[] }) {
       <CardContent>
         {plottable.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-10 text-center">
-            <Activity className="h-6 w-6 text-muted-foreground" />
+            <Activity className="h-6 w-6 text-text-2" />
             <div className="text-sm font-medium">No bot outcomes yet</div>
-            <div className="max-w-sm text-xs text-muted-foreground">
+            <div className="max-w-sm text-xs text-text-2">
               {bots.length > 0
                 ? `${bots.length} bot${bots.length === 1 ? ' is' : 's are'} deployed but haven't accumulated closed trades yet.`
                 : 'Deploy paper bots from the Workbench to populate this view.'}
@@ -721,7 +721,7 @@ export function PerBotScatter({ bots }: { bots: JourneyBot[] }) {
                     return (
                       <div className="rounded-md border bg-surface-2 p-2 text-xs">
                         <div className="font-mono font-semibold">{p.ticker}</div>
-                        <div className="text-muted-foreground">{p.strategy}</div>
+                        <div className="text-text-2">{p.strategy}</div>
                         <div>Sharpe {p.x?.toFixed(2) ?? '—'}</div>
                         <div>Max DD {(-(p.y ?? 0)).toFixed(2)}%</div>
                         <div>{p.n} trades</div>
@@ -845,12 +845,12 @@ function HonestyTile({
         : 'text-text';
   return (
     <div className="rounded-lg border bg-surface p-4">
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-text-2">
         <span>{label}</span>
         {icon}
       </div>
       <div className={`mt-2 text-2xl font-semibold ${valueClass}`}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+      <div className="mt-1 text-xs text-text-2">{sub}</div>
     </div>
   );
 }
@@ -893,7 +893,7 @@ export function SetupActions() {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 px-4 py-3 text-sm">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-xs text-text-2">
         <span className="font-semibold uppercase tracking-widest text-text/70">
           Setup
         </span>
@@ -905,7 +905,7 @@ export function SetupActions() {
       </div>
       <div className="flex items-center gap-2">
         {link.data && (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-text-2">
             last: {link.data.n_linked} linked
           </span>
         )}

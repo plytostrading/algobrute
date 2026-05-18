@@ -54,14 +54,14 @@ export default function KPICards({ portfolio, drawdownPercent, drawdownTolerance
         return (
           <Card key={card.title} className="gap-2 py-4">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-0">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{card.title}</CardTitle>
-              <Icon className={`h-4 w-4 ${card.trend === 'up' ? 'text-success' : card.trend === 'down' ? 'text-destructive' : 'text-muted-foreground'}`} />
+              <CardTitle className="text-sm font-medium text-text-2">{card.title}</CardTitle>
+              <Icon className={`h-4 w-4 ${card.trend === 'up' ? 'text-success' : card.trend === 'down' ? 'text-destructive' : 'text-text-2'}`} />
             </CardHeader>
             <CardContent className="pt-0">
               <div className={`font-mono-data text-2xl font-bold ${card.trend === 'up' ? 'text-success' : card.trend === 'down' ? 'text-destructive' : ''}`}>
                 {card.value}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">{card.subtitle}</p>
+              <p className="text-xs text-text-2 mt-1">{card.subtitle}</p>
             </CardContent>
           </Card>
         );

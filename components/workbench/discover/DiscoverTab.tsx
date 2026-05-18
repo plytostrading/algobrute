@@ -35,7 +35,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
     <div className="flex flex-col gap-3">
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-2" />
         <Input
           type="text"
           placeholder="Search strategies…"
@@ -62,7 +62,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
             ) : recsError ? (
               <p className="text-sm text-destructive">Failed to load fleet alerts.</p>
             ) : (recommendations ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">No active alerts right now.</p>
+              <p className="text-xs text-text-2">No active alerts right now.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {(recommendations ?? []).slice(0, 5).map((rec, idx) => {
@@ -85,7 +85,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                         <span className="font-mono-data text-sm font-bold truncate">
                           {rec.bot_name ?? 'Fleet'}
                         </span>
-                        <span className="text-xs text-muted-foreground truncate">
+                        <span className="text-xs text-text-2 truncate">
                           {rec.reason}
                         </span>
                       </div>
@@ -132,7 +132,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                             {s.strategy_id}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                        <p className="mt-1 text-xs text-text-2 leading-relaxed">
                           {s.description}
                         </p>
                       </div>
@@ -144,7 +144,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                 ))}
 
                 {filtered.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No strategies match your search.</p>
+                  <p className="text-xs text-text-2">No strategies match your search.</p>
                 )}
               </div>
             )}

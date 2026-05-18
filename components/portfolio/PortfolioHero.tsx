@@ -25,7 +25,7 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
   return (
     <div className="rounded-xl border bg-surface p-5">
       {/* ── Concept introduction (shown once; minimal) ── */}
-      <p className="text-[11px] text-muted-foreground/70 mb-4 leading-relaxed">
+      <p className="text-[11px] text-text-2/70 mb-4 leading-relaxed">
         Your fleet of bots <em>is</em> your portfolio. Each bot is a position in a strategy,
         sized by capital allocation and governed by its own risk harness.
       </p>
@@ -33,7 +33,7 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {/* Total portfolio value */}
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] uppercase tracking-wider text-text-2">
             Portfolio Value
           </p>
           <p className="font-mono-data text-2xl font-bold mt-1">
@@ -43,7 +43,7 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
 
         {/* Unrealized P&L */}
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] uppercase tracking-wider text-text-2">
             Unrealized P&amp;L
           </p>
           <p
@@ -63,21 +63,21 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
 
         {/* Deployed / cash */}
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] uppercase tracking-wider text-text-2">
             Deployed
           </p>
           <p className="font-mono-data text-2xl font-bold mt-1">
             {deployedPct}
-            <span className="text-sm font-normal text-muted-foreground ml-0.5">%</span>
+            <span className="text-sm font-normal text-text-2 ml-0.5">%</span>
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-[11px] text-text-2 mt-0.5">
             {Math.round(weather.cash_pct * 100)}% idle cash
           </p>
         </div>
 
         {/* Regime + bot health */}
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] uppercase tracking-wider text-text-2">
             Market Regime
           </p>
           <div className="mt-1.5 flex items-center gap-2">
@@ -90,8 +90,8 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
             </span>
           </div>
           <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-            <Activity className="h-3 w-3 text-muted-foreground" />
-            <span className="text-[11px] text-muted-foreground">
+            <Activity className="h-3 w-3 text-text-2" />
+            <span className="text-[11px] text-text-2">
               {weather.n_active_bots} active
             </span>
             {weather.n_bots_with_alerts > 0 && (

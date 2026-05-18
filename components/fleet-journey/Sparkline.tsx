@@ -27,7 +27,7 @@ export function Sparkline({
 }: SparklineProps) {
   if (values.length === 0) {
     return (
-      <svg width={width} height={height} className="text-muted-foreground/30">
+      <svg width={width} height={height} className="text-text-2/30">
         <line x1={0} y1={height / 2} x2={width} y2={height / 2} stroke="currentColor" strokeDasharray="2 2" />
       </svg>
     );
@@ -72,7 +72,7 @@ export function Sparkline({
           stroke="currentColor"
           strokeDasharray="2 2"
           strokeWidth={0.5}
-          className="text-muted-foreground"
+          className="text-text-2"
         />
       )}
       {areaPath && (

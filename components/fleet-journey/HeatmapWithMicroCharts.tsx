@@ -63,13 +63,13 @@ export function HeatmapWithMicroCharts({
       <table className="border-collapse text-xs">
         <thead>
           <tr>
-            <th className="p-1 text-right align-bottom text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <th className="p-1 text-right align-bottom text-[10px] font-semibold uppercase tracking-widest text-text-2">
               {rowHeader ?? ''}
             </th>
             {colLabels.map((c) => (
               <th
                 key={c}
-                className="px-1 py-1 text-center text-[10px] font-mono text-muted-foreground"
+                className="px-1 py-1 text-center text-[10px] font-mono text-text-2"
               >
                 {c}
               </th>
@@ -77,7 +77,7 @@ export function HeatmapWithMicroCharts({
           </tr>
           {colHeader && (
             <tr>
-              <th colSpan={colLabels.length + 1} className="pb-2 text-center text-[10px] uppercase tracking-widest text-muted-foreground">
+              <th colSpan={colLabels.length + 1} className="pb-2 text-center text-[10px] uppercase tracking-widest text-text-2">
                 {colHeader}
               </th>
             </tr>
@@ -86,7 +86,7 @@ export function HeatmapWithMicroCharts({
         <tbody>
           {rowLabels.map((r) => (
             <tr key={r}>
-              <td className="px-2 py-1 text-right font-mono text-[10px] text-muted-foreground">
+              <td className="px-2 py-1 text-right font-mono text-[10px] text-text-2">
                 {r}
               </td>
               {colLabels.map((c) => {

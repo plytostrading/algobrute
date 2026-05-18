@@ -43,7 +43,7 @@ export default function BacktestAnalysisTab({ jobId }: BacktestAnalysisTabProps)
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-4 py-16">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             Select a completed backtest above to view the full analysis.
           </p>
           <Link

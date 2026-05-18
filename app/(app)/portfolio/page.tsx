@@ -44,7 +44,7 @@ export default function PortfolioPage() {
   if (!weather || !fleetState) {
     return (
       <div className="flex items-center justify-center h-40">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-text-2">
           Unable to load portfolio data. Is the backend running?
         </p>
       </div>

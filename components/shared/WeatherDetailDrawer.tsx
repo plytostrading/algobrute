@@ -67,7 +67,7 @@ export default function WeatherDetailDrawer({
             </div>
             <div>
               <h2 className="text-sm font-semibold">{displayLabel}</h2>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-text-2">
                 Score: {weather.weather_score.toFixed(1)}
               </p>
             </div>
@@ -82,12 +82,12 @@ export default function WeatherDetailDrawer({
           <div className="px-5 py-4 space-y-6">
             {/* ── Fleet Capital ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Fleet Capital
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Total Capital
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -95,7 +95,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Deployed
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -103,7 +103,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Cash Held
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -111,7 +111,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     ENIB (Idle Cash)
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -123,12 +123,12 @@ export default function WeatherDetailDrawer({
 
             {/* ── Risk Metrics ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Risk Metrics
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     VaR 95% (daily)
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1 text-destructive">
@@ -136,7 +136,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     CVaR 95% (daily)
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1 text-destructive">
@@ -144,7 +144,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Net Market Beta
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -152,7 +152,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Diversification Cliff
                   </p>
                   <p
@@ -170,12 +170,12 @@ export default function WeatherDetailDrawer({
 
             {/* ── Fleet Activity ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Fleet Activity
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Active Bots
                   </p>
                   <p className="font-mono-data text-sm font-semibold mt-1">
@@ -183,7 +183,7 @@ export default function WeatherDetailDrawer({
                   </p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-text-2">
                     Bots with Alerts
                   </p>
                   <p
@@ -200,11 +200,11 @@ export default function WeatherDetailDrawer({
             {/* ── Recommendations summary ── */}
             {weather.n_recommendations > 0 && (
               <section>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                   Recommendations
                 </h3>
                 <div className="rounded-lg border p-3">
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-2">
                     {weather.n_recommendations} active recommendation
                     {weather.n_recommendations !== 1 ? 's' : ''}
                     {weather.top_recommendation_summary
@@ -216,7 +216,7 @@ export default function WeatherDetailDrawer({
             )}
 
             {/* Timestamp */}
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[10px] text-text-2">
               Last updated: {new Date(weather.timestamp).toLocaleString()}
             </p>
           </div>

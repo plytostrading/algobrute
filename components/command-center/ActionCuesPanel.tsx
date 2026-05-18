@@ -66,9 +66,9 @@ export default function ActionCuesPanel() {
                     {rec.bot_name ? `${rec.bot_name}: ` : ''}{rec.reason}
                   </p>
                   {rec.estimated_impact && (
-                    <p className="text-xs text-muted-foreground mt-1">{rec.estimated_impact}</p>
+                    <p className="text-xs text-text-2 mt-1">{rec.estimated_impact}</p>
                   )}
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-text-2 mt-0.5">
                     Confidence: {rec.confidence}
                   </p>
                 </div>

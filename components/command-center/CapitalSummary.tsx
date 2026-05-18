@@ -51,7 +51,7 @@ export default function CapitalSummary({
     <div className="grid grid-cols-2 gap-x-8 gap-y-4">
       {items.map((item) => (
         <div key={item.label}>
-          <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] font-medium uppercase tracking-wider text-text-2">
             {item.label}
           </p>
           <p

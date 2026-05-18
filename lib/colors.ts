@@ -52,7 +52,7 @@ export const WEATHER_COLORS: Record<string, ColorPair> = {
 };
 
 export function getWeatherColors(label: string): ColorPair {
-  return WEATHER_COLORS[label] ?? { text: 'text-muted-foreground', bg: 'bg-muted' };
+  return WEATHER_COLORS[label] ?? { text: 'text-text-2', bg: 'bg-muted' };
 }
 
 // ---------------------------------------------------------------------------
@@ -84,12 +84,12 @@ export const BOT_STATE_COLORS: Record<string, BotStateColors> = {
   paused_user:       { dotColor: 'text-warning',           badgeVariant: 'secondary',   label: 'Paused'           },
   circuit_breaker:   { dotColor: 'text-destructive',       badgeVariant: 'destructive', label: 'Circuit Break'    },
   ramping:           { dotColor: 'text-info',              badgeVariant: 'outline',     label: 'Ramping'          },
-  stopped:           { dotColor: 'text-muted-foreground',  badgeVariant: 'destructive', label: 'Stopped'          },
+  stopped:           { dotColor: 'text-text-2',  badgeVariant: 'destructive', label: 'Stopped'          },
 };
 
 export function getBotStateColors(state: string): BotStateColors {
   return BOT_STATE_COLORS[state] ?? {
-    dotColor: 'text-muted-foreground',
+    dotColor: 'text-text-2',
     badgeVariant: 'outline',
     label: state,
   };
@@ -109,7 +109,7 @@ export const RECOMMENDATION_TYPE_COLORS: Record<string, string> = {
 };
 
 export function getRecommendationTypeColor(type: string): string {
-  return RECOMMENDATION_TYPE_COLORS[type] ?? 'text-muted-foreground';
+  return RECOMMENDATION_TYPE_COLORS[type] ?? 'text-text-2';
 }
 
 // ---------------------------------------------------------------------------

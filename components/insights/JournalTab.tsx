@@ -20,7 +20,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-4 py-16">
-          <p className="text-sm text-muted-foreground">Select a completed backtest above to view the trade journal.</p>
+          <p className="text-sm text-text-2">Select a completed backtest above to view the trade journal.</p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
             Run a backtest in the Workbench →
           </Link>
@@ -46,7 +46,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
           <p className="text-sm text-destructive">{error?.message ?? 'Failed to load trade journal.'}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             Select another completed backtest from the selector, or rerun this one.
           </p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
@@ -61,8 +61,8 @@ export default function JournalTab({ jobId }: JournalTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">No completed trades were recorded for this backtest.</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-text-2">No completed trades were recorded for this backtest.</p>
+          <p className="text-xs text-text-2">
             Try a different completed job from the selector or rerun with a broader window.
           </p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
@@ -95,7 +95,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
         {kpis.map((kpi) => (
           <Card key={kpi.label} className="gap-1 py-3">
             <CardHeader className="pb-0">
-              <CardTitle className="text-xs font-medium text-muted-foreground">{kpi.label}</CardTitle>
+              <CardTitle className="text-xs font-medium text-text-2">{kpi.label}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               <span className={`font-mono-data text-xl font-bold ${kpi.positive === true ? 'text-success' : kpi.positive === false ? 'text-destructive' : ''}`}>
@@ -117,18 +117,18 @@ export default function JournalTab({ jobId }: JournalTabProps) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left py-2 px-2 text-xs font-medium text-muted-foreground">Ticker</th>
-                  <th className="text-left py-2 px-2 text-xs font-medium text-muted-foreground">Side</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Qty</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Entry Date</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Entry $</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Exit Date</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Exit $</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">P&L</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Ret%</th>
-                  <th className="text-right py-2 px-2 text-xs font-medium text-muted-foreground">Bars</th>
-                  <th className="text-left py-2 px-2 text-xs font-medium text-muted-foreground">Regime</th>
-                  <th className="text-left py-2 px-2 text-xs font-medium text-muted-foreground">Exit Reason</th>
+                  <th className="text-left py-2 px-2 text-xs font-medium text-text-2">Ticker</th>
+                  <th className="text-left py-2 px-2 text-xs font-medium text-text-2">Side</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Qty</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Entry Date</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Entry $</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Exit Date</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Exit $</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">P&L</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Ret%</th>
+                  <th className="text-right py-2 px-2 text-xs font-medium text-text-2">Bars</th>
+                  <th className="text-left py-2 px-2 text-xs font-medium text-text-2">Regime</th>
+                  <th className="text-left py-2 px-2 text-xs font-medium text-text-2">Exit Reason</th>
                 </tr>
               </thead>
               <tbody>
@@ -141,9 +141,9 @@ export default function JournalTab({ jobId }: JournalTabProps) {
                       </Badge>
                     </td>
                     <td className="py-2.5 px-2 text-right font-mono-data">{t.quantity}</td>
-                    <td className="py-2.5 px-2 text-right font-mono-data text-muted-foreground">{t.entry_date.slice(0, 10)}</td>
+                    <td className="py-2.5 px-2 text-right font-mono-data text-text-2">{t.entry_date.slice(0, 10)}</td>
                     <td className="py-2.5 px-2 text-right font-mono-data">{formatCurrency(t.entry_price)}</td>
-                    <td className="py-2.5 px-2 text-right font-mono-data text-muted-foreground">{t.exit_date?.slice(0, 10) ?? '\u2014'}</td>
+                    <td className="py-2.5 px-2 text-right font-mono-data text-text-2">{t.exit_date?.slice(0, 10) ?? '\u2014'}</td>
                     <td className="py-2.5 px-2 text-right font-mono-data">{t.exit_price != null ? formatCurrency(t.exit_price) : '\u2014'}</td>
                     <td className={`py-2.5 px-2 text-right font-mono-data font-bold ${(t.realized_pnl ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
                       {t.realized_pnl != null ? `${t.realized_pnl >= 0 ? '+' : ''}${formatCurrency(t.realized_pnl)}` : '\u2014'}
@@ -151,9 +151,9 @@ export default function JournalTab({ jobId }: JournalTabProps) {
                     <td className={`py-2.5 px-2 text-right font-mono-data font-semibold ${(t.realized_pnl_pct ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
                       {t.realized_pnl_pct != null ? `${t.realized_pnl_pct >= 0 ? '+' : ''}${t.realized_pnl_pct.toFixed(2)}%` : '\u2014'}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-mono-data text-muted-foreground">{t.holding_bars ?? '\u2014'}</td>
-                    <td className="py-2.5 px-2 text-xs text-muted-foreground">{REGIME_NAMES[t.entry_regime] ?? String(t.entry_regime)}</td>
-                    <td className="py-2.5 px-2 text-xs text-muted-foreground max-w-[140px] truncate">{t.exit_reason ?? '\u2014'}</td>
+                    <td className="py-2.5 px-2 text-right font-mono-data text-text-2">{t.holding_bars ?? '\u2014'}</td>
+                    <td className="py-2.5 px-2 text-xs text-text-2">{REGIME_NAMES[t.entry_regime] ?? String(t.entry_regime)}</td>
+                    <td className="py-2.5 px-2 text-xs text-text-2 max-w-[140px] truncate">{t.exit_reason ?? '\u2014'}</td>
                   </tr>
                 ))}
               </tbody>

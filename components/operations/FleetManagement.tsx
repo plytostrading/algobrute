@@ -122,7 +122,7 @@ export default function FleetManagement() {
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <Circle className={`h-2 w-2 fill-current ${stateColors.dotColor}`} />
-                        <span className="font-mono-data text-xs text-muted-foreground">
+                        <span className="font-mono-data text-xs text-text-2">
                           {bot.bot_id.substring(0, 8)}…
                         </span>
                         <Badge variant={stateColors.badgeVariant} className="text-[10px] h-5">
@@ -158,17 +158,17 @@ export default function FleetManagement() {
                     </div>
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Capital</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Capital</p>
                         <p className="font-mono-data text-sm font-medium">{formatCurrency(bot.current_capital)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Unrealized P&L</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Unrealized P&L</p>
                         <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-destructive'}`}>
                           {unrealizedPositive ? '+' : ''}{formatCurrency(bot.unrealized_pnl)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Open Trades</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Open Trades</p>
                         <p className="font-mono-data text-sm font-medium">{bot.n_open_trades}</p>
                       </div>
                     </div>
@@ -176,7 +176,7 @@ export default function FleetManagement() {
                 );
               })}
               {bots?.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-8">No bots deployed yet.</p>
+                <p className="text-sm text-text-2 text-center py-8">No bots deployed yet.</p>
               )}
             </div>
           )}
@@ -189,7 +189,7 @@ export default function FleetManagement() {
         {!selectedBot ? (
           <Card>
             <CardContent className="flex items-center justify-center py-12">
-              <p className="text-sm text-muted-foreground">Select a bot to view details</p>
+              <p className="text-sm text-text-2">Select a bot to view details</p>
             </CardContent>
           </Card>
         ) : (
@@ -211,11 +211,11 @@ export default function FleetManagement() {
               <CardContent>
                 <div className="grid grid-cols-3 gap-4 mb-4">
                   <div>
-                    <p className="text-xs text-muted-foreground">Capital</p>
+                    <p className="text-xs text-text-2">Capital</p>
                     <p className="font-mono-data text-lg font-bold">{formatCurrency(selectedBot.current_capital)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Unrealized P&L</p>
+                    <p className="text-xs text-text-2">Unrealized P&L</p>
                     <p className={`font-mono-data text-lg font-bold ${
                       selectedBot.unrealized_pnl >= 0 ? 'text-success' : 'text-destructive'
                     }`}>
@@ -223,13 +223,13 @@ export default function FleetManagement() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Open Positions</p>
+                    <p className="text-xs text-text-2">Open Positions</p>
                     <p className="font-mono-data text-lg font-bold">{selectedBot.n_open_trades}</p>
                   </div>
                 </div>
                 <div className="rounded-lg border-l-4 border-info bg-info/5 p-3">
                   <p className="text-xs font-semibold text-info mb-0.5">Status</p>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
+                  <p className="text-sm text-text-2 leading-relaxed">
                     {botNarrative(selectedBot)}
                   </p>
                 </div>
@@ -284,7 +284,7 @@ export default function FleetManagement() {
                           <div key={meter.label}>
                             <div className="flex justify-between mb-1">
                               <span className="text-xs font-medium">{meter.label}</span>
-                              <span className="font-mono-data text-xs text-muted-foreground">
+                              <span className="font-mono-data text-xs text-text-2">
                                 {meter.current}{meter.unit} / {meter.limit}{meter.unit}
                               </span>
                             </div>
@@ -300,14 +300,14 @@ export default function FleetManagement() {
                         <p className="text-xs font-semibold text-destructive mb-1">Active Alerts</p>
                         <ul className="space-y-1">
                           {monitoringReport.alerts.map((alert, i) => (
-                            <li key={i} className="text-xs text-muted-foreground">• {alert}</li>
+                            <li key={i} className="text-xs text-text-2">• {alert}</li>
                           ))}
                         </ul>
                       </div>
                     )}
                   </>
                 ) : (
-                  <p className="text-xs text-muted-foreground">Loading monitoring data…</p>
+                  <p className="text-xs text-text-2">Loading monitoring data…</p>
                 )}
 
                 {/* Skill Assessment */}
@@ -321,26 +321,26 @@ export default function FleetManagement() {
                       >
                         {skill.skill_label.replace(/_/g, ' ')}
                       </Badge>
-                      <span className="font-mono-data text-xs text-muted-foreground">
+                      <span className="font-mono-data text-xs text-text-2">
                         PSR {(skill.psr * 100).toFixed(1)}%
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Win Rate</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Win Rate</p>
                         <p className="font-mono-data text-xs font-medium">
                           {(skill.win_rate * 100).toFixed(1)}%{skill.win_rate_significant ? ' ✓' : ''}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Alpha Decay</p>
+                        <p className="text-[10px] text-text-2 uppercase tracking-wider">Alpha Decay</p>
                         <p className="font-mono-data text-xs font-medium capitalize">
                           {skill.alpha_decay_status.replace(/_/g, ' ')}
                         </p>
                       </div>
                     </div>
                     {skill.trades_needed_for_95 !== null && (
-                      <p className="text-[10px] text-muted-foreground mt-1.5">
+                      <p className="text-[10px] text-text-2 mt-1.5">
                         {skill.trades_needed_for_95} more trades needed for 95% confidence
                       </p>
                     )}

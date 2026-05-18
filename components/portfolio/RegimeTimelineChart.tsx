@@ -298,7 +298,7 @@ export default function RegimeTimelineChart({
 
   if (curve.length < 2) {
     return (
-      <p className="text-[11px] italic text-muted-foreground/60 py-2">
+      <p className="text-[11px] italic text-text-2/60 py-2">
         No closed trades available for timeline.
       </p>
     );
@@ -309,7 +309,7 @@ export default function RegimeTimelineChart({
   return (
     <div className="w-full">
       {!compact && (
-        <p className="mb-1 text-[10px] text-muted-foreground/70 italic">
+        <p className="mb-1 text-[10px] text-text-2/70 italic">
           Regime at trade entry — line coloured by market regime
         </p>
       )}
@@ -420,10 +420,10 @@ export default function RegimeTimelineChart({
                   className="h-2.5 w-1.5 rounded-sm"
                   style={{ backgroundColor: REGIME_LINE_COLORS[regimeNum] }}
                 />
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] text-text-2">
                   {label}
                   {convPct != null && (
-                    <span className="ml-1 text-[9px] text-muted-foreground/70">
+                    <span className="ml-1 text-[9px] text-text-2/70">
                       {(convPct * 100).toFixed(0)}%
                     </span>
                   )}
@@ -431,7 +431,7 @@ export default function RegimeTimelineChart({
               </div>
             );
           })}
-          <span className="ml-auto text-[10px] italic text-muted-foreground/60">
+          <span className="ml-auto text-[10px] italic text-text-2/60">
             regime at trade entry
           </span>
         </div>

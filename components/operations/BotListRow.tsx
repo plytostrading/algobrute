@@ -69,9 +69,9 @@ export default function BotListRow({
       >
         {/* Chevron */}
         {isExpanded ? (
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-text-2" />
         ) : (
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-text-2" />
         )}
 
         {/* State dot */}
@@ -83,7 +83,7 @@ export default function BotListRow({
         </Badge>
 
         {/* Bot identifier */}
-        <span className="font-mono-data text-xs text-muted-foreground truncate min-w-0">
+        <span className="font-mono-data text-xs text-text-2 truncate min-w-0">
           {getBotIdentifier(bot)}
         </span>
 
@@ -103,7 +103,7 @@ export default function BotListRow({
 
         {/* Right-side: capital + P&L */}
         <div className="ml-auto flex items-center gap-4 shrink-0">
-          <span className="text-xs text-muted-foreground hidden sm:block">
+          <span className="text-xs text-text-2 hidden sm:block">
             {formatCurrency(bot.current_capital)}
           </span>
           <span

@@ -65,7 +65,7 @@ export function QQPlot({
 
   if (points.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: need ≥3 samples` : 'Not enough data for QQ plot'}
       </div>
     );
@@ -74,7 +74,7 @@ export function QQPlot({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}

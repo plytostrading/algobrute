@@ -233,10 +233,10 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
 
   return (
     <div className="mt-5 pt-4 border-t border-border/50">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-2">
         Regime Performance Breakdown
       </p>
-      <p className="mb-3 text-[10px] text-muted-foreground/70 italic">
+      <p className="mb-3 text-[10px] text-text-2/70 italic">
         Path-averaged stats across all CPCV paths · expand to view by date range
       </p>
 
@@ -268,16 +268,16 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                   </span>
 
                   {s.totalDays > 0 && (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[11px] text-text-2">
                       {s.totalDays} days
                     </span>
                   )}
 
-                  <span className="text-[11px] text-muted-foreground font-mono-data">
+                  <span className="text-[11px] text-text-2 font-mono-data">
                     ~{s.stats.avgTrades.toFixed(0)} trades/path
                   </span>
 
-                  <span className="text-[11px] text-muted-foreground font-mono-data w-14 text-right">
+                  <span className="text-[11px] text-text-2 font-mono-data w-14 text-right">
                     WR {fmtWR(s.stats.winRate)}
                   </span>
 
@@ -289,7 +289,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                   </span>
 
                   <ChevronDown
-                    className="h-4 w-4 flex-shrink-0 text-muted-foreground transition-transform duration-150"
+                    className="h-4 w-4 flex-shrink-0 text-text-2 transition-transform duration-150"
                     style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
                   />
                 </button>
@@ -300,7 +300,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                 {s.episodes.length > 0 ? (
                   <div className="bg-muted/10 px-4 pb-3 pt-1">
                     {/* Header */}
-                    <div className="mb-1 grid grid-cols-[1fr_56px_56px_56px_56px] gap-x-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mb-1 grid grid-cols-[1fr_56px_56px_56px_56px] gap-x-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-text-2">
                       <span>Date Range</span>
                       <span className="text-right">Days</span>
                       <span className="text-right">Trades</span>
@@ -320,7 +320,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                             key={i}
                             className="grid grid-cols-[1fr_56px_56px_56px_56px] gap-x-2 px-2 py-1.5 text-[11px]"
                           >
-                            <span className="font-mono-data text-muted-foreground">
+                            <span className="font-mono-data text-text-2">
                               {ep.startDate} – {ep.endDate}
                             </span>
                             <span className="text-right font-mono-data">{ep.days}</span>
@@ -342,7 +342,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                     </div>
                   </div>
                 ) : (
-                  <p className="px-4 pb-3 pt-1 text-xs italic text-muted-foreground/70">
+                  <p className="px-4 pb-3 pt-1 text-xs italic text-text-2/70">
                     No regime-label data available for episode breakdown.
                   </p>
                 )}

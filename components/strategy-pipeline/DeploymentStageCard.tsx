@@ -65,9 +65,9 @@ function botStateBadgeClass(state: string | null): string {
     case 'circuit_breaker':
       return 'bg-destructive/15 text-destructive border-destructive/30';
     case 'stopped':
-      return 'bg-muted text-muted-foreground border-border';
+      return 'bg-muted text-text-2 border-border';
     default:
-      return 'bg-muted text-muted-foreground border-border';
+      return 'bg-muted text-text-2 border-border';
   }
 }
 
@@ -102,7 +102,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
       >
         {state.variant === 'ready_to_deploy' && (
           <div className="space-y-3" data-testid="deployment-state-ready">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-text-2">
               Deep validation approved this passport.  Spin up a paper bot
               to start recording live trade evidence — no real capital at
               risk.
@@ -124,7 +124,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
               <ShieldOff className="h-4 w-4" />
               Deployment not authorized by deep validation.
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               The deep passport flagged blocking reasons that prevent
               paper-bot promotion.  See stage 3 above for the list of
               findings.
@@ -133,7 +133,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
         )}
 
         {state.variant === 'awaiting_approval' && (
-          <p className="text-xs text-muted-foreground" data-testid="deployment-state-awaiting">
+          <p className="text-xs text-text-2" data-testid="deployment-state-awaiting">
             Deployment unlocks once deep validation completes with an
             approval verdict.
           </p>
@@ -154,13 +154,13 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
                   {view.bot_trading_mode}
                 </Badge>
               )}
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-text-2">
                 deployed {formatDateTime(view.bot_deployed_at)}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
               <div className="rounded-md border bg-surface p-2">
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-[10px] uppercase tracking-wide text-text-2">
                   Bot ID
                 </span>
                 <p className="font-mono text-xs mt-0.5 break-all">
@@ -169,7 +169,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
               </div>
               {view.bot_initial_capital !== null && (
                 <div className="rounded-md border bg-surface p-2">
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="text-[10px] uppercase tracking-wide text-text-2">
                     Initial capital
                   </span>
                   <p className="font-mono text-xs mt-0.5">
@@ -179,7 +179,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
               )}
               {view.bot_capital_allocation_pct !== null && (
                 <div className="rounded-md border bg-surface p-2">
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="text-[10px] uppercase tracking-wide text-text-2">
                     Fleet allocation
                   </span>
                   <p className="font-mono text-xs mt-0.5">

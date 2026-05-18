@@ -77,7 +77,7 @@ export default function InsightsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
         <h2 className="text-lg font-semibold">Insights</h2>
-          <p className="text-sm text-muted-foreground">Trade journal, analytics, performance attribution, and backtest analysis</p>
+          <p className="text-sm text-text-2">Trade journal, analytics, performance attribution, and backtest analysis</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -116,7 +116,7 @@ export default function InsightsPage() {
       </div>
 
       {!backtestsLoading && completedJobs.length === 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-2">
           No completed backtests yet.{' '}
           <Link href="/workbench" className="text-primary underline-offset-4 hover:underline">
             Run one in Workbench

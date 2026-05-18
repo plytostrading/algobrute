@@ -96,7 +96,7 @@ export default function AutonomySettingsCard() {
                 >
                   Posterior-aware sizer (canary)
                 </Label>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   Replace the legacy argmax position sizer with the
                   posterior-aware sizer that uses cluster-specific priors
                   for Kelly-cap selection.  Decisions are still tracked
@@ -113,7 +113,7 @@ export default function AutonomySettingsCard() {
               />
             </div>
 
-            <div className="border-t border-border pt-3 text-xs text-muted-foreground">
+            <div className="border-t border-border pt-3 text-xs text-text-2">
               Autonomy mode: <span className="font-medium capitalize">{policy.mode}</span>
             </div>
 

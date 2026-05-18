@@ -69,9 +69,9 @@ export function FleetRoster({ bots }: { bots: JourneyBot[] }) {
       <CardContent>
         {bots.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-md border border-dashed py-10 text-center">
-            <Users className="h-6 w-6 text-muted-foreground" />
+            <Users className="h-6 w-6 text-text-2" />
             <div className="text-sm font-medium">No bots deployed yet</div>
-            <div className="max-w-sm text-xs text-muted-foreground">
+            <div className="max-w-sm text-xs text-text-2">
               Deploy paper bots from the Workbench to start populating the
               Fleet Journey.
             </div>
@@ -80,7 +80,7 @@ export function FleetRoster({ bots }: { bots: JourneyBot[] }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <tr className="border-b text-left text-[11px] uppercase tracking-wide text-text-2">
                   <SortHeader
                     label="Ticker"
                     active={sortKey === 'ticker'}
@@ -140,7 +140,7 @@ export function FleetRoster({ bots }: { bots: JourneyBot[] }) {
 function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
   const sharpeTone =
     b.sharpe === null
-      ? 'text-muted-foreground'
+      ? 'text-text-2'
       : b.sharpe >= 1
         ? 'text-green-600'
         : b.sharpe >= 0
@@ -148,7 +148,7 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
           : 'text-destructive';
   const ddTone =
     b.max_dd_pct === null
-      ? 'text-muted-foreground'
+      ? 'text-text-2'
       : b.max_dd_pct <= 5
         ? 'text-green-600'
         : b.max_dd_pct <= 15
@@ -165,7 +165,7 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
           {b.ticker}
         </Link>
       </td>
-      <td className="px-3 py-2 text-xs text-muted-foreground">
+      <td className="px-3 py-2 text-xs text-text-2">
         {prettyStrategy(b.strategy_id)}
       </td>
       <td className="px-3 py-2 text-right font-mono text-xs">{b.n_trades}</td>
@@ -178,14 +178,14 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
       <td className="px-3 py-2 text-right font-mono text-xs">
         {b.n_interventions}
         {b.most_applied_intervention && (
-          <span className="ml-1 text-muted-foreground">
+          <span className="ml-1 text-text-2">
             · {b.most_applied_intervention}
           </span>
         )}
       </td>
       <td className="px-3 py-2">
         {b.n_trades === 0 ? (
-          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+          <Badge variant="outline" className="text-[10px] text-text-2">
             Dormant
           </Badge>
         ) : b.n_trades < 5 ? (

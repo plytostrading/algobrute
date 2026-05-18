@@ -101,8 +101,8 @@ export default function SectionInsightCard({
         aria-label="AI insight unavailable"
       >
         <div className="flex items-center gap-1.5 opacity-40">
-          <Sparkles className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="h-3 w-3 text-text-2" aria-hidden="true" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
             AI Insight unavailable
           </span>
         </div>
@@ -126,8 +126,8 @@ export default function SectionInsightCard({
       {/* Header row */}
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="h-3 w-3 text-text-2" aria-hidden="true" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
             AI Insight
           </span>
         </div>

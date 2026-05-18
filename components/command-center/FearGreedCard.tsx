@@ -87,7 +87,7 @@ interface GaugeProps {
 function Gauge({ score, label, title }: GaugeProps) {
   return (
     <div className="flex flex-col items-center gap-1 min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-text-2">
         {title}
       </p>
       <svg width={SVG_W} height={SVG_H} viewBox={`0 0 ${SVG_W} ${SVG_H}`} className="overflow-visible">
@@ -181,7 +181,7 @@ function divergenceBannerClass(label: string): string {
   if (label === 'Moderate Divergence') {
     return 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400';
   }
-  return 'bg-muted/40 border-border text-muted-foreground';
+  return 'bg-muted/40 border-border text-text-2';
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +194,7 @@ function ComponentRow({ component }: { component: FearGreedComponent }) {
       ? 'text-destructive'
       : component.direction === 'Greed'
       ? 'text-success'
-      : 'text-muted-foreground';
+      : 'text-text-2';
 
   const barColor =
     component.direction === 'Fear'
@@ -205,7 +205,7 @@ function ComponentRow({ component }: { component: FearGreedComponent }) {
 
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-24 shrink-0 text-muted-foreground">{component.name}</span>
+      <span className="w-24 shrink-0 text-text-2">{component.name}</span>
       <div className="flex-1 bg-muted rounded-full h-1.5 overflow-hidden">
         {component.score !== null && (
           <div
@@ -217,7 +217,7 @@ function ComponentRow({ component }: { component: FearGreedComponent }) {
       <span className={`font-mono text-right shrink-0 w-8 ${textColor}`}>
         {component.score !== null ? component.score.toFixed(0) : 'N/A'}
       </span>
-      <span className="text-[10px] text-muted-foreground shrink-0 w-14 text-right">
+      <span className="text-[10px] text-text-2 shrink-0 w-14 text-right">
         {(component.weight * 100).toFixed(0)}% wt
       </span>
     </div>
@@ -301,7 +301,7 @@ export default function FearGreedCard() {
         {data.components.length > 0 && (
           <div>
             <button
-              className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-text transition-colors"
+              className="flex items-center gap-1 text-[11px] font-medium text-text-2 hover:text-text transition-colors"
               onClick={() => setShowComponents((v) => !v)}
             >
               Market components
@@ -325,7 +325,7 @@ export default function FearGreedCard() {
         <FleetPanelInsightCard panelKey="fear_greed" />
 
         {/* Always-visible disclaimer */}
-        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-muted-foreground">
+        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-text-2">
           <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 opacity-60" />
           <span>
             Fear &amp; Greed gauges are educational market indicators and do not

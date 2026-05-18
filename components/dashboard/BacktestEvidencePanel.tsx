@@ -103,7 +103,7 @@ export function BacktestEvidencePanel({ limit = 50 }: { limit?: number }) {
         ) : (
           <>
             <div className="flex flex-col gap-2 text-xs md:flex-row md:items-center md:justify-between">
-              <div className="text-muted-foreground">
+              <div className="text-text-2">
                 <span className="font-medium text-text">{completeCount}</span> completed ·{' '}
                 <span className="font-medium text-text">{approvedCount}</span> approved ·{' '}
                 <span className="font-medium text-text">
@@ -155,7 +155,7 @@ function EvidenceTable({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b text-left text-[11px] uppercase tracking-wide text-text-2">
             <SortableTh label="Strategy / Ticker" sortKey="strategy_id" sort={sort} onClick={toggleSort} />
             <SortableTh label="Sharpe" sortKey="sharpe_mean" sort={sort} onClick={toggleSort} align="right" />
             <SortableTh label="Trades" sortKey="n_trades" sort={sort} onClick={toggleSort} align="right" />
@@ -183,7 +183,7 @@ function EvidenceTable({
               align="right"
               hint="Deflated Sharpe Ratio"
             />
-            <th className="px-3 py-2 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+            <th className="px-3 py-2 text-left text-[11px] uppercase tracking-wide text-text-2">
               Gates
             </th>
             <SortableTh label="Status" sortKey="approved" sort={sort} onClick={toggleSort} />
@@ -196,7 +196,7 @@ function EvidenceTable({
         </tbody>
       </table>
       {rows.length === 0 && (
-        <div className="py-8 text-center text-sm text-muted-foreground">
+        <div className="py-8 text-center text-sm text-text-2">
           No backtests match the current filter.
         </div>
       )}
@@ -258,7 +258,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
     <tr className={`border-b last:border-b-0 ${approvedClass} hover:bg-muted/30`}>
       <td className="px-3 py-2">
         <div className="font-medium">{prettyStrategy(r.strategy_id)}</div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-text-2">
           <span className="font-mono">{r.ticker}</span>
           {r.data_start_date && r.data_end_date && (
             <>
@@ -330,7 +330,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant="outline" className="gap-1 border-muted-foreground/40 text-muted-foreground">
+              <Badge variant="outline" className="gap-1 border-muted-foreground/40 text-text-2">
                 <XCircle className="h-3 w-3" />
                 Research
               </Badge>
@@ -359,7 +359,7 @@ function GateBadge({
         ? 'border-destructive/60 text-destructive'
         : tone === 'warn'
           ? 'border-amber-500/60 text-amber-600'
-          : 'border-muted-foreground/40 text-muted-foreground';
+          : 'border-muted-foreground/40 text-text-2';
   return (
     <Badge variant="outline" className={`text-[10px] ${cls}`}>
       {label}
@@ -396,7 +396,7 @@ function SeedFleetAction({ approvedCount }: { approvedCount: number }) {
   return (
     <div className="flex items-center gap-2">
       {seed.data && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-text-2">
           last: {seed.data.deployed} deployed
         </span>
       )}
@@ -453,7 +453,7 @@ function SeedDemoFleetAction({
   return (
     <div className="flex items-center gap-2">
       {seed.data && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-text-2">
           last: {seed.data.deployed} demo bots
         </span>
       )}
@@ -491,9 +491,9 @@ function SeedDemoFleetAction({
 function EmptyEvidence() {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-12 text-center">
-      <BookOpenCheck className="h-6 w-6 text-muted-foreground" />
+      <BookOpenCheck className="h-6 w-6 text-text-2" />
       <div className="text-sm font-medium">No completed backtests yet</div>
-      <div className="max-w-sm text-xs text-muted-foreground">
+      <div className="max-w-sm text-xs text-text-2">
         Head to the Workbench to run a strategy discovery. Completed runs
         will show up here with their deployment-readiness gates.
       </div>

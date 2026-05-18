@@ -41,7 +41,7 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
       testId="stage-origination"
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-text-2">
           <MessageSquare className="h-4 w-4" />
           <span>
             <span
@@ -69,7 +69,7 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
                     {humanisePhase(phase)}
                   </span>
                   {idx < phases.length - 1 && (
-                    <span className="text-muted-foreground" aria-hidden>
+                    <span className="text-text-2" aria-hidden>
                       →
                     </span>
                   )}

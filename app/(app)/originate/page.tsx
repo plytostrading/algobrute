@@ -24,7 +24,7 @@ export default function OriginatePage() {
     <div className="flex flex-col gap-6" data-testid="originate-page">
       <div>
         <h2 className="text-lg font-semibold">Originate</h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-text-2">
           Talk through your strategy idea — our agents validate it with a quick
           backtest before you commit to deploying.
         </p>

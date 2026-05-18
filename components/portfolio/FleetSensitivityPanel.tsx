@@ -44,12 +44,12 @@ function fmtDelta(v: number | null, scale: number = 1, fixed: number = 2): strin
 }
 
 function deltaClass(v: number | null, positiveIsGood = true): string {
-  if (v === null) return 'text-muted-foreground';
+  if (v === null) return 'text-text-2';
   const good = positiveIsGood ? v > 0 : v < 0;
   const bad = positiveIsGood ? v < 0 : v > 0;
   if (good) return 'text-success';
   if (bad) return 'text-destructive';
-  return 'text-muted-foreground';
+  return 'text-text-2';
 }
 
 // ---------------------------------------------------------------------------
@@ -65,7 +65,7 @@ interface MetricTileProps {
 function MetricTile({ label, value, tooltip }: MetricTileProps) {
   return (
     <div className="rounded-lg bg-muted/40 px-3 py-2 text-center" title={tooltip}>
-      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[9px] font-semibold uppercase tracking-wider text-text-2">
         {label}
       </p>
       <p className="font-mono-data text-sm font-bold leading-tight">{value}</p>
@@ -86,14 +86,14 @@ function SharpeWithSETile({ sharpe, sharpe_se }: SharpeWithSETileProps) {
       : 'Annualized Sharpe ratio of current fleet (RF = 4%)';
   return (
     <div className="rounded-lg bg-muted/40 px-3 py-2 text-center" title={tooltip}>
-      <p className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[9px] font-semibold uppercase tracking-wider text-text-2">
         Sharpe
       </p>
       <p className="font-mono-data text-sm font-bold leading-tight">
         {sharpe !== null ? sharpe.toFixed(2) : 'N/A'}
       </p>
       {seStr && (
-        <p className="font-mono-data text-[9px] text-muted-foreground/70 leading-none mt-0.5">
+        <p className="font-mono-data text-[9px] text-text-2/70 leading-none mt-0.5">
           {seStr}
         </p>
       )}
@@ -109,7 +109,7 @@ interface BaselineBannerProps {
 function BaselineBanner({ metrics, analyticsSource }: BaselineBannerProps) {
   if (metrics.data_insufficient) {
     return (
-      <div className="rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-muted-foreground flex items-center gap-2">
+      <div className="rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-text-2 flex items-center gap-2">
         <Info className="h-4 w-4 shrink-0 opacity-60" />
         Insufficient trade history to compute fleet baseline metrics (need ≥ 100 observations
         {metrics.n_observations !== null ? `; current T = ${metrics.n_observations}` : ''}).
@@ -120,13 +120,13 @@ function BaselineBanner({ metrics, analyticsSource }: BaselineBannerProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-text-2">
           Current Fleet Baseline
         </p>
         <div className="flex items-center gap-1.5">
           {metrics.n_observations !== null && (
             <span
-              className="text-[9px] text-muted-foreground/60"
+              className="text-[9px] text-text-2/60"
               title="Number of daily observations used to compute metrics (T). More observations → smaller standard error → more reliable significance test."
             >
               T&nbsp;=&nbsp;{metrics.n_observations}
@@ -189,7 +189,7 @@ function DeltaBar({ label, value, scale = 1, unit = '', positiveIsGood = true }:
 
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
+      <span className="w-16 shrink-0 text-text-2">{label}</span>
       <div className="flex-1 flex items-center gap-1">
         {/* Zero line + bar */}
         <div className="flex-1 relative h-2 bg-muted rounded-full overflow-hidden">
@@ -249,10 +249,10 @@ function SensitivityRow({ result }: SensitivityRowProps) {
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-sm font-medium truncate">{result.bot_name}</span>
             {result.ticker && (
-              <span className="text-[11px] text-muted-foreground">{result.ticker}</span>
+              <span className="text-[11px] text-text-2">{result.ticker}</span>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-[11px] text-text-2 mt-0.5">
             Capital {capitalPct}% of fleet
           </p>
         </div>
@@ -266,12 +266,12 @@ function SensitivityRow({ result }: SensitivityRowProps) {
               : undefined
           }
         >
-          <p className="text-[10px] text-muted-foreground">ΔSharpe</p>
+          <p className="text-[10px] text-text-2">ΔSharpe</p>
           <p className={`font-mono-data text-sm font-semibold ${deltaSharpeClass}`}>
             {fmtDelta(result.delta_sharpe)}
           </p>
           {isInsignificant && (
-            <p className="text-[9px] text-muted-foreground/70 mt-0.5">not significant</p>
+            <p className="text-[9px] text-text-2/70 mt-0.5">not significant</p>
           )}
           {isSignificant && (
             <p
@@ -286,7 +286,7 @@ function SensitivityRow({ result }: SensitivityRowProps) {
 
         {/* ΔVol + ΔDD secondary */}
         <div className="text-right shrink-0 hidden sm:block">
-          <p className="text-[10px] text-muted-foreground">ΔVol / ΔMaxDD</p>
+          <p className="text-[10px] text-text-2">ΔVol / ΔMaxDD</p>
           <p className="font-mono-data text-xs">
             <span className={deltaClass(result.delta_volatility, false)}>
               {fmtDelta(result.delta_volatility, 100, 2)}%
@@ -299,7 +299,7 @@ function SensitivityRow({ result }: SensitivityRowProps) {
         </div>
 
         {/* Chevron */}
-        <div className="shrink-0 text-muted-foreground">
+        <div className="shrink-0 text-text-2">
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </div>
       </button>
@@ -307,7 +307,7 @@ function SensitivityRow({ result }: SensitivityRowProps) {
       {/* Expanded: delta charts */}
       {open && (
         <div className="border-t px-3 py-3 space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-text-2">
             Impact if Removed — Delta vs. Baseline
           </p>
           <DeltaBar label="Sharpe" value={result.delta_sharpe} positiveIsGood={true} />
@@ -382,7 +382,7 @@ export default function FleetSensitivityPanel() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-text-2">
             <AlertTriangle className="h-4 w-4 shrink-0 opacity-60" />
             Unable to load sensitivity analysis. Data will appear once sufficient trade history
             is available.
@@ -422,7 +422,7 @@ export default function FleetSensitivityPanel() {
         {/* Removal impacts */}
         {hasRemovals && (
           <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-2">
               Removal Impact — Sorted by Worst Sharpe Delta
             </p>
             <div className="space-y-1.5">
@@ -434,14 +434,14 @@ export default function FleetSensitivityPanel() {
         )}
 
         {!hasRemovals && (
-          <p className="text-sm text-muted-foreground text-center py-6">
+          <p className="text-sm text-text-2 text-center py-6">
             No removal data available. Deploy at least one bot with sufficient trade history
             to enable sensitivity analysis.
           </p>
         )}
 
         {/* Disclaimer */}
-        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-muted-foreground">
+        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-text-2">
           <Info className="h-3 w-3 shrink-0 mt-0.5 opacity-60" />
           <span>
             Sensitivity metrics are estimated from realized closed-trade P&amp;L and do not

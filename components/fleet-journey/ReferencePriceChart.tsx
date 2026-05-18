@@ -345,11 +345,11 @@ export function ReferencePriceChart({
       </CardHeader>
       <CardContent className="space-y-3">
         {isLoading ? (
-          <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+          <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
             Loading {selectedTicker}…
           </div>
         ) : isError || !effectiveData ? (
-          <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+          <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
             {isError
               ? `No price history available for ${selectedTicker ?? '—'}`
               : 'No reference price available yet'}
@@ -463,7 +463,7 @@ export function ReferencePriceChart({
             <RegimeLegend title="Market regimes observed" bands={bands} />
 
             {coverage && coverage.pct < 100 && (
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-[11px] text-text-2">
                 Regime data covers {coverage.labeled} of {coverage.total} days
                 ({coverage.pct.toFixed(0)}%)
                 {coverage.firstLabeled
@@ -502,7 +502,7 @@ function TickerPicker({
             className={`rounded-md border px-2 py-1 text-xs font-mono tracking-wide transition ${
               isActive
                 ? 'border-primary bg-mint/10 text-primary'
-                : 'border-border bg-bg hover:bg-muted/50 text-muted-foreground'
+                : 'border-border bg-bg hover:bg-muted/50 text-text-2'
             }`}
           >
             {t}
@@ -633,18 +633,18 @@ function RegimeTooltipRow({
       />
       <div className="flex-1 space-y-0.5">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-text-2">
             {scope}
           </span>
           <span className="font-mono font-semibold text-text">{label}</span>
           {typeof confidence === 'number' && (
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="font-mono text-[10px] text-text-2">
               {(confidence * 100).toFixed(0)}%
             </span>
           )}
         </div>
         {subtitle && (
-          <div className="text-[10px] text-muted-foreground/80">{subtitle}</div>
+          <div className="text-[10px] text-text-2/80">{subtitle}</div>
         )}
         {posterior && (
           <PosteriorStrip label="now" dist={posterior} />
@@ -687,7 +687,7 @@ function PosteriorStrip({
   const colorFor = (s: string) => regimeColor(`${s}.normal`, 1);
   return (
     <div className="flex items-center gap-1.5">
-      <span className="w-[34px] shrink-0 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <span className="w-[34px] shrink-0 text-[9px] font-semibold uppercase tracking-wider text-text-2">
         {label}
       </span>
       <div className="flex h-[10px] flex-1 overflow-hidden rounded-sm border border-border/50">
@@ -702,7 +702,7 @@ function PosteriorStrip({
           />
         ))}
       </div>
-      <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
+      <span className="shrink-0 font-mono text-[9px] text-text-2">
         {entries
           .filter((e) => e.p >= 0.05)
           .map((e) => `${e.state[0]}${(e.p * 100).toFixed(0)}`)
@@ -760,7 +760,7 @@ function RegimeLegend({
   if (regimes.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 text-[11px]">
-      <span className="font-semibold uppercase tracking-widest text-muted-foreground">
+      <span className="font-semibold uppercase tracking-widest text-text-2">
         {title}
       </span>
       {regimes.map(([regime, days]) => (
@@ -775,7 +775,7 @@ function RegimeLegend({
           <span className="font-semibold text-text">
             {regimeLabel(regime)}
           </span>
-          <span className="font-mono text-muted-foreground">{days}d</span>
+          <span className="font-mono text-text-2">{days}d</span>
         </span>
       ))}
     </div>
@@ -810,15 +810,15 @@ function RegimeRibbon({
   if (bands.length === 0) {
     return (
       <div className="space-y-0.5">
-        <div className="flex items-baseline gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="flex items-baseline gap-2 text-[10px] font-semibold uppercase tracking-widest text-text-2">
           {title}
           {subtitle && (
-            <span className="normal-case font-normal text-muted-foreground/70">
+            <span className="normal-case font-normal text-text-2/70">
               · {subtitle}
             </span>
           )}
         </div>
-        <div className="flex h-5 w-full items-center justify-center rounded border bg-muted text-[9px] font-mono text-muted-foreground">
+        <div className="flex h-5 w-full items-center justify-center rounded border bg-muted text-[9px] font-mono text-text-2">
           no regime data — ticker may not have enough history
         </div>
       </div>
@@ -835,10 +835,10 @@ function RegimeRibbon({
 
   return (
     <div className="space-y-0.5">
-      <div className="flex items-baseline gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <div className="flex items-baseline gap-2 text-[10px] font-semibold uppercase tracking-widest text-text-2">
         {title}
         {subtitle && (
-          <span className="normal-case font-normal text-muted-foreground/70">
+          <span className="normal-case font-normal text-text-2/70">
             · {subtitle}
           </span>
         )}
@@ -846,7 +846,7 @@ function RegimeRibbon({
       <div className="flex h-6 w-full items-stretch overflow-hidden rounded border">
         {prePct > 0.5 && (
           <div
-            className="flex items-center justify-center bg-muted text-[9px] font-mono text-muted-foreground"
+            className="flex items-center justify-center bg-muted text-[9px] font-mono text-text-2"
             style={{ width: `${prePct}%` }}
             title="No regime data before first observation"
           >
@@ -885,7 +885,7 @@ function RegimeRibbon({
         })}
         {postPct > 0.5 && (
           <div
-            className="flex items-center justify-center bg-muted text-[9px] font-mono text-muted-foreground"
+            className="flex items-center justify-center bg-muted text-[9px] font-mono text-text-2"
             style={{ width: `${postPct}%` }}
           />
         )}

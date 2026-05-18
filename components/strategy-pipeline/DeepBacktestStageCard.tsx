@@ -114,7 +114,7 @@ function DeepMetricChip({
       className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`deep-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
         {label}
       </span>
       <span className={cn('font-mono text-lg font-semibold', metricTone(value, tone))}>
@@ -182,7 +182,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
           className="space-y-3"
           data-testid="deep-state-not-promoted"
         >
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             <Microscope className="inline h-4 w-4 mr-1 align-text-bottom" />
             Run the full CPCV + Monte Carlo + bootstrap pipeline on the
             same trade-idea spec.  Typical run-time 5–30 minutes
@@ -215,12 +215,12 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
             >
               {humanisePhase(view.deep_job_progress_phase)}
             </Badge>
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 text-xs text-text-2">
               <RefreshCw className="h-3 w-3 animate-spin" />
               auto-refreshing every 5s
             </span>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             ETA depends on data window + compute.  Typically completes
             in 5–30 minutes.
           </p>
@@ -280,7 +280,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p className="mt-2 text-xs text-text-2">
                 No specific blocking reasons recorded.
               </p>
             )}
@@ -308,7 +308,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
               tone="positive_good"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             Consider revising the strategy spec via{' '}
             <span
               className="underline cursor-pointer"

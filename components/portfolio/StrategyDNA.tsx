@@ -46,7 +46,7 @@ const REGIME_DOT_COLORS: Record<string, string> = {
 function StatCell({ label, value, cls = '' }: { label: string; value: string; cls?: string }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-text-2">{label}</p>
       <p className={`font-mono-data text-sm font-semibold mt-0.5 ${cls}`}>{value}</p>
     </div>
   );
@@ -96,7 +96,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
   if (!jobId) {
     return (
       <div className="rounded-md border border-dashed p-4 text-center">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-2">
           No backtest linked — run a backtest in the Workbench to see Strategy DNA.
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
   if (!report) {
     return (
       <div className="rounded-md border border-dashed p-4 text-center">
-        <p className="text-xs text-muted-foreground">Strategy DNA unavailable.</p>
+        <p className="text-xs text-text-2">Strategy DNA unavailable.</p>
       </div>
     );
   }
@@ -170,15 +170,15 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
             </Badge>
           )}
           {passport && (
-            <span className="text-[10px] font-mono-data text-muted-foreground truncate">
+            <span className="text-[10px] font-mono-data text-text-2 truncate">
               {report.metadata.strategy_id} · {report.metadata.ticker}
             </span>
           )}
         </div>
         {expanded ? (
-          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-text-2" />
         ) : (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-2" />
         )}
       </button>
 
@@ -187,7 +187,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Core passport metrics ── */}
           {passport && (
             <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Reliability
               </p>
               <ReliabilityBar score={passport.reliability_overall} />
@@ -210,7 +210,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Per-regime breakdown ── */}
           {regimeRows.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Regime Breakdown
               </p>
               <div className="rounded-md border divide-y">
@@ -226,17 +226,17 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                         <span className="text-[11px] font-medium">{REGIME_NAME_LABELS[regime] ?? regime}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">Trades</span>
+                        <span className="text-[10px] text-text-2 block">Trades</span>
                         <span className="font-mono-data text-xs">{nTrades}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">Win %</span>
+                        <span className="text-[10px] text-text-2 block">Win %</span>
                         <span className={`font-mono-data text-xs ${winRate != null && winRate >= 0.5 ? 'text-success' : 'text-destructive'}`}>
                           {winRate != null ? `${(winRate * 100).toFixed(0)}%` : '—'}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">
+                        <span className="text-[10px] text-text-2 block">
                           {sharpe != null ? 'Sharpe' : 'Avg Ret'}
                         </span>
                         <span className={`font-mono-data text-xs ${(sharpe ?? avgRet ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
@@ -257,7 +257,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Regime timeline ── */}
           {trades.length >= 2 && (
             <div className="space-y-1">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Return Timeline
               </p>
               <RegimeTimelineChart trades={trades} compact />
@@ -267,12 +267,12 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── LLM key concerns ── */}
           {llm && llm.key_concerns.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Key Concerns
               </p>
               <ul className="space-y-1">
                 {llm.key_concerns.map((c, i) => (
-                  <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <li key={i} className="flex items-start gap-1.5 text-xs text-text-2">
                     <span className="text-destructive mt-0.5 shrink-0">·</span>
                     {c}
                   </li>
@@ -283,7 +283,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
 
           {/* ── LLM deployment recommendation ── */}
           {llm?.deployment_recommendation && (
-            <p className="text-xs leading-relaxed text-muted-foreground border-l-2 border-muted pl-3">
+            <p className="text-xs leading-relaxed text-text-2 border-l-2 border-muted pl-3">
               {llm.deployment_recommendation}
             </p>
           )}
@@ -291,7 +291,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Fragile parameters ── */}
           {passport && passport.fragile_parameters.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Fragile Parameters
               </p>
               <div className="flex flex-wrap gap-1.5">

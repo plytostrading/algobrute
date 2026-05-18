@@ -43,7 +43,7 @@ export default function PortfolioImpact() {
                   <div key={bot.bot_id}>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-sm font-medium truncate">{bot.strategy_name}</span>
-                      <span className="font-mono-data text-sm font-semibold text-muted-foreground">
+                      <span className="font-mono-data text-sm font-semibold text-text-2">
                         {bot.risk_contribution_pct.toFixed(1)}% of risk
                       </span>
                     </div>
@@ -56,11 +56,11 @@ export default function PortfolioImpact() {
                           style={{ width: `${barWidth}%` }}
                         />
                       </div>
-                      <span className="text-xs text-muted-foreground w-16 text-right">
+                      <span className="text-xs text-text-2 w-16 text-right">
                         {formatCurrency(bot.component_risk)}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-text-2 mt-1">
                       Alloc: {(bot.allocation_pct * 100).toFixed(1)}% · Efficiency: {bot.risk_efficiency.toFixed(2)}
                     </p>
                   </div>
@@ -68,7 +68,7 @@ export default function PortfolioImpact() {
               })}
 
               {analytics.bot_contributions.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-6">
+                <p className="text-sm text-text-2 text-center py-6">
                   No bots with risk data yet.
                 </p>
               )}

@@ -47,7 +47,7 @@ export function PairedTradeScatter({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title
           ? `${title}: no paired trades`
           : 'No trades with shadow counterfactual'}
@@ -64,11 +64,11 @@ export function PairedTradeScatter({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}
-      <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-4 text-[11px] text-text-2">
         <span>
           <span className="font-mono font-semibold text-green-600">
             {aboveDiagonal}

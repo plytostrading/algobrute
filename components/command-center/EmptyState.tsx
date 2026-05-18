@@ -39,10 +39,10 @@ export default function EmptyState() {
             <Activity className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome to AlgoBrute</h1>
-          <p className="text-base text-muted-foreground">
+          <p className="text-base text-text-2">
             Let&apos;s create your first trading bot.
           </p>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-2 max-w-2xl text-sm text-text-2">
             AlgoBrute helps you discover, validate, and deploy algorithmic trading
             strategies. Our agents talk through your ideas, run quantitative
             validation, and only let strategies through that meet rigorous
@@ -68,7 +68,7 @@ export default function EmptyState() {
             </CardDescription>
           </CardHeader>
           <CardContent className="mt-auto flex flex-col gap-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               <span className="font-medium text-text">Best for:</span>{' '}
               I have an idea but want help shaping it.
             </p>
@@ -96,7 +96,7 @@ export default function EmptyState() {
             </CardDescription>
           </CardHeader>
           <CardContent className="mt-auto flex flex-col gap-3">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               <span className="font-medium text-text">Best for:</span>{' '}
               I know exactly what I want to test.
             </p>
@@ -122,26 +122,26 @@ export default function EmptyState() {
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <li className="flex items-start gap-2">
               <Activity className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-text-2">
                 Regime-aware backtests across CPCV folds + Monte Carlo paths
               </span>
             </li>
             <li className="flex items-start gap-2">
               <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-text-2">
                 Class-conditional verdicts that account for strategy-type metric
                 profiles
               </span>
             </li>
             <li className="flex items-start gap-2">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-text-2">
                 Paper-trade deployment with real Alpaca paper sandbox
               </span>
             </li>
             <li className="flex items-start gap-2">
               <Gauge className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span className="text-sm text-muted-foreground">
+              <span className="text-sm text-text-2">
                 Live monitoring with regime weather + circuit breakers
               </span>
             </li>
@@ -160,7 +160,7 @@ export default function EmptyState() {
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium">Set up Alpaca first</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   You&apos;ll need to connect your Alpaca paper account before
                   deploying bots.
                 </p>

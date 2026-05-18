@@ -68,7 +68,7 @@ function CorrBadge({ corr }: { corr: number }) {
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground"
+      className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-2"
       title={tooltip}
     >
       <span className="opacity-60">sync</span>
@@ -130,7 +130,7 @@ function CoOccBadge({ rho }: { rho: number }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground"
+      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
       title="When both bots have trades closing on the same day, this is how similar their results are. Values near 0 mean their outcomes are mostly independent."
     >
       <span className="opacity-60">when trading</span>
@@ -189,7 +189,7 @@ function MarketExpBadge({ rho }: { rho: number }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground"
+      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
       title={tooltip}
     >
       <span className="opacity-60">market exposure</span>
@@ -316,7 +316,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+        <CardTitle className="text-[11px] uppercase tracking-wider text-text-2 font-semibold">
           Deployed Bot Strategy Overlap Risk
         </CardTitle>
       </CardHeader>
@@ -336,7 +336,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
         )}
 
         {!isLoading && !isError && (!data || n < 2) && (
-          <p className="text-sm text-muted-foreground py-2">
+          <p className="text-sm text-text-2 py-2">
             No correlation data available yet. Analytics run hourly.
           </p>
         )}
@@ -360,7 +360,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs text-text">
                         {label(i)}{' '}
-                        <span className="text-muted-foreground">↔</span>{' '}
+                        <span className="text-text-2">↔</span>{' '}
                         {label(j)}
                       </span>
                       {/* Portfolio sync score — how much they co-move across the whole portfolio */}
@@ -385,7 +385,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                       <Skeleton className="h-3 w-4/5 ml-0.5" />
                     )}
                     {!insightLoading && pairInsight?.insight && (
-                      <p className="text-[11px] text-muted-foreground leading-snug ml-0.5">
+                      <p className="text-[11px] text-text-2 leading-snug ml-0.5">
                         {pairInsight.insight}
                       </p>
                     )}
@@ -397,7 +397,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                         {ctxChips.map((chip, ci) => (
                           <span
                             key={ci}
-                            className="inline-flex items-center rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground border border-border"
+                            className="inline-flex items-center rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] text-text-2 border border-border"
                           >
                             {chip}
                           </span>
@@ -411,7 +411,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
 
             {/* Fleet-level action from LLM (shown when available and non-trivial) */}
             {insight?.action && (
-              <p className="text-[11px] text-muted-foreground border-t pt-2 leading-snug">
+              <p className="text-[11px] text-text-2 border-t pt-2 leading-snug">
                 <span className="font-semibold text-text">Recommended action: </span>
                 {insight.action}
               </p>

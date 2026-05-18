@@ -39,7 +39,7 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
         {/* Regime status */}
         <div className="rounded-lg border p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Regime Engine</span>
+            <span className="text-xs font-medium text-text-2">Regime Engine</span>
             {regimeQuery.isLoading ? (
               <Skeleton className="h-5 w-20" />
             ) : regimeQuery.isError ? (
@@ -54,7 +54,7 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
           {!regimeQuery.isLoading && !regimeQuery.isError && regime && (
             <div className="mt-2 space-y-1">
               {regime.status === 'ready' ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   Regime: <span className="font-mono-data">{regime.regime ?? 'Unknown'}</span>
                   {regime.conviction ? (
                     <>
@@ -67,7 +67,7 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
               ) : regime.error ? (
                 <p className="text-xs text-destructive">{regime.error}</p>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   Regime model is warming up.
                 </p>
               )}
@@ -78,7 +78,7 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
         {/* Harness status for selected bot */}
         <div className="rounded-lg border p-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Selected Bot Harness</span>
+            <span className="text-xs font-medium text-text-2">Selected Bot Harness</span>
             {!selectedBotId ? (
               <Badge variant="outline">No Bot Selected</Badge>
             ) : harnessQuery.isLoading ? (
@@ -99,11 +99,11 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
           </div>
 
           {!selectedBotId ? (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-xs text-text-2">
               Select a bot to inspect harness health.
             </p>
           ) : !harnessQuery.isLoading && !harnessQuery.isError && harness && !harness.is_monitored ? (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-xs text-text-2">
               Harness not created yet. This usually means no passport is assigned yet or the scheduler has not processed this bot.
             </p>
           ) : null}

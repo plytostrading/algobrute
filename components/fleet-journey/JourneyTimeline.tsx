@@ -317,7 +317,7 @@ export function JourneyTimeline({
         {/* Intervention legend strip */}
         {interventions.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-            <span className="text-muted-foreground">Interventions:</span>
+            <span className="text-text-2">Interventions:</span>
             {uniqueMechanisms(interventions).map((m) => {
               const Icon = ICON_BY_MECHANISM[m] ?? Activity;
               const color = MECHANISM_COLOR[m] ?? MECHANISM_COLOR.default;
@@ -327,7 +327,7 @@ export function JourneyTimeline({
                   <span className="text-text">
                     {interventions.find((iv) => iv.mechanism === m)?.label ?? m}
                   </span>
-                  <span className="text-muted-foreground">
+                  <span className="text-text-2">
                     ({interventions.filter((iv) => iv.mechanism === m).length})
                   </span>
                 </span>
@@ -414,12 +414,12 @@ function InterventionDrawer({
       ? { label: '✓ Correct', cls: 'text-green-600 border-green-500/50' }
       : iv.was_correct === false
         ? { label: '⚠ Over-cautious', cls: 'text-amber-600 border-amber-500/60' }
-        : { label: '⏳ Pending window', cls: 'text-muted-foreground border-muted-foreground/40' };
+        : { label: '⏳ Pending window', cls: 'text-text-2 border-muted-foreground/40' };
   return (
     <div className="rounded-md border bg-muted/30 p-4 text-sm">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs font-medium uppercase tracking-wide text-text-2">
             {iv.label}
           </span>
           <span
@@ -431,30 +431,30 @@ function InterventionDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="text-xs text-muted-foreground hover:text-text"
+          className="text-xs text-text-2 hover:text-text"
         >
           close
         </button>
       </div>
       <div className="grid gap-2 text-xs md:grid-cols-2">
         <div>
-          <div className="text-muted-foreground">When</div>
+          <div className="text-text-2">When</div>
           <div className="font-mono">{new Date(iv.timestamp).toLocaleString()}</div>
         </div>
         <div>
-          <div className="text-muted-foreground">Reason</div>
+          <div className="text-text-2">Reason</div>
           <div>{iv.reason || '—'}</div>
         </div>
         <div>
-          <div className="text-muted-foreground">Action</div>
+          <div className="text-text-2">Action</div>
           <div>{iv.action_summary}</div>
         </div>
         <div>
-          <div className="text-muted-foreground flex items-center gap-1">
+          <div className="text-text-2 flex items-center gap-1">
             Shadow P&amp;L in next window
             <UITooltip>
               <TooltipTrigger asChild>
-                <Info className="h-3 w-3 text-muted-foreground" />
+                <Info className="h-3 w-3 text-text-2" />
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">
                 Compounded shadow-fleet P&amp;L over the precision window
@@ -466,7 +466,7 @@ function InterventionDrawer({
           <div
             className={`font-mono ${
               iv.shadow_pnl_pct_next_window === null
-                ? 'text-muted-foreground'
+                ? 'text-text-2'
                 : iv.shadow_pnl_pct_next_window < 0
                   ? 'text-green-600'
                   : 'text-amber-600'
@@ -485,9 +485,9 @@ function InterventionDrawer({
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-center">
-      <Activity className="h-6 w-6 text-muted-foreground" />
+      <Activity className="h-6 w-6 text-text-2" />
       <div className="text-sm font-medium">Journey hasn&apos;t started yet</div>
-      <div className="max-w-md text-xs text-muted-foreground">
+      <div className="max-w-md text-xs text-text-2">
         Once your bots close trades and the platform begins firing risk-
         management actions, this timeline will show your fleet&apos;s path
         through regimes alongside every intervention the platform took to

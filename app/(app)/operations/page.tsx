@@ -87,7 +87,7 @@ export default function OperationsPage() {
       {/* Page heading */}
       <div>
         <h2 className="text-lg font-semibold">Operations</h2>
-        <p className="text-sm text-muted-foreground">Monitor and manage your live trading fleet</p>
+        <p className="text-sm text-text-2">Monitor and manage your live trading fleet</p>
       </div>
 
       {/* Fleet weather context banner */}
@@ -124,7 +124,7 @@ export default function OperationsPage() {
           )}
 
           {!stateLoading && !stateError && bots.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-12">
+            <p className="text-sm text-text-2 text-center py-12">
               No bots deployed yet.
             </p>
           )}

@@ -25,7 +25,7 @@ export default function WorkbenchPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-lg font-semibold">Strategy Workbench</h2>
-        <p className="text-sm text-muted-foreground">Discover, build, test, and deploy trading strategies</p>
+        <p className="text-sm text-text-2">Discover, build, test, and deploy trading strategies</p>
       </div>
 
       <BacktestJobQueue />

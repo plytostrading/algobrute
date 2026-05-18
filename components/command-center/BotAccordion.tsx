@@ -31,7 +31,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-base">
           <span>Fleet</span>
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="text-xs font-normal text-text-2">
             {bots.length} {bots.length === 1 ? 'bot' : 'bots'}
           </span>
         </CardTitle>
@@ -67,7 +67,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
           {inOperationBots.length > 0 ? (
             inOperationBots.map((bot) => <BotAccordionRow key={bot.bot_id} bot={bot} />)
           ) : (
-            <p className="text-xs text-muted-foreground text-center py-3">
+            <p className="text-xs text-text-2 text-center py-3">
               No bots currently in operation.
             </p>
           )}
@@ -87,7 +87,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
           {standingDownBots.length > 0 ? (
             standingDownBots.map((bot) => <BotAccordionRow key={bot.bot_id} bot={bot} />)
           ) : (
-            <p className="text-xs text-muted-foreground text-center py-3">No bots standing down.</p>
+            <p className="text-xs text-text-2 text-center py-3">No bots standing down.</p>
           )}
 
           {/* Secondary stopped-bot toggle — intentionally nested two levels deep */}
@@ -95,7 +95,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
             <div className="pt-2 border-t border-border mt-2">
               <button
                 onClick={() => setStoppedOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-text transition-colors px-1 py-0.5 w-full text-left"
+                className="flex items-center gap-1.5 text-xs text-text-2 hover:text-text transition-colors px-1 py-0.5 w-full text-left"
               >
                 <ChevronRight
                   className={`h-3 w-3 transition-transform duration-150 ${stoppedOpen ? 'rotate-90' : ''}`}
@@ -147,13 +147,13 @@ function AccordionGroup({
       >
         <div className="flex items-center gap-1.5">
           <ChevronRight
-            className={`h-4 w-4 text-muted-foreground transition-transform duration-150 ${
+            className={`h-4 w-4 text-text-2 transition-transform duration-150 ${
               isOpen ? 'rotate-90' : ''
             }`}
           />
           <span className="text-sm font-semibold">{label}</span>
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-text-2">
           {count} {count === 1 ? 'bot' : 'bots'}
           {countSuffix}
         </span>

@@ -109,11 +109,11 @@ function MessageRow({
             'max-w-[80%] rounded-lg px-3 py-2 text-sm leading-relaxed',
             isUser && 'bg-mint text-bg',
             !isUser && !isSystem && 'bg-muted',
-            isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-muted-foreground italic',
+            isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-text-2 italic',
           )}
         >
           {!isUser && message.agentId && (
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-text-2 mb-0.5">
               {message.agentId}
             </div>
           )}
@@ -241,7 +241,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
       >
         {messages.length === 0 ? (
           <div className="flex h-full items-center justify-center">
-            <div className="max-w-md text-center text-sm text-muted-foreground">
+            <div className="max-w-md text-center text-sm text-text-2">
               Tell us about a strategy idea you have in mind. We&rsquo;ll ask a few
               clarifying questions, run a quick light backtest, and let you know
               whether it looks promising before you commit to a full deploy.
@@ -263,7 +263,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
 
       {status !== null && (
         <div
-          className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+          className="mt-2 flex items-center gap-2 text-xs text-text-2"
           data-testid="originate-connection-status"
         >
           {isBusy && <Loader2 className="h-3 w-3 animate-spin" />}
@@ -282,7 +282,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
           data-testid="originate-input"
           className={cn(
             'flex-1 resize-none rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none',
-            'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+            'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
         />

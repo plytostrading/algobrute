@@ -91,7 +91,7 @@ export default function PortfolioChart({ equityCurve, benchmarkData }: Portfolio
       </CardHeader>
       <CardContent>
         {showBenchmark && (
-          <p className="text-[11px] text-muted-foreground font-mono-data mb-2">
+          <p className="text-[11px] text-text-2 font-mono-data mb-2">
             SPY β{' '}{benchmarkData!.beta.toFixed(2)}
             {' '}·{' '}α{' '}
             {benchmarkData!.alpha >= 0 ? '+' : ''}{benchmarkData!.alpha.toFixed(1)}%

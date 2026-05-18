@@ -109,13 +109,13 @@ export function Ch2WhatYoureRunning({ data }: { data: JourneyResponse }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="rounded-md border bg-surface/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-text-2">
             Per-strategy trade outcome distributions
           </div>
           <ViolinPlot groups={violins} yLabel="Trade P&L %" height={280} />
         </div>
         <div className="rounded-md border bg-surface/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-text-2">
             Strategy efficient frontier
           </div>
           <EfficientFrontierScatter

@@ -123,7 +123,7 @@ export function FleetExposureChart({
           </div>
         )}
         {driversSeen.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-text-2">
             <span className="font-semibold uppercase tracking-widest">
               Drivers
             </span>
@@ -430,8 +430,8 @@ export function PnlDistributionChart({ bins }: { bins: HistogramBin[] }) {
 function EmptyAuxChart({ label }: { label: string }) {
   return (
     <div className="flex h-52 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-center">
-      <Activity className="h-5 w-5 text-muted-foreground" />
-      <div className="text-sm text-muted-foreground">{label}</div>
+      <Activity className="h-5 w-5 text-text-2" />
+      <div className="text-sm text-text-2">{label}</div>
     </div>
   );
 }

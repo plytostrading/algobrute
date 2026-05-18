@@ -117,7 +117,7 @@ function HalfGauge({ utilization, label, currentValue, thresholdValue }: GaugePr
         </div>
       </div>
       <p className="text-[11px] font-medium text-center leading-tight">{label}</p>
-      <p className="text-[10px] font-mono-data text-muted-foreground text-center">
+      <p className="text-[10px] font-mono-data text-text-2 text-center">
         {currentValue} / {thresholdValue}
       </p>
     </div>
@@ -197,7 +197,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
         {metrics.map((m) => (
           <div key={m.label}>
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[9px] text-muted-foreground uppercase tracking-wide">{m.label}</span>
+              <span className="text-[9px] text-text-2 uppercase tracking-wide">{m.label}</span>
               <span className={`text-[9px] font-mono-data ${utilizationTextClass(m.utilization)}`}>
                 {m.current}
               </span>
@@ -206,7 +206,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
               value={Math.min(m.utilization * 100, 100)}
               className={`h-1 ${progressClass(m.utilization)}`}
             />
-            <span className="text-[9px] text-muted-foreground">lim {m.threshold}</span>
+            <span className="text-[9px] text-text-2">lim {m.threshold}</span>
           </div>
         ))}
       </div>
@@ -274,7 +274,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Daily Loss %{' '}
-              <span className="text-muted-foreground">(1 – 20)</span>
+              <span className="text-text-2">(1 – 20)</span>
             </Label>
             <Input
               type="number"
@@ -290,7 +290,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Drawdown %{' '}
-              <span className="text-muted-foreground">(2 – 50)</span>
+              <span className="text-text-2">(2 – 50)</span>
             </Label>
             <Input
               type="number"
@@ -306,7 +306,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Avg Correlation{' '}
-              <span className="text-muted-foreground">(0.50 – 1.00)</span>
+              <span className="text-text-2">(0.50 – 1.00)</span>
             </Label>
             <Input
               type="number"
@@ -399,7 +399,7 @@ export default function CircuitBreakerMeters() {
           <CardDescription>Live utilization gauges</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground text-center py-6">
+          <p className="text-sm text-text-2 text-center py-6">
             No bots registered — deploy a bot to see circuit-breaker gauges.
           </p>
         </CardContent>
@@ -456,7 +456,7 @@ export default function CircuitBreakerMeters() {
 
         {/* ── Fleet gauges ────────────────────────────────────────────── */}
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-3">Fleet</p>
+          <p className="text-xs font-medium text-text-2 mb-3">Fleet</p>
           <div className="grid grid-cols-3 gap-2">
             <HalfGauge
               utilization={fleet.daily_loss_utilization}
@@ -478,7 +478,7 @@ export default function CircuitBreakerMeters() {
             />
           </div>
           {fleet.thresholds_source === 'user_configured' && (
-            <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+            <p className="text-[10px] text-text-2 text-center mt-1.5">
               Using user-configured thresholds
             </p>
           )}
@@ -489,7 +489,7 @@ export default function CircuitBreakerMeters() {
           <div>
             <button
               onClick={() => setBotsExpanded((v) => !v)}
-              className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-text transition-colors py-1"
+              className="flex w-full items-center justify-between text-xs font-medium text-text-2 hover:text-text transition-colors py-1"
             >
               <span>
                 Per-Bot Status

@@ -128,7 +128,7 @@ export default function PhaseAdvanceCard({
               Ready to advance to {phaseLabel}?
             </CardTitle>
             <p
-              className="text-xs text-muted-foreground"
+              className="text-xs text-text-2"
               data-testid="phase-advance-supporting-agents"
             >
               {supportingCopy}
@@ -140,7 +140,7 @@ export default function PhaseAdvanceCard({
       <CardContent className="space-y-4">
         {offer.rationale && (
           <p
-            className="text-sm leading-relaxed text-muted-foreground"
+            className="text-sm leading-relaxed text-text-2"
             data-testid="phase-advance-rationale"
           >
             {offer.rationale}

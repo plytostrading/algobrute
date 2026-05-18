@@ -50,7 +50,7 @@ export default function TopRecommendationPreview({
   // Empty state — no card chrome, per spec.
   if (!recommendation || totalCount === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-text-2">
         No recommendations at this time.
       </p>
     );
@@ -58,7 +58,7 @@ export default function TopRecommendationPreview({
 
   const typeColors =
     TYPE_COLORS[recommendation.recommendation_type] ??
-    'bg-muted text-muted-foreground border border-border';
+    'bg-muted text-text-2 border border-border';
 
   const typeLabel =
     TYPE_LABELS[recommendation.recommendation_type] ??
@@ -81,7 +81,7 @@ export default function TopRecommendationPreview({
             {recommendation.priority} priority
           </Badge>
           {recommendation.bot_name && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-text-2">
               {recommendation.bot_name}
             </span>
           )}
@@ -94,7 +94,7 @@ export default function TopRecommendationPreview({
 
         {/* ── Estimated impact ── */}
         {recommendation.estimated_impact && (
-          <p className="text-xs text-muted-foreground mt-1 leading-snug">
+          <p className="text-xs text-text-2 mt-1 leading-snug">
             {recommendation.estimated_impact}
           </p>
         )}
@@ -114,7 +114,7 @@ export default function TopRecommendationPreview({
           {totalCount > 1 && (
             <Link
               href="/operations"
-              className="text-xs text-muted-foreground hover:text-text transition-colors whitespace-nowrap"
+              className="text-xs text-text-2 hover:text-text transition-colors whitespace-nowrap"
             >
               View all {totalCount} recommendations →
             </Link>

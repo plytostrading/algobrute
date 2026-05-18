@@ -40,17 +40,17 @@ export default function StrategyDetailsContent({
 
   return (
     <>
-      <p className="text-xs leading-relaxed text-muted-foreground">{strategy.description}</p>
+      <p className="text-xs leading-relaxed text-text-2">{strategy.description}</p>
 
       {Object.keys(strategy.parameters).length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Parameters
           </p>
           <div className="grid grid-cols-2 gap-2 rounded-md border p-2 text-xs">
             {Object.entries(strategy.parameters).map(([k, v]) => (
               <div key={k} className="flex justify-between">
-                <span className="capitalize text-muted-foreground">{k.replace(/_/g, ' ')}</span>
+                <span className="capitalize text-text-2">{k.replace(/_/g, ' ')}</span>
                 <span className="font-mono-data font-bold">{String(v)}</span>
               </div>
             ))}
@@ -60,7 +60,7 @@ export default function StrategyDetailsContent({
 
       {Object.keys(strategy.regime_qualifications).length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Regime Qualifications
           </p>
           <div className="flex flex-wrap gap-1.5">

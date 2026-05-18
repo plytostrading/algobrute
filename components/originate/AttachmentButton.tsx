@@ -428,7 +428,7 @@ export default function AttachmentButton({
 
               {/* ──────────────────────────────────── PineScript */}
               <TabsContent value="pinescript" className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {TAB_SPECS[0].description}
                 </p>
                 <Label htmlFor="originate-attach-pinescript">PineScript</Label>
@@ -441,7 +441,7 @@ export default function AttachmentButton({
                   placeholder={`//@version=5\nindicator("My script", overlay=true)\n...`}
                   className={cn(
                     'min-h-[240px] w-full resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-relaxed shadow-xs outline-none',
-                    'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
                   )}
                 />
                 <ByteCounter
@@ -469,7 +469,7 @@ export default function AttachmentButton({
 
               {/* ──────────────────────────────────── Paper PDF */}
               <TabsContent value="paper" className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {TAB_SPECS[1].description}
                 </p>
                 <Label htmlFor="originate-attach-pdf">Paper PDF</Label>
@@ -489,9 +489,9 @@ export default function AttachmentButton({
                     className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-xs"
                     data-testid="originate-attach-pdf-preview"
                   >
-                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    <FileText className="h-4 w-4 text-text-2" />
                     <span className="flex-1 truncate">{pdfFile.name}</span>
-                    <span className="text-muted-foreground">
+                    <span className="text-text-2">
                       {formatBytes(pdfFile.size)}
                     </span>
                   </div>
@@ -521,7 +521,7 @@ export default function AttachmentButton({
 
               {/* ──────────────────────────────────── Chart Screenshot */}
               <TabsContent value="chart" className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {TAB_SPECS[2].description}
                 </p>
                 <Label htmlFor="originate-attach-chart">Chart screenshot</Label>
@@ -541,9 +541,9 @@ export default function AttachmentButton({
                     className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-xs"
                     data-testid="originate-attach-chart-preview"
                   >
-                    <FileImage className="h-4 w-4 text-muted-foreground" />
+                    <FileImage className="h-4 w-4 text-text-2" />
                     <span className="flex-1 truncate">{imageFile.name}</span>
-                    <span className="text-muted-foreground">
+                    <span className="text-text-2">
                       {formatBytes(imageFile.size)}
                     </span>
                   </div>
@@ -573,7 +573,7 @@ export default function AttachmentButton({
 
               {/* ──────────────────────────────────── Composer JSON */}
               <TabsContent value="composer" className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {TAB_SPECS[3].description}
                 </p>
                 <Label htmlFor="originate-attach-json-file">
@@ -591,7 +591,7 @@ export default function AttachmentButton({
                   }}
                   data-testid="originate-attach-composer-file-input"
                 />
-                <div className="flex items-center gap-2 text-[10px] uppercase text-muted-foreground">
+                <div className="flex items-center gap-2 text-[10px] uppercase text-text-2">
                   <span className="h-px flex-1 bg-border" />
                   or paste JSON
                   <span className="h-px flex-1 bg-border" />
@@ -609,7 +609,7 @@ export default function AttachmentButton({
                   placeholder={`{"name": "My symphony", "node_type": "root", ...}`}
                   className={cn(
                     'min-h-[160px] w-full resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-relaxed shadow-xs outline-none',
-                    'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
                   )}
                 />
                 <ByteCounter
@@ -643,7 +643,7 @@ export default function AttachmentButton({
 
               {/* ──────────────────────────────────── Reference URL */}
               <TabsContent value="url" className="flex flex-col gap-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   {TAB_SPECS[4].description}
                 </p>
                 <Label htmlFor="originate-attach-url">Reference URL</Label>
@@ -688,9 +688,9 @@ export default function AttachmentButton({
             className="flex max-w-[260px] items-center gap-2 rounded-md border bg-muted/50 px-2 py-1 text-xs"
             data-testid="originate-attachment-preview"
           >
-            <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
+            <Paperclip className="h-3.5 w-3.5 text-text-2" />
             <span className="truncate">{previewLabel}</span>
-            <span className="text-muted-foreground">
+            <span className="text-text-2">
               {formatBytes(previewSize)}
             </span>
             <Button
@@ -727,7 +727,7 @@ function ByteCounter({ bytes, testid }: ByteCounterProps) {
       ? 'text-destructive'
       : pct >= 0.85
         ? 'text-amber-600 dark:text-amber-400'
-        : 'text-muted-foreground';
+        : 'text-text-2';
   return (
     <div
       className={cn('flex items-center justify-between text-[11px]', tone)}

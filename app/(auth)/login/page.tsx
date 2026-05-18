@@ -51,7 +51,7 @@ export default function LoginPage() {
   if (auth.isLoading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="text-sm text-muted-foreground">Checking session…</div>
+        <div className="text-sm text-text-2">Checking session…</div>
       </div>
     );
   }
@@ -63,7 +63,7 @@ export default function LoginPage() {
           <h1 className="text-2xl font-semibold tracking-tight">
             Sign in to AlgoBrute
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             Regime-aware algorithmic trading
           </p>
         </div>

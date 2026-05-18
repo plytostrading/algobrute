@@ -75,7 +75,7 @@ function backtestIcon(status: LightBacktestStatus) {
       return <AlertTriangle className="h-4 w-4 text-amber-500" />;
     case 'NOT_STARTED':
     default:
-      return <Circle className="h-4 w-4 text-muted-foreground" />;
+      return <Circle className="h-4 w-4 text-text-2" />;
   }
 }
 
@@ -128,7 +128,7 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
       return 'bg-destructive/15 text-destructive border-destructive/30';
     case 'INCONCLUSIVE':
     default:
-      return 'bg-muted text-muted-foreground border-border';
+      return 'bg-muted text-text-2 border-border';
   }
 }
 
@@ -153,7 +153,7 @@ function VerdictRow({ snapshot }: { snapshot: LightBacktestSnapshot }) {
       )}
       {snapshot.sharpe !== null && snapshot.sharpe !== undefined && (
         <div className="flex items-baseline gap-2 text-xs">
-          <span className="text-muted-foreground">Sharpe</span>
+          <span className="text-text-2">Sharpe</span>
           <span
             className="font-mono text-sm font-semibold"
             data-testid="light-backtest-sharpe"
@@ -205,8 +205,8 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
                   className={cn(
                     'flex items-center gap-2 text-xs',
                     isActive && 'font-semibold text-text',
-                    !isActive && isPast && 'text-muted-foreground',
-                    !isActive && !isPast && 'text-muted-foreground/60',
+                    !isActive && isPast && 'text-text-2',
+                    !isActive && !isPast && 'text-text-2/60',
                   )}
                 >
                   <span
@@ -242,7 +242,7 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
           </div>
           {secondary && (
             <p
-              className="text-xs text-muted-foreground leading-relaxed"
+              className="text-xs text-text-2 leading-relaxed"
               data-testid="light-backtest-secondary"
             >
               {secondary}
