@@ -17,48 +17,67 @@
   --radius-3xl: calc(var(--radius) + 8px);
   --radius-4xl: calc(var(--radius) + 10px);
 
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  /* shadcn-expected names → v3 tokens (keeps shadcn working unchanged) */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--surface-2);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--mint);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--text-2);
+  --color-accent: var(--surface-3);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--alert);
+  --color-destructive-foreground: var(--bg);
+  --color-success: var(--mint);
+  --color-success-foreground: var(--bg);
+  --color-warning: var(--warn);
+  --color-warning-foreground: var(--bg);
+  --color-info: var(--mint-3);
+  --color-info-foreground: var(--bg);
+  --color-border: var(--hairline);
+  --color-input: var(--surface-2);
+  --color-ring: var(--mint);
+  --color-chart-1: var(--mint-3);
+  --color-chart-2: var(--mint);
+  --color-chart-3: var(--warn);
+  --color-chart-4: var(--pink);
+  --color-chart-5: var(--text-2);
+  --color-sidebar: var(--bg-2);
+  --color-sidebar-foreground: var(--text);
+  --color-sidebar-primary: var(--mint);
+  --color-sidebar-primary-foreground: var(--bg);
+  --color-sidebar-accent: var(--surface);
+  --color-sidebar-accent-foreground: var(--text);
+  --color-sidebar-border: var(--hairline);
+  --color-sidebar-ring: var(--mint);
 
   /* Trading-specific semantic colors */
-  --color-profit: var(--success);
-  --color-loss: var(--destructive);
+  --color-profit: var(--mint);
+  --color-loss: var(--pink);
+
+  /* App B direct names — new components use these */
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-mint: var(--mint);
+  --color-mint-2: var(--mint-2);
+  --color-mint-3: var(--mint-3);
+  --color-pink: var(--pink);
+  --color-warn: var(--warn);
+  --color-alert: var(--alert);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
 }
 
 /* ========================================
