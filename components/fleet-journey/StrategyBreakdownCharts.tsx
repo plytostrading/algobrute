@@ -248,7 +248,7 @@ export function ShEventBreakdownChart({
                       {d.count}
                     </span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
                     <div
                       className="h-full rounded-full"
                       style={{

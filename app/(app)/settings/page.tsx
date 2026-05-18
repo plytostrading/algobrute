@@ -292,7 +292,7 @@ function AlpacaModePanel({
   return (
     <div className="space-y-4" data-testid={`alpaca-panel-${mode}`}>
       <div
-        className={`flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-text-2 ${descriptionClassName ?? ''}`}
+        className={`flex items-start gap-2 rounded-md border bg-surface-2/40 px-3 py-2 text-xs text-text-2 ${descriptionClassName ?? ''}`}
       >
         {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
         <p>{description}</p>

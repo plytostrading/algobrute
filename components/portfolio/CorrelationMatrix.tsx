@@ -397,7 +397,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                         {ctxChips.map((chip, ci) => (
                           <span
                             key={ci}
-                            className="inline-flex items-center rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] text-text-2 border border-border"
+                            className="inline-flex items-center rounded-sm bg-surface-2/60 px-1.5 py-0.5 text-[10px] text-text-2 border border-border"
                           >
                             {chip}
                           </span>

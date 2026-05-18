@@ -72,7 +72,7 @@ export default function FleetStatusGrid() {
               return (
                 <div
                   key={bot.bot_id}
-                  className="flex items-start gap-4 rounded-lg border p-4 transition-colors hover:bg-muted/50"
+                  className="flex items-start gap-4 rounded-lg border p-4 transition-colors hover:bg-surface-2/50"
                 >
                   {/* Status dot + info */}
                   <div className="flex-1 min-w-0">

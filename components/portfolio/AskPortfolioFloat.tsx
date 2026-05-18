@@ -78,7 +78,7 @@ export default function AskPortfolioFloat() {
       {open && (
         <div className="w-[360px] rounded-xl border bg-surface-2 shadow-xl flex flex-col overflow-hidden">
           {/* Panel header */}
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/40 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 border-b bg-surface-2/40 shrink-0">
             <div className="flex items-center gap-2">
               <MessageCircle className="h-4 w-4 text-primary" />
               <span className="text-sm font-semibold">Ask Your Portfolio</span>
@@ -110,14 +110,14 @@ export default function AskPortfolioFloat() {
                     'max-w-[88%] rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap',
                     msg.role === 'user'
                       ? 'self-end bg-mint text-bg'
-                      : 'self-start bg-muted text-text',
+                      : 'self-start bg-surface-2 text-text',
                   )}
                 >
                   {msg.content}
                 </div>
               ))}
               {ask.isPending && (
-                <div className="self-start flex items-center gap-2 bg-muted rounded-lg px-3 py-2 text-xs text-text-2">
+                <div className="self-start flex items-center gap-2 bg-surface-2 rounded-lg px-3 py-2 text-xs text-text-2">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   Thinking…
                 </div>
@@ -160,7 +160,7 @@ export default function AskPortfolioFloat() {
         className={cn(
           'h-12 w-12 rounded-full shadow-lg transition-colors',
           open
-            ? 'bg-muted text-text hover:bg-muted/80'
+            ? 'bg-surface-2 text-text hover:bg-surface-2/80'
             : 'bg-mint text-bg hover:bg-mint/90',
         )}
         onClick={() => setOpen((v) => !v)}

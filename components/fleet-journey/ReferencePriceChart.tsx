@@ -502,7 +502,7 @@ function TickerPicker({
             className={`rounded-md border px-2 py-1 text-xs font-mono tracking-wide transition ${
               isActive
                 ? 'border-primary bg-mint/10 text-primary'
-                : 'border-border bg-bg hover:bg-muted/50 text-text-2'
+                : 'border-border bg-bg hover:bg-surface-2/50 text-text-2'
             }`}
           >
             {t}
@@ -818,7 +818,7 @@ function RegimeRibbon({
             </span>
           )}
         </div>
-        <div className="flex h-5 w-full items-center justify-center rounded border bg-muted text-[9px] font-mono text-text-2">
+        <div className="flex h-5 w-full items-center justify-center rounded border bg-surface-2 text-[9px] font-mono text-text-2">
           no regime data — ticker may not have enough history
         </div>
       </div>
@@ -846,7 +846,7 @@ function RegimeRibbon({
       <div className="flex h-6 w-full items-stretch overflow-hidden rounded border">
         {prePct > 0.5 && (
           <div
-            className="flex items-center justify-center bg-muted text-[9px] font-mono text-text-2"
+            className="flex items-center justify-center bg-surface-2 text-[9px] font-mono text-text-2"
             style={{ width: `${prePct}%` }}
             title="No regime data before first observation"
           >
@@ -885,7 +885,7 @@ function RegimeRibbon({
         })}
         {postPct > 0.5 && (
           <div
-            className="flex items-center justify-center bg-muted text-[9px] font-mono text-text-2"
+            className="flex items-center justify-center bg-surface-2 text-[9px] font-mono text-text-2"
             style={{ width: `${postPct}%` }}
           />
         )}

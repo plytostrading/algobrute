@@ -85,7 +85,7 @@ export default function EmptyState() {
         <Card className="flex flex-col" data-testid="onboarding-cta-workbench">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-muted text-text">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-surface-2 text-text">
                 <FlaskConical className="h-4 w-4" />
               </div>
               <CardTitle className="text-lg">Build from parameters</CardTitle>

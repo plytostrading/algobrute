@@ -486,7 +486,7 @@ export default function AttachmentButton({
                 />
                 {pdfFile && (
                   <div
-                    className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-xs"
+                    className="flex items-center gap-2 rounded-md border bg-surface-2/50 px-3 py-2 text-xs"
                     data-testid="originate-attach-pdf-preview"
                   >
                     <FileText className="h-4 w-4 text-text-2" />
@@ -538,7 +538,7 @@ export default function AttachmentButton({
                 />
                 {imageFile && (
                   <div
-                    className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2 text-xs"
+                    className="flex items-center gap-2 rounded-md border bg-surface-2/50 px-3 py-2 text-xs"
                     data-testid="originate-attach-chart-preview"
                   >
                     <FileImage className="h-4 w-4 text-text-2" />
@@ -685,7 +685,7 @@ export default function AttachmentButton({
         {/* Pending-attachment preview chip alongside the trigger button. */}
         {hasAttachment && (
           <div
-            className="flex max-w-[260px] items-center gap-2 rounded-md border bg-muted/50 px-2 py-1 text-xs"
+            className="flex max-w-[260px] items-center gap-2 rounded-md border bg-surface-2/50 px-2 py-1 text-xs"
             data-testid="originate-attachment-preview"
           >
             <Paperclip className="h-3.5 w-3.5 text-text-2" />

@@ -73,7 +73,7 @@ export default function SectionInsightCard({
   // Loading skeleton — compact, same height as one line of text
   if (isLoading) {
     return (
-      <div className={`rounded-md border bg-muted/20 p-3 ${className}`}>
+      <div className={`rounded-md border bg-surface-2/20 p-3 ${className}`}>
         <div className="flex items-center gap-2 mb-2">
           <Skeleton className="h-3 w-3 rounded-full" />
           <Skeleton className="h-3 w-16" />
@@ -96,7 +96,7 @@ export default function SectionInsightCard({
   if (isError) {
     return (
       <div
-        className={`rounded-md border border-dashed bg-muted/10 p-3 ${className}`}
+        className={`rounded-md border border-dashed bg-surface-2/10 p-3 ${className}`}
         role="note"
         aria-label="AI insight unavailable"
       >
@@ -119,7 +119,7 @@ export default function SectionInsightCard({
 
   return (
     <div
-      className={`rounded-md border bg-muted/20 p-3 ${style.border} ${className}`}
+      className={`rounded-md border bg-surface-2/20 p-3 ${style.border} ${className}`}
       role="note"
       aria-label={`AI insight: ${sentimentLabel}`}
     >

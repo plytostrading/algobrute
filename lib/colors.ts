@@ -52,7 +52,7 @@ export const WEATHER_COLORS: Record<string, ColorPair> = {
 };
 
 export function getWeatherColors(label: string): ColorPair {
-  return WEATHER_COLORS[label] ?? { text: 'text-text-2', bg: 'bg-muted' };
+  return WEATHER_COLORS[label] ?? { text: 'text-text-2', bg: 'bg-surface-2' };
 }
 
 // ---------------------------------------------------------------------------

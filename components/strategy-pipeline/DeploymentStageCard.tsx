@@ -65,9 +65,9 @@ function botStateBadgeClass(state: string | null): string {
     case 'circuit_breaker':
       return 'bg-destructive/15 text-destructive border-destructive/30';
     case 'stopped':
-      return 'bg-muted text-text-2 border-border';
+      return 'bg-surface-2 text-text-2 border-border';
     default:
-      return 'bg-muted text-text-2 border-border';
+      return 'bg-surface-2 text-text-2 border-border';
   }
 }
 

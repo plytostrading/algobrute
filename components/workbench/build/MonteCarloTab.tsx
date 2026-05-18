@@ -150,7 +150,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
 
   if (!fanPoints || chartData.length === 0) {
     return (
-      <div className="flex h-[280px] items-center justify-center rounded-md border bg-muted/30 text-xs italic text-text-2">
+      <div className="flex h-[280px] items-center justify-center rounded-md border bg-surface-2/30 text-xs italic text-text-2">
         Equity fan data unavailable — job may have used the FAST profile or predates this feature.
       </div>
     );
@@ -389,7 +389,7 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
       {mc && (
         <>
           {/* Permutation test summary */}
-          <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
+          <div className="flex items-start gap-2 rounded-md bg-surface-2/50 p-3">
             <Lightbulb className="h-3.5 w-3.5 text-text-2 mt-0.5 shrink-0" />
             <p className="text-xs leading-relaxed text-text">
               Permutation test with {mc.n_simulations.toLocaleString()} simulations.
@@ -405,7 +405,7 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full">
               <thead>
-                <tr className="border-b bg-muted/40">
+                <tr className="border-b bg-surface-2/40">
                   <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-text-2">Variant</th>
                   <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Real Sharpe</th>
                   <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Null Mean</th>
@@ -416,7 +416,7 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
               </thead>
               <tbody>
                 {variants.map((v) => (
-                  <tr key={v.variant_code} className="border-b last:border-b-0 hover:bg-muted/20 transition-colors">
+                  <tr key={v.variant_code} className="border-b last:border-b-0 hover:bg-surface-2/20 transition-colors">
                     <td className="px-3 py-2 text-xs">{v.variant_name}</td>
                     <td className="px-3 py-2 text-right font-mono-data text-xs font-semibold">{v.real_sharpe.toFixed(3)}</td>
                     <td className="px-3 py-2 text-right font-mono-data text-xs text-text-2">{v.null_sharpe_mean.toFixed(3)}</td>

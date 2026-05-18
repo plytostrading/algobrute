@@ -367,7 +367,7 @@ function ParamSelect({
     <div className="relative">
       <button
         type="button"
-        className="rounded-md border bg-bg px-2 py-0.5 text-xs hover:bg-muted/50"
+        className="rounded-md border bg-bg px-2 py-0.5 text-xs hover:bg-surface-2/50"
         onClick={() => setOpen((o) => !o)}
       >
         {label}: <span className="font-semibold">{value}</span>
@@ -378,7 +378,7 @@ function ParamSelect({
             <button
               key={String(opt.value)}
               type="button"
-              className="block w-full rounded px-3 py-1 text-left text-xs hover:bg-muted"
+              className="block w-full rounded px-3 py-1 text-left text-xs hover:bg-surface-2"
               onClick={() => {
                 onSelect(opt.value);
                 setOpen(false);
@@ -892,7 +892,7 @@ export function SetupActions() {
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-surface-2/20 px-4 py-3 text-sm">
       <div className="flex items-center gap-2 text-xs text-text-2">
         <span className="font-semibold uppercase tracking-widest text-text/70">
           Setup

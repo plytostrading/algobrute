@@ -77,7 +77,7 @@ function ScenarioRow({ scenario, isPicked }: ScenarioRowProps) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-muted/40 transition-colors"
+        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-surface-2/40 transition-colors"
       >
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0 text-text-2" />

@@ -143,7 +143,7 @@ function AccordionGroup({
     <div>
       <button
         onClick={onToggle}
-        className="flex items-center justify-between w-full text-left px-1 py-2 rounded hover:bg-muted/50 transition-colors"
+        className="flex items-center justify-between w-full text-left px-1 py-2 rounded hover:bg-surface-2/50 transition-colors"
       >
         <div className="flex items-center gap-1.5">
           <ChevronRight

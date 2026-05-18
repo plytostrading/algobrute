@@ -132,7 +132,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Sample too small for an honest verdict.  See next step below.',
         Icon: HelpCircle,
         badgeClassName:
-          'bg-muted text-text-2 border-border',
+          'bg-surface-2 text-text-2 border-border',
         borderClassName: 'border-l-muted-foreground/40',
       };
   }
@@ -471,7 +471,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
         {/* Trade count + sample-size disclaimer. */}
         <div
-          className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-xs"
+          className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
           data-testid="screen3-trade-count"
         >
           <span className="text-text-2">
@@ -495,7 +495,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
         >
           <button
             type="button"
-            className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-muted/40 transition-colors rounded-lg"
+            className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-surface-2/40 transition-colors rounded-lg"
             onClick={() => setDisclosuresOpen((open) => !open)}
             aria-expanded={disclosuresOpen}
             data-testid="screen3-disclosures-toggle"

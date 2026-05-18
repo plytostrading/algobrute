@@ -316,7 +316,7 @@ export function JourneyTimeline({
 
         {/* Intervention legend strip */}
         {interventions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-3 rounded-md border bg-surface-2/30 px-3 py-2 text-xs">
             <span className="text-text-2">Interventions:</span>
             {uniqueMechanisms(interventions).map((m) => {
               const Icon = ICON_BY_MECHANISM[m] ?? Activity;
@@ -416,7 +416,7 @@ function InterventionDrawer({
         ? { label: '⚠ Over-cautious', cls: 'text-amber-600 border-amber-500/60' }
         : { label: '⏳ Pending window', cls: 'text-text-2 border-muted-foreground/40' };
   return (
-    <div className="rounded-md border bg-muted/30 p-4 text-sm">
+    <div className="rounded-md border bg-surface-2/30 p-4 text-sm">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-text-2">

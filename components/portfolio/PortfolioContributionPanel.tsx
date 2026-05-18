@@ -204,7 +204,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
                 const count = r?.trade_count ?? 0;
                 const avgRet = r?.avg_return_pct ?? 0;
                 return (
-                  <div key={regimeId} className="rounded border p-2 bg-muted/20">
+                  <div key={regimeId} className="rounded border p-2 bg-surface-2/20">
                     <p className="text-[10px] font-semibold text-text-2">
                       {REGIME_LABELS[regimeId]}
                     </p>
@@ -335,7 +335,7 @@ export default function PortfolioContributionPanel() {
                 const r = data.fleet_regime_pnl.find((x) => x.regime === regimeId);
                 const pnl = r?.realized_pnl ?? 0;
                 return (
-                  <div key={regimeId} className="rounded border p-2 bg-muted/20">
+                  <div key={regimeId} className="rounded border p-2 bg-surface-2/20">
                     <p className="text-[10px] font-semibold text-text-2">
                       {REGIME_LABELS[regimeId]}
                     </p>

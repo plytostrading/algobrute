@@ -61,7 +61,7 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
         </div>
 
         {phases.length > 0 && (
-          <div className="rounded-md border bg-muted/30 p-3" data-testid="origination-phases">
+          <div className="rounded-md border bg-surface-2/30 p-3" data-testid="origination-phases">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono">
               {phases.map((phase, idx) => (
                 <span key={`${phase}-${idx}`} className="flex items-center gap-2">

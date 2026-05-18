@@ -87,9 +87,9 @@ export default function BacktestProgressStepper({
           <span className="text-sm font-medium">Queued — waiting for worker…</span>
           <span className="text-xs tabular-nums text-text-2">0%</span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
           <div
-            className="h-full rounded-full bg-muted-foreground/30"
+            className="h-full rounded-full bg-surface-2-foreground/30"
             style={{ width: '0%' }}
           />
         </div>
@@ -122,7 +122,7 @@ export default function BacktestProgressStepper({
       </div>
 
       {/* Smooth progress bar */}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
         <div
           className="h-full rounded-full bg-mint transition-all duration-700 ease-in-out"
           style={{ width: `${displayPct}%` }}

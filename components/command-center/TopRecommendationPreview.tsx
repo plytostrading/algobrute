@@ -58,7 +58,7 @@ export default function TopRecommendationPreview({
 
   const typeColors =
     TYPE_COLORS[recommendation.recommendation_type] ??
-    'bg-muted text-text-2 border border-border';
+    'bg-surface-2 text-text-2 border border-border';
 
   const typeLabel =
     TYPE_LABELS[recommendation.recommendation_type] ??

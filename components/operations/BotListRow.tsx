@@ -62,7 +62,7 @@ export default function BotListRow({
       {/* Row header — click to expand / collapse */}
       <button
         type="button"
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors text-left rounded-lg"
+        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-2/40 transition-colors text-left rounded-lg"
         onClick={onToggle}
         aria-expanded={isExpanded}
         aria-label={`${getBotIdentifier(bot)} — ${isExpanded ? 'collapse' : 'expand'}`}

@@ -228,7 +228,7 @@ function MetricCard({
   detail?: string;
 }) {
   return (
-    <div className="rounded-md border bg-muted/20 p-3">
+    <div className="rounded-md border bg-surface-2/20 p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
         {label}
       </p>
@@ -269,7 +269,7 @@ function ValidationInsightCard({
   }
 
   return (
-    <div className="rounded-md border bg-muted/10 p-3">
+    <div className="rounded-md border bg-surface-2/10 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium">{title}</p>
         {insight ? (
@@ -317,7 +317,7 @@ function ValidationAnswerCard({
   answer: ValidationSimulationQuestionAnswer;
 }) {
   return (
-    <div className="rounded-md border bg-muted/10 p-3">
+    <div className="rounded-md border bg-surface-2/10 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">{answer.headline}</p>
         <div className="flex items-center gap-2">
@@ -371,7 +371,7 @@ function EventFeed({
       {events.map((event) => (
         <div
           key={`${event.sequence_no}-${event.event_type}`}
-          className="rounded-md border bg-muted/20 p-2"
+          className="rounded-md border bg-surface-2/20 p-2"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium">{formatEventType(event.event_type)}</p>
@@ -676,7 +676,7 @@ export default function ValidationPlaybackPanel({
       ) : null}
 
       {!isLive && timeline.timeline_points.length > 0 ? (
-        <div className="space-y-2 rounded-md border bg-muted/10 p-3">
+        <div className="space-y-2 rounded-md border bg-surface-2/10 p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium">Playback Position</p>
@@ -836,7 +836,7 @@ export default function ValidationPlaybackPanel({
       </div>
 
       {!isFullMode ? (
-        <div className="rounded-md border bg-muted/10 p-3 text-xs text-text-2">
+        <div className="rounded-md border bg-surface-2/10 p-3 text-xs text-text-2">
           Open the `Trade Simulation` tab for the full event feed, decision-state inspection,
           comparison artifact, and validation Q&A.
         </div>
@@ -1105,7 +1105,7 @@ export default function ValidationPlaybackPanel({
 
               <div className="grid gap-2">
                 {Object.entries(comparison.narrative_drivers).map(([key, value]) => (
-                  <div key={key} className="rounded-md bg-muted/20 p-2">
+                  <div key={key} className="rounded-md bg-surface-2/20 p-2">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
                       {formatEventType(key)}
                     </p>

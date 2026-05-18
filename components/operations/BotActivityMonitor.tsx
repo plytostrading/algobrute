@@ -272,7 +272,7 @@ export default function BotActivityMonitor({
   const status = report ? deriveStatus(report) : null;
 
   return (
-    <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+    <div className="rounded-md border bg-surface-2/30 p-3 space-y-2">
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

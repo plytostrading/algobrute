@@ -214,7 +214,7 @@ function Tile({
 function Bullet({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2">
-      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/60" />
+      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-surface-2-foreground/60" />
       <span className="text-text-2">{children}</span>
     </li>
   );

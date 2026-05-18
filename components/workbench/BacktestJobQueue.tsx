@@ -140,7 +140,7 @@ export default function BacktestJobQueue() {
                     )}
                   </div>
                   {progressPct !== null && (
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-2">
                       <div
                         className="h-full rounded-full bg-mint transition-all duration-500"
                         style={{ width: `${progressPct}%` }}

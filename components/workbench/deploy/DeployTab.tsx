@@ -63,11 +63,11 @@ function NoBacktestGuide() {
         </div>
         <div className="flex flex-col items-center gap-1">
           <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-text-2">
-            <span className="rounded bg-muted px-1.5 py-0.5">1</span> Build &amp; Test
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">1</span> Build &amp; Test
             <ArrowRight className="h-3 w-3" />
-            <span className="rounded bg-muted px-1.5 py-0.5">2</span> Generate Passport
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">2</span> Generate Passport
             <ArrowRight className="h-3 w-3" />
-            <span className="rounded bg-muted px-1.5 py-0.5">3</span> Deploy
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">3</span> Deploy
           </div>
         </div>
       </div>
@@ -118,7 +118,7 @@ function PassportSection({
             </Badge>
           )}
         </div>
-        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+        <div className="space-y-2 rounded-md border bg-surface-2/30 p-3">
           <p className="truncate font-mono-data text-[10px] text-text-2">
             {passport.passport_id}
           </p>

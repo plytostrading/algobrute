@@ -359,7 +359,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b bg-muted/40">
+                    <tr className="border-b bg-surface-2/40">
                       <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-text-2">Regime</th>
                       <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Trades</th>
                       <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Win Rate</th>
@@ -368,7 +368,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                   </thead>
                   <tbody>
                     {regimeRows.map((r) => (
-                      <tr key={String(r.regime)} className="border-b last:border-b-0 hover:bg-muted/20">
+                      <tr key={String(r.regime)} className="border-b last:border-b-0 hover:bg-surface-2/20">
                         <td className="px-3 py-2 text-xs">{REGIME_NAMES[String(r.regime)] ?? String(r.regime)}</td>
                         <td className="px-3 py-2 text-right font-mono-data text-xs">{typeof r.n_trades === 'number' ? r.n_trades : '\u2014'}</td>
                         <td className={`px-3 py-2 text-right font-mono-data text-xs font-semibold ${typeof r.win_rate === 'number' && (r.win_rate as number) >= 0.5 ? 'text-success' : 'text-destructive'}`}>

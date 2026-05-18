@@ -63,7 +63,7 @@ export default function AppHeader() {
         <Button variant="outline" size="sm" className="hidden h-8 w-64 justify-start gap-2 text-text-2 md:flex">
           <Search className="h-3.5 w-3.5" />
           <span className="text-xs">Search...</span>
-          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 text-[10px] font-medium text-text-2">
+          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-surface-2 px-1.5 text-[10px] font-medium text-text-2">
             ⌘K
           </kbd>
         </Button>

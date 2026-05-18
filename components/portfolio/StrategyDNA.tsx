@@ -58,7 +58,7 @@ function ReliabilityBar({ score }: { score: number }) {
     pct >= 70 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-destructive';
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 rounded-full bg-muted">
+      <div className="h-1.5 flex-1 rounded-full bg-surface-2">
         <div
           className={`h-full rounded-full transition-all ${color}`}
           style={{ width: `${pct}%` }}
@@ -139,7 +139,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
     : [];
 
   return (
-    <div className="rounded-md border bg-muted/20">
+    <div className="rounded-md border bg-surface-2/20">
       {/* Header row — always visible */}
       <button
         type="button"
@@ -222,7 +222,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                   return (
                     <div key={regime} className="grid grid-cols-4 gap-2 px-3 py-2">
                       <div className="flex items-center gap-1.5 col-span-1">
-                        <div className={`h-2 w-2 rounded-full shrink-0 ${REGIME_DOT_COLORS[regime] ?? 'bg-muted-foreground'}`} />
+                        <div className={`h-2 w-2 rounded-full shrink-0 ${REGIME_DOT_COLORS[regime] ?? 'bg-surface-2-foreground'}`} />
                         <span className="text-[11px] font-medium">{REGIME_NAME_LABELS[regime] ?? regime}</span>
                       </div>
                       <div className="text-right">

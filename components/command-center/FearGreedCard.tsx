@@ -181,7 +181,7 @@ function divergenceBannerClass(label: string): string {
   if (label === 'Moderate Divergence') {
     return 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400';
   }
-  return 'bg-muted/40 border-border text-text-2';
+  return 'bg-surface-2/40 border-border text-text-2';
 }
 
 // ---------------------------------------------------------------------------
@@ -206,7 +206,7 @@ function ComponentRow({ component }: { component: FearGreedComponent }) {
   return (
     <div className="flex items-center gap-2 text-xs">
       <span className="w-24 shrink-0 text-text-2">{component.name}</span>
-      <div className="flex-1 bg-muted rounded-full h-1.5 overflow-hidden">
+      <div className="flex-1 bg-surface-2 rounded-full h-1.5 overflow-hidden">
         {component.score !== null && (
           <div
             className="h-full rounded-full transition-all"
@@ -325,7 +325,7 @@ export default function FearGreedCard() {
         <FleetPanelInsightCard panelKey="fear_greed" />
 
         {/* Always-visible disclaimer */}
-        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-text-2">
+        <div className="flex items-start gap-1.5 rounded-md bg-surface-2/30 px-2.5 py-2 text-[10px] text-text-2">
           <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5 opacity-60" />
           <span>
             Fear &amp; Greed gauges are educational market indicators and do not

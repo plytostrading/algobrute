@@ -60,7 +60,7 @@ function verdictStyle(verdict: string): VerdictStyle {
     default:
       return {
         label: 'Inconclusive',
-        className: 'bg-muted text-text-2 border-border',
+        className: 'bg-surface-2 text-text-2 border-border',
       };
   }
 }
@@ -168,7 +168,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
         </div>
 
         <div
-          className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-xs"
+          className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
           data-testid="light-trade-count"
         >
           <span className="text-text-2">
@@ -189,7 +189,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
           <div className="rounded-lg border bg-surface">
             <button
               type="button"
-              className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-muted/40 transition-colors rounded-lg"
+              className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-surface-2/40 transition-colors rounded-lg"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               data-testid="light-disclosures-toggle"

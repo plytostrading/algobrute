@@ -95,7 +95,7 @@ export default function ChallengeCard({ payload }: ChallengeCardProps) {
           {payload.challenges.map((ch, idx) => (
             <li
               key={idx}
-              className="rounded-md border bg-muted/30 px-3 py-2 text-xs"
+              className="rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
               data-testid="challenge-item"
             >
               <div className="flex items-center justify-between gap-2 mb-1">

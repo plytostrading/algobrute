@@ -155,7 +155,7 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
           ? 'text-amber-600'
           : 'text-destructive';
   return (
-    <tr className="border-b last:border-0 hover:bg-muted/40">
+    <tr className="border-b last:border-0 hover:bg-surface-2/40">
       <td className="px-3 py-2">
         <Link
           href={`/portfolio/${b.bot_id}`}

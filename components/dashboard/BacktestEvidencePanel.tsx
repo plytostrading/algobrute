@@ -255,7 +255,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
       ? 'border-l-4 border-l-destructive/60'
       : 'border-l-4 border-l-transparent';
   return (
-    <tr className={`border-b last:border-b-0 ${approvedClass} hover:bg-muted/30`}>
+    <tr className={`border-b last:border-b-0 ${approvedClass} hover:bg-surface-2/30`}>
       <td className="px-3 py-2">
         <div className="font-medium">{prettyStrategy(r.strategy_id)}</div>
         <div className="flex items-center gap-2 text-xs text-text-2">

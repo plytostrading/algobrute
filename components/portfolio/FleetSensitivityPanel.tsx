@@ -64,7 +64,7 @@ interface MetricTileProps {
 
 function MetricTile({ label, value, tooltip }: MetricTileProps) {
   return (
-    <div className="rounded-lg bg-muted/40 px-3 py-2 text-center" title={tooltip}>
+    <div className="rounded-lg bg-surface-2/40 px-3 py-2 text-center" title={tooltip}>
       <p className="text-[9px] font-semibold uppercase tracking-wider text-text-2">
         {label}
       </p>
@@ -85,7 +85,7 @@ function SharpeWithSETile({ sharpe, sharpe_se }: SharpeWithSETileProps) {
       ? `Annualized Sharpe (RF=4%). SE=${sharpe_se.toFixed(3)} — a ΔSharpe is significant at ~95% when |Δ| > ${(2 * sharpe_se).toFixed(3)}`
       : 'Annualized Sharpe ratio of current fleet (RF = 4%)';
   return (
-    <div className="rounded-lg bg-muted/40 px-3 py-2 text-center" title={tooltip}>
+    <div className="rounded-lg bg-surface-2/40 px-3 py-2 text-center" title={tooltip}>
       <p className="text-[9px] font-semibold uppercase tracking-wider text-text-2">
         Sharpe
       </p>
@@ -109,7 +109,7 @@ interface BaselineBannerProps {
 function BaselineBanner({ metrics, analyticsSource }: BaselineBannerProps) {
   if (metrics.data_insufficient) {
     return (
-      <div className="rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-text-2 flex items-center gap-2">
+      <div className="rounded-lg bg-surface-2/30 border border-border px-4 py-3 text-sm text-text-2 flex items-center gap-2">
         <Info className="h-4 w-4 shrink-0 opacity-60" />
         Insufficient trade history to compute fleet baseline metrics (need ≥ 100 observations
         {metrics.n_observations !== null ? `; current T = ${metrics.n_observations}` : ''}).
@@ -192,7 +192,7 @@ function DeltaBar({ label, value, scale = 1, unit = '', positiveIsGood = true }:
       <span className="w-16 shrink-0 text-text-2">{label}</span>
       <div className="flex-1 flex items-center gap-1">
         {/* Zero line + bar */}
-        <div className="flex-1 relative h-2 bg-muted rounded-full overflow-hidden">
+        <div className="flex-1 relative h-2 bg-surface-2 rounded-full overflow-hidden">
           <div
             className="absolute top-0 h-full rounded-full transition-all"
             style={{
@@ -241,7 +241,7 @@ function SensitivityRow({ result }: SensitivityRowProps) {
     <div className="rounded-lg border">
       {/* Header row */}
       <button
-        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/30 transition-colors rounded-lg"
+        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2/30 transition-colors rounded-lg"
         onClick={() => setOpen((v) => !v)}
       >
         {/* Identity */}
@@ -382,7 +382,7 @@ export default function FleetSensitivityPanel() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 rounded-lg bg-muted/30 border border-border px-4 py-3 text-sm text-text-2">
+          <div className="flex items-center gap-2 rounded-lg bg-surface-2/30 border border-border px-4 py-3 text-sm text-text-2">
             <AlertTriangle className="h-4 w-4 shrink-0 opacity-60" />
             Unable to load sensitivity analysis. Data will appear once sufficient trade history
             is available.
@@ -441,7 +441,7 @@ export default function FleetSensitivityPanel() {
         )}
 
         {/* Disclaimer */}
-        <div className="flex items-start gap-1.5 rounded-md bg-muted/30 px-2.5 py-2 text-[10px] text-text-2">
+        <div className="flex items-start gap-1.5 rounded-md bg-surface-2/30 px-2.5 py-2 text-[10px] text-text-2">
           <Info className="h-3 w-3 shrink-0 mt-0.5 opacity-60" />
           <span>
             Sensitivity metrics are estimated from realized closed-trade P&amp;L and do not

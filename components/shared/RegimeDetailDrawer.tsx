@@ -145,7 +145,7 @@ export default function RegimeDetailDrawer({
                       <div
                         key={i}
                         className={`h-2 w-2 rounded-full ${
-                          i < dotCount ? 'bg-mint' : 'bg-muted'
+                          i < dotCount ? 'bg-mint' : 'bg-surface-2'
                         }`}
                       />
                     ))}

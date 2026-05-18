@@ -40,7 +40,7 @@ export default function TradeSimulationTab({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-start gap-3">
-            <div className="rounded-md border bg-muted/30 p-2">
+            <div className="rounded-md border bg-surface-2/30 p-2">
               <ActivitySquare className="h-4 w-4" />
             </div>
             <div>
@@ -82,7 +82,7 @@ export default function TradeSimulationTab({
               </SelectContent>
             </Select>
           </div>
-          <div className="rounded-md border bg-muted/10 p-3 text-xs text-text-2">
+          <div className="rounded-md border bg-surface-2/10 p-3 text-xs text-text-2">
             {selectedSavedBacktest ? (
               <>
                 <p className="font-medium text-text">

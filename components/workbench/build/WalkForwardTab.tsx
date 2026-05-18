@@ -24,7 +24,7 @@ export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
+      <div className="flex items-start gap-2 rounded-md bg-surface-2/50 p-3">
         <Lightbulb className="h-3.5 w-3.5 text-text-2 mt-0.5 shrink-0" />
         <p className="text-xs leading-relaxed text-text">{narrative}</p>
       </div>

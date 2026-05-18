@@ -316,7 +316,7 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
 
       {/* SH events list */}
       {data.sh_events.length > 0 && (
-        <div className="rounded-md border bg-muted/20 p-3">
+        <div className="rounded-md border bg-surface-2/20 p-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-2">
             Self-healing events ({data.sh_events.length})
           </div>

@@ -125,7 +125,7 @@ export default function RegimeBadge({
             <div
               key={i}
               className={`h-1.5 w-1.5 rounded-full ${
-                i < filledDots ? styles.dot : 'bg-muted-foreground/30'
+                i < filledDots ? styles.dot : 'bg-surface-2-foreground/30'
               }`}
             />
           ))}

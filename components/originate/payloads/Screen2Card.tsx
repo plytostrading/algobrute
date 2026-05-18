@@ -56,7 +56,7 @@ function provenanceBadge(p: Screen2Payload['trade_idea_spec_provenance']) {
 
 function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
   return (
-    <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5">
+    <div className="rounded-lg border bg-surface-2/30 p-3 space-y-2.5">
       <div className="flex items-center gap-1.5">
         <Settings2 className="h-3.5 w-3.5 text-text-2" />
         <span className="text-xs font-semibold uppercase tracking-wide text-text-2">
@@ -180,7 +180,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
 
         {/* Default assumptions. */}
         {payload.default_assumptions.some((a) => a.length > 0) && (
-          <div className="rounded-lg border border-dashed bg-muted/20 p-3 space-y-1.5">
+          <div className="rounded-lg border border-dashed bg-surface-2/20 p-3 space-y-1.5">
             <div className="flex items-center gap-1.5">
               <Lightbulb className="h-3.5 w-3.5 text-text-2" />
               <span className="text-xs font-semibold uppercase tracking-wide text-text-2">

@@ -21,7 +21,7 @@ export function DashboardNarrative({
 
   if (isLoading) {
     return (
-      <div className="rounded-lg border bg-muted/30 p-4">
+      <div className="rounded-lg border bg-surface-2/30 p-4">
         <Skeleton className="h-16 w-full" />
       </div>
     );
@@ -38,7 +38,7 @@ export function DashboardNarrative({
       : 'border-muted-foreground/40 text-text-2';
 
   return (
-    <div className="rounded-lg border bg-muted/30 p-4">
+    <div className="rounded-lg border bg-surface-2/30 p-4">
       <div className="mb-2 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-text-2">
           <Sparkles className="h-3.5 w-3.5" />

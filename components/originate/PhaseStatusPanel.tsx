@@ -128,7 +128,7 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
       return 'bg-destructive/15 text-destructive border-destructive/30';
     case 'INCONCLUSIVE':
     default:
-      return 'bg-muted text-text-2 border-border';
+      return 'bg-surface-2 text-text-2 border-border';
   }
 }
 
@@ -213,8 +213,8 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
                     className={cn(
                       'inline-block size-1.5 rounded-full',
                       isActive && 'bg-mint',
-                      !isActive && isPast && 'bg-muted-foreground/60',
-                      !isActive && !isPast && 'bg-muted-foreground/20',
+                      !isActive && isPast && 'bg-surface-2-foreground/60',
+                      !isActive && !isPast && 'bg-surface-2-foreground/20',
                     )}
                   />
                   {PHASE_LABELS[p]}

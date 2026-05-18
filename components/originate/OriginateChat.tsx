@@ -108,7 +108,7 @@ function MessageRow({
           className={cn(
             'max-w-[80%] rounded-lg px-3 py-2 text-sm leading-relaxed',
             isUser && 'bg-mint text-bg',
-            !isUser && !isSystem && 'bg-muted',
+            !isUser && !isSystem && 'bg-surface-2',
             isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-text-2 italic',
           )}
         >

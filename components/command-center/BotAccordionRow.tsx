@@ -32,7 +32,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
       onKeyDown={(e) => e.key === 'Enter' && router.push(`/operations?bot=${bot.bot_id}`)}
       className={[
         'flex items-center gap-3 rounded-lg border cursor-pointer select-none',
-        'px-3 py-2.5 transition-colors hover:bg-muted/50',
+        'px-3 py-2.5 transition-colors hover:bg-surface-2/50',
         isCircuitBreaker
           ? 'border-l-[3px] border-l-destructive bg-destructive/5 hover:bg-destructive/10'
           : '',

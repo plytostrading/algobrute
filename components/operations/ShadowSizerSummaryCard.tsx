@@ -196,7 +196,7 @@ export default function ShadowSizerSummaryCard() {
         ) : summary ? (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
+              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Observations
                 </p>
@@ -204,7 +204,7 @@ export default function ShadowSizerSummaryCard() {
                   {summary.n_observations.toLocaleString()}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
+              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Universal-default
                 </p>
@@ -212,7 +212,7 @@ export default function ShadowSizerSummaryCard() {
                   {formatPercent(summary.universal_default_fraction)}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
+              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Wilcoxon p
                 </p>

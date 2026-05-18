@@ -890,7 +890,7 @@ function DecisionsTable({ decisions }: { decisions: AutonomyDecisionView[] }) {
 function FleetMultiplierLine({ value }: { value: number }) {
   const pct = (value * 100).toFixed(0);
   return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
+    <div className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-sm">
       <span className="text-xs uppercase tracking-wide text-text-2">
         Composed fleet multiplier
       </span>
@@ -909,7 +909,7 @@ function RecommendationCard({
   const target =
     typeof rec.payload?.target_multiplier === 'number' ? rec.payload.target_multiplier : null;
   return (
-    <div className="rounded-md border bg-muted/30 p-4">
+    <div className="rounded-md border bg-surface-2/30 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium">
@@ -957,7 +957,7 @@ function FleetActionRow({
 
 function ModeBadge({ mode }: { mode: AutonomyMode }) {
   const tone: Record<AutonomyMode, string> = {
-    advisory_only: 'bg-muted text-text-2',
+    advisory_only: 'bg-surface-2 text-text-2',
     auto_protect_only: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
     auto_protect_and_revalidate: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
     auto_manage_with_bounds: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
@@ -1139,7 +1139,7 @@ function EventPlayground({
         </div>
 
         {lastAck && lastSide && (
-          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <div className="rounded-md border bg-surface-2/40 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="outline" className="uppercase">{lastSide}</Badge>
               <span className="text-text-2">published</span>

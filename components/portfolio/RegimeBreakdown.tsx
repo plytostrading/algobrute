@@ -256,7 +256,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
               {/* Summary row — always visible */}
               <Collapsible.Trigger asChild>
                 <button
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted/30 transition-colors"
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-2/30 transition-colors"
                   aria-label={`Toggle ${REGIME_LABELS[s.regime]} regime breakdown`}
                 >
                   <div
@@ -298,7 +298,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
               {/* Episode detail rows */}
               <Collapsible.Content>
                 {s.episodes.length > 0 ? (
-                  <div className="bg-muted/10 px-4 pb-3 pt-1">
+                  <div className="bg-surface-2/10 px-4 pb-3 pt-1">
                     {/* Header */}
                     <div className="mb-1 grid grid-cols-[1fr_56px_56px_56px_56px] gap-x-2 px-2 text-[10px] font-semibold uppercase tracking-wide text-text-2">
                       <span>Date Range</span>

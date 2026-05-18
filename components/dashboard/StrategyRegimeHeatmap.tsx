@@ -130,7 +130,7 @@ function HeatmapCell({
 }) {
   if (!cell || cell.n_trades === 0) {
     return (
-      <div className="flex h-14 w-full items-center justify-center rounded border border-dashed bg-muted/30 text-xs text-text-2">
+      <div className="flex h-14 w-full items-center justify-center rounded border border-dashed bg-surface-2/30 text-xs text-text-2">
         —
       </div>
     );
@@ -187,7 +187,7 @@ function HeatmapCell({
 
 function Legend() {
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-md border bg-muted/20 p-2 text-xs">
+    <div className="flex flex-wrap items-center gap-4 rounded-md border bg-surface-2/20 p-2 text-xs">
       <span className="text-text-2">Mean P&amp;L scale:</span>
       <div className="flex items-center gap-1">
         <span className="h-3 w-6 rounded-sm" style={{ backgroundColor: 'hsl(0 75% 92%)' }} />

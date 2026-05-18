@@ -133,7 +133,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
               </thead>
               <tbody>
                 {trades.map((t) => (
-                  <tr key={t.trade_id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
+                  <tr key={t.trade_id} className="border-b last:border-0 hover:bg-surface-2/50 transition-colors">
                     <td className="py-2.5 px-2 font-mono-data font-bold">{t.ticker}</td>
                     <td className="py-2.5 px-2">
                       <Badge variant={t.side === 'long' ? 'default' : 'destructive'} className="text-[10px]">
