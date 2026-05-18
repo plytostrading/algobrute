@@ -367,7 +367,7 @@ function ParamSelect({
     <div className="relative">
       <button
         type="button"
-        className="rounded-md border bg-background px-2 py-0.5 text-xs hover:bg-muted/50"
+        className="rounded-md border bg-bg px-2 py-0.5 text-xs hover:bg-muted/50"
         onClick={() => setOpen((o) => !o)}
       >
         {label}: <span className="font-semibold">{value}</span>

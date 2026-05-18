@@ -142,7 +142,7 @@ export function JourneyTimeline({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="h-96 rounded-md border bg-background p-2">
+        <div className="h-96 rounded-md border bg-bg p-2">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={data} margin={{ top: 12, right: 20, left: 0, bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />

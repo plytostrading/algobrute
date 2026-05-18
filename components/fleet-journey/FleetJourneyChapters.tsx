@@ -131,7 +131,7 @@ function WindowSelect({
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-foreground"
       >
         <option value={30}>30d</option>
         <option value={90}>90d</option>
@@ -156,7 +156,7 @@ function PrecisionSelect({
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-foreground"
       >
         <option value={1}>1d</option>
         <option value={3}>3d</option>
@@ -181,7 +181,7 @@ function ScopeSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as 'current' | 'all')}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-foreground"
       >
         <option value="current">Current regime</option>
         <option value="all">All regimes</option>

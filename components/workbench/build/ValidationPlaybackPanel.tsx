@@ -338,7 +338,7 @@ function ValidationAnswerCard({
       {Object.keys(answer.additional_sections).length > 0 ? (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {Object.entries(answer.additional_sections).map(([key, value]) => (
-            <div key={key} className="rounded-md bg-background/80 p-2">
+            <div key={key} className="rounded-md bg-bg/80 p-2">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {formatEventType(key)}
               </p>

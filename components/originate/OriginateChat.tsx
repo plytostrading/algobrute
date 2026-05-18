@@ -236,7 +236,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
       )}
       <div
         ref={transcriptRef}
-        className="flex-1 overflow-y-auto rounded-md border bg-background/50 p-4"
+        className="flex-1 overflow-y-auto rounded-md border bg-bg/50 p-4"
         data-testid="originate-transcript"
       >
         {messages.length === 0 ? (

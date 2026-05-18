@@ -74,7 +74,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                   return (
                     <div
                       key={`${rec.recommendation_type}-${rec.bot_id ?? idx}`}
-                      className="flex items-center justify-between rounded-md border bg-background p-2.5"
+                      className="flex items-center justify-between rounded-md border bg-bg p-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {isRiskOff ? (
@@ -123,7 +123,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
             ) : (
               <div className="flex flex-col gap-2">
                 {filtered.map((s) => (
-                  <div key={s.strategy_id} className="rounded-md border bg-background p-3">
+                  <div key={s.strategy_id} className="rounded-md border bg-bg p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">

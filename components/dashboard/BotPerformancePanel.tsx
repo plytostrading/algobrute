@@ -224,7 +224,7 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
       </div>
 
       {/* Chart */}
-      <div className="h-80 rounded-md border bg-background p-2">
+      <div className="h-80 rounded-md border bg-bg p-2">
         {chartData.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
             <LineChartIcon className="h-6 w-6 text-muted-foreground" />

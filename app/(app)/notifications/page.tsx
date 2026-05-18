@@ -75,7 +75,7 @@ function NotificationFullRow({
     <div
       className={cn(
         'flex items-start gap-3 rounded-lg border p-4 transition-colors',
-        isUnread ? 'bg-accent/40' : 'bg-background',
+        isUnread ? 'bg-accent/40' : 'bg-bg',
       )}
     >
       <Badge
