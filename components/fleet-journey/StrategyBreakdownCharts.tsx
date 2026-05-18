@@ -93,22 +93,22 @@ export function StrategyPnlOverTimeChart({
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rows} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   minTickGap={30}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown) => [
@@ -183,8 +183,8 @@ export function StrategyMixDonut({ mix }: { mix: StrategyMixEntry[] }) {
                 </Pie>
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown, _name: string, props: { payload?: { n?: number; pct?: number } }) => [
@@ -304,23 +304,23 @@ export function StrategyAllocationOverTimeChart({
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   minTickGap={30}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   domain={[0, 100]}
                   tickFormatter={(v) => `${v}%`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown) => [

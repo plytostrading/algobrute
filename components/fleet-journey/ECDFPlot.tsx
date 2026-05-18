@@ -59,20 +59,20 @@ export function ECDFPlot({
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
             <XAxis
               dataKey="x"
               type="number"
               domain={['auto', 'auto']}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               label={
                 xLabel
                   ? {
                       value: xLabel,
                       position: 'insideBottomRight',
                       offset: -2,
-                      style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                      style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
                     }
                   : undefined
               }
@@ -80,13 +80,13 @@ export function ECDFPlot({
             <YAxis
               domain={[0, 1]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               tickFormatter={(v) => `${Math.round(v * 100)}%`}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                borderColor: 'hsl(var(--border))',
+                backgroundColor: 'hsl(var(--surface-2))',
+                borderColor: 'hsl(var(--hairline))',
                 fontSize: 12,
               }}
               formatter={(v: unknown) => (typeof v === 'number' ? v.toFixed(3) : '—')}
@@ -97,7 +97,7 @@ export function ECDFPlot({
                 key={s.label}
                 type="stepAfter"
                 dataKey={s.label}
-                stroke={s.color ?? 'hsl(var(--primary))'}
+                stroke={s.color ?? 'hsl(var(--mint))'}
                 strokeDasharray={s.dashed ? '4 4' : undefined}
                 strokeWidth={2}
                 dot={false}

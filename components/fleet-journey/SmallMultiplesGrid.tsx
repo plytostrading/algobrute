@@ -87,7 +87,7 @@ export function SmallMultiplesGrid({
                   </span>
                 )}
               </div>
-              <div style={{ color: p.accent ?? 'hsl(var(--primary))' }}>
+              <div style={{ color: p.accent ?? 'hsl(var(--mint))' }}>
                 <Sparkline
                   values={p.values}
                   width={160}

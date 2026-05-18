@@ -24,8 +24,8 @@ export function MarginalHistogram({
   yValues,
   bins = 20,
   children,
-  topBarFill = 'hsl(var(--primary))',
-  rightBarFill = 'hsl(var(--primary))',
+  topBarFill = 'hsl(var(--mint))',
+  rightBarFill = 'hsl(var(--mint))',
 }: MarginalHistogramProps) {
   const xBins = histogram(xValues, bins);
   const yBins = histogram(yValues, bins);

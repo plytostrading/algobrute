@@ -239,15 +239,15 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 12, right: 20, left: 0, bottom: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
               <XAxis
                 dataKey="date"
                 tick={{ fontSize: 11 }}
-                stroke="hsl(var(--muted-foreground))"
+                stroke="hsl(var(--text-2))"
               />
               <YAxis
                 tick={{ fontSize: 11 }}
-                stroke="hsl(var(--muted-foreground))"
+                stroke="hsl(var(--text-2))"
                 tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
               />
               {/* Regime background bands */}
@@ -262,7 +262,7 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
                 />
               ))}
               {/* Zero baseline */}
-              <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" strokeDasharray="3 3" />
+              <ReferenceLine y={0} stroke="hsl(var(--text-2))" strokeDasharray="3 3" />
               {/* SH event pins */}
               {data.sh_events.map((ev) => (
                 <ReferenceLine
@@ -280,8 +280,8 @@ function BotPerformanceBody({ data }: { data: BotPerformanceResponse }) {
               ))}
               <Tooltip
                 contentStyle={{
-                  backgroundColor: 'hsl(var(--popover))',
-                  borderColor: 'hsl(var(--border))',
+                  backgroundColor: 'hsl(var(--surface-2))',
+                  borderColor: 'hsl(var(--hairline))',
                   fontSize: 12,
                 }}
                 formatter={(value, name) => [

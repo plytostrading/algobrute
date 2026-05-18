@@ -97,32 +97,32 @@ export function LorenzCurve({
             data={points}
             margin={{ top: 10, right: 20, bottom: 20, left: 10 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
             <XAxis
               dataKey="x"
               type="number"
               domain={[0, 100]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               tickFormatter={(v) => `${Math.round(v)}%`}
               label={{
                 value: `Cumulative ${entityLabel} (top → bottom)`,
                 position: 'insideBottom',
                 offset: -8,
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <YAxis
               type="number"
               domain={[0, 100]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               tickFormatter={(v) => `${Math.round(v)}%`}
               label={{
                 value: 'Cumulative P&L',
                 angle: -90,
                 position: 'insideLeft',
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <ReferenceLine
@@ -130,13 +130,13 @@ export function LorenzCurve({
                 { x: 0, y: 0 },
                 { x: 100, y: 100 },
               ]}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               strokeDasharray="3 3"
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                borderColor: 'hsl(var(--border))',
+                backgroundColor: 'hsl(var(--surface-2))',
+                borderColor: 'hsl(var(--hairline))',
                 fontSize: 12,
               }}
               formatter={(v: unknown) =>
@@ -146,15 +146,15 @@ export function LorenzCurve({
             <Area
               type="monotone"
               dataKey="y"
-              stroke="hsl(var(--primary))"
-              fill="hsl(var(--primary))"
+              stroke="hsl(var(--mint))"
+              fill="hsl(var(--mint))"
               fillOpacity={0.15}
               isAnimationActive={false}
             />
             <Line
               type="monotone"
               dataKey="y"
-              stroke="hsl(var(--primary))"
+              stroke="hsl(var(--mint))"
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}

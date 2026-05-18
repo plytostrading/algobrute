@@ -387,16 +387,16 @@ export function ReferencePriceChart({
                   data={chartRows}
                   margin={{ top: 20, right: 20, bottom: 10, left: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                   <XAxis
                     dataKey="date"
                     tick={{ fontSize: 11 }}
-                    stroke="hsl(var(--muted-foreground))"
+                    stroke="hsl(var(--text-2))"
                     minTickGap={30}
                   />
                   <YAxis
                     tick={{ fontSize: 11 }}
-                    stroke="hsl(var(--muted-foreground))"
+                    stroke="hsl(var(--text-2))"
                     tickFormatter={(v) => `$${Number(v).toFixed(0)}`}
                     domain={['auto', 'auto']}
                   />
@@ -769,7 +769,7 @@ function RegimeLegend({
             className="h-3 w-4 rounded-sm border"
             style={{
               backgroundColor: regimeColor(regime, 1),
-              borderColor: 'hsl(var(--border))',
+              borderColor: 'hsl(var(--hairline))',
             }}
           />
           <span className="font-semibold text-text">

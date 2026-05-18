@@ -102,19 +102,19 @@ export function CalibrationScatter({
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
             <XAxis
               type="number"
               dataKey="x"
               name={`Predicted ${axisLabel}`}
               domain={[lo, hi]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               label={{
                 value: `Predicted ${axisLabel}`,
                 position: 'insideBottom',
                 offset: -8,
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <YAxis
@@ -123,12 +123,12 @@ export function CalibrationScatter({
               name={`Realized ${axisLabel}`}
               domain={[lo, hi]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               label={{
                 value: `Realized ${axisLabel}`,
                 angle: -90,
                 position: 'insideLeft',
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <ZAxis range={[60, 60]} />
@@ -137,13 +137,13 @@ export function CalibrationScatter({
                 { x: lo, y: lo },
                 { x: hi, y: hi },
               ]}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               strokeDasharray="3 3"
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                borderColor: 'hsl(var(--border))',
+                backgroundColor: 'hsl(var(--surface-2))',
+                borderColor: 'hsl(var(--hairline))',
                 fontSize: 12,
               }}
               formatter={(v: unknown) => (typeof v === 'number' ? v.toFixed(2) : '—')}
@@ -173,7 +173,7 @@ export function CalibrationScatter({
             <Scatter
               name="No evidence"
               data={byTrust.no_evidence}
-              fill="hsl(var(--muted-foreground))"
+              fill="hsl(var(--text-2))"
               fillOpacity={0.5}
               isAnimationActive={false}
             />

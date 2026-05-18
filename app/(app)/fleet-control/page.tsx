@@ -227,22 +227,22 @@ export default function FleetControlPage() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={cumulativeSeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                     <XAxis
                       dataKey="label"
                       tick={{ fontSize: 11 }}
-                      stroke="hsl(var(--muted-foreground))"
+                      stroke="hsl(var(--text-2))"
                     />
                     <YAxis
                       tickFormatter={(v) => `${v.toFixed(1)}%`}
                       tick={{ fontSize: 11 }}
-                      stroke="hsl(var(--muted-foreground))"
+                      stroke="hsl(var(--text-2))"
                     />
                     <Tooltip
                       formatter={(v: number) => [`${v.toFixed(2)}%`, 'cumulative']}
                       contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        borderColor: 'hsl(var(--border))',
+                        backgroundColor: 'hsl(var(--surface-2))',
+                        borderColor: 'hsl(var(--hairline))',
                         fontSize: 12,
                       }}
                     />
@@ -298,8 +298,8 @@ export default function FleetControlPage() {
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        borderColor: 'hsl(var(--border))',
+                        backgroundColor: 'hsl(var(--surface-2))',
+                        borderColor: 'hsl(var(--hairline))',
                         fontSize: 12,
                       }}
                     />
@@ -345,26 +345,26 @@ export default function FleetControlPage() {
                 <div className="h-44">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={controllerBars} layout="vertical" margin={{ left: 24 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                       <XAxis
                         type="number"
                         domain={[0, 1]}
                         tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
                         tick={{ fontSize: 11 }}
-                        stroke="hsl(var(--muted-foreground))"
+                        stroke="hsl(var(--text-2))"
                       />
                       <YAxis
                         type="category"
                         dataKey="name"
                         tick={{ fontSize: 11 }}
                         width={140}
-                        stroke="hsl(var(--muted-foreground))"
+                        stroke="hsl(var(--text-2))"
                       />
                       <Tooltip
                         formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, 'multiplier']}
                         contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          borderColor: 'hsl(var(--border))',
+                          backgroundColor: 'hsl(var(--surface-2))',
+                          borderColor: 'hsl(var(--hairline))',
                           fontSize: 12,
                         }}
                       />

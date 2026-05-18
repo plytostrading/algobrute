@@ -684,18 +684,18 @@ export function PerBotScatter({ bots }: { bots: JourneyBot[] }) {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 10, right: 20, bottom: 30, left: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   type="number"
                   dataKey="x"
                   name="Sharpe"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   label={{
                     value: 'Sharpe',
                     position: 'insideBottom',
                     offset: -5,
-                    style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                    style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
                   }}
                 />
                 <YAxis
@@ -703,13 +703,13 @@ export function PerBotScatter({ bots }: { bots: JourneyBot[] }) {
                   dataKey="y"
                   name="Drawdown"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   tickFormatter={(v) => `${v.toFixed(1)}%`}
                   label={{
                     value: 'Max DD',
                     angle: -90,
                     position: 'insideLeft',
-                    style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                    style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
                   }}
                 />
                 <ZAxis type="number" dataKey="z" range={[30, 180]} />
