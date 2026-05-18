@@ -181,8 +181,87 @@
   /* Monospaced numbers for financial data */
   .font-mono-data,
   .numeric-data {
-    font-family: 'JetBrains Mono', 'SF Mono', 'Monaco', monospace;
+    font-family: var(--f-mono);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
+}
+
+/* ================================================================
+   v3 surface primitives — global utility classes
+   ================================================================ */
+
+.v3-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.v3-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.v3-h2 {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.1;
+  margin: 0;
+  text-wrap: pretty;
+  max-width: 720px;
+}
+
+.v3-h2-sub {
+  color: var(--text-3);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.eyebrow {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.v3-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.v3-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--hairline);
+  gap: 12px;
+}
+
+.v3-card-body {
+  padding: 16px 18px;
+}
+
+.v3-card.dense .v3-card-head {
+  padding: 10px 14px;
+}
+
+.v3-card.dense .v3-card-body {
+  padding: 12px 14px;
+}
+
+.v3-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
