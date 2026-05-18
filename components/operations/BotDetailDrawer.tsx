@@ -53,7 +53,7 @@ function findDnaJobId(
       (j) =>
         j.strategy_id === strategyId &&
         j.ticker === ticker &&
-        j.status === 'completed' &&
+        j.status === 'complete' &&
         j.passport_id != null,
     )
     .sort((a, b) => {

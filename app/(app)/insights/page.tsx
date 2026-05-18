@@ -225,7 +225,7 @@ export default function InsightsPage() {
   const [chapter, setChapter] = useState<ChapterMeta['id'] | null>(null);
 
   const { data: backtests = [], isLoading: bsLoading, isError: bsError } = useBacktestList();
-  const completed = backtests.filter((b) => b.status === 'completed');
+  const completed = backtests.filter((b) => b.status === 'complete');
 
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   useEffect(() => {
