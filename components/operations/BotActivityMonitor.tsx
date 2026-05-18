@@ -165,7 +165,7 @@ function SignalTooltip({ active, payload }: TooltipProps<number, string>) {
   }
 
   return (
-    <div className="rounded-md border bg-popover px-2.5 py-1.5 shadow-md space-y-1">
+    <div className="rounded-md border bg-surface-2 px-2.5 py-1.5 shadow-md space-y-1">
       <div className="flex items-center justify-between gap-5">
         <span className="text-[10px]" style={{ color: 'var(--color-chart-1)' }}>SPRT LLR</span>
         <span className="font-mono-data text-[10px]">{pt.raw_llr.toFixed(3)}</span>

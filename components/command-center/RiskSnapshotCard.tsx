@@ -120,7 +120,7 @@ function BotADXTooltip({
   if (!active || !payload?.length) return null;
   const entry = payload[0].payload;
   return (
-    <div className="rounded-lg border bg-popover p-3 text-xs shadow-lg min-w-[220px] max-w-[280px]">
+    <div className="rounded-lg border bg-surface-2 p-3 text-xs shadow-lg min-w-[220px] max-w-[280px]">
       <p className="font-semibold text-sm mb-0.5">{entry.botName}</p>
       <p className="font-mono-data text-muted-foreground mb-2">
         Avg ADX{' '}

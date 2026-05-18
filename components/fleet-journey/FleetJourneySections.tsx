@@ -373,7 +373,7 @@ function ParamSelect({
         {label}: <span className="font-semibold">{value}</span>
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 rounded-md border bg-popover p-1 shadow-md">
+        <div className="absolute z-20 mt-1 rounded-md border bg-surface-2 p-1 shadow-md">
           {options.map((opt) => (
             <button
               key={String(opt.value)}
@@ -719,7 +719,7 @@ export function PerBotScatter({ bots }: { bots: JourneyBot[] }) {
                     if (!active || !payload || payload.length === 0) return null;
                     const p = payload[0].payload as (typeof data)[number];
                     return (
-                      <div className="rounded-md border bg-popover p-2 text-xs">
+                      <div className="rounded-md border bg-surface-2 p-2 text-xs">
                         <div className="font-mono font-semibold">{p.ticker}</div>
                         <div className="text-muted-foreground">{p.strategy}</div>
                         <div>Sharpe {p.x?.toFixed(2) ?? '—'}</div>

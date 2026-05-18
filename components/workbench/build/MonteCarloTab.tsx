@@ -86,7 +86,7 @@ function FanTooltip({ active, payload, label, formatY }: FanTooltipProps) {
 
   return (
     <div
-      className="rounded-md border bg-popover p-2 text-[11px] shadow-md"
+      className="rounded-md border bg-surface-2 p-2 text-[11px] shadow-md"
       style={{ minWidth: 170 }}
     >
       <p className="mb-1.5 font-semibold text-text">Trade #{label}</p>

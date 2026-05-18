@@ -563,7 +563,7 @@ function PriceChartTooltip({
     typeof row.ticker_confidence === 'number' ? row.ticker_confidence : null;
 
   return (
-    <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
+    <div className="rounded-md border bg-surface-2 px-3 py-2 text-xs shadow-md">
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <span className="font-mono text-text">{label}</span>
         {close !== null && (

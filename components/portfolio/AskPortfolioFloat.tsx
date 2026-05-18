@@ -76,7 +76,7 @@ export default function AskPortfolioFloat() {
     <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
       {/* Expanded panel */}
       {open && (
-        <div className="w-[360px] rounded-xl border bg-popover shadow-xl flex flex-col overflow-hidden">
+        <div className="w-[360px] rounded-xl border bg-surface-2 shadow-xl flex flex-col overflow-hidden">
           {/* Panel header */}
           <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/40 shrink-0">
             <div className="flex items-center gap-2">
