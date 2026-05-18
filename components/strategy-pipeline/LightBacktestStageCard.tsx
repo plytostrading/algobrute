@@ -98,7 +98,7 @@ interface MetricChipProps {
 function MetricChip({ label, value, format, tone }: MetricChipProps) {
   return (
     <div
-      className="rounded-md border bg-card p-3 flex flex-col gap-1"
+      className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`light-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -186,7 +186,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
         </div>
 
         {hasDisclosures && (
-          <div className="rounded-lg border bg-card">
+          <div className="rounded-lg border bg-surface">
             <button
               type="button"
               className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-muted/40 transition-colors rounded-lg"

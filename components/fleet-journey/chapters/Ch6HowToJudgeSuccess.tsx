@@ -60,7 +60,7 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
       <PlatformHonesty honesty={data.honesty} precisionWindow={data.precision_window_days} />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <CalibrationScatter
             rows={cal.data?.rows ?? []}
             axis="sharpe"
@@ -68,7 +68,7 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
             height={280}
           />
         </div>
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Calibration-error distribution (realized − predicted Sharpe)
           </div>
@@ -80,7 +80,7 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
         </div>
       </div>
 
-      <div className="rounded-md border bg-card/40 p-3">
+      <div className="rounded-md border bg-surface/40 p-3">
         <QQPlot
           values={tradePnls}
           title="Trade P&L vs normal quantiles — are your returns fat-tailed?"
@@ -88,7 +88,7 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
         />
       </div>
 
-      <div className="rounded-md border bg-card/40 p-4">
+      <div className="rounded-md border bg-surface/40 p-4">
         <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           Data coverage disclosure
         </div>
@@ -204,7 +204,7 @@ function MiniHistogram({ values }: { values: number[] }) {
 
 function GlossaryFooter() {
   return (
-    <details className="rounded-md border bg-card/40 p-4 text-sm">
+    <details className="rounded-md border bg-surface/40 p-4 text-sm">
       <summary className="cursor-pointer font-semibold text-text">
         Glossary — 12 terms the platform uses
       </summary>

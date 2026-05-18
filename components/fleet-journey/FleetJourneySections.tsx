@@ -442,7 +442,7 @@ function LedgerCard({ entry: e }: { entry: InterventionLedgerEntry }) {
           ? 'text-amber-600'
           : 'text-destructive';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-muted-foreground" />
@@ -571,7 +571,7 @@ function LiftTile({
         ? 'text-destructive'
         : 'text-muted-foreground';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
         <span>{label}</span>
         {icon}
@@ -844,7 +844,7 @@ function HonestyTile({
         ? 'text-amber-600'
         : 'text-text';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
         <span>{label}</span>
         {icon}

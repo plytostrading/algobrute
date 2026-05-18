@@ -228,7 +228,7 @@ function MetricChip({ label, value, format, tone = 'neutral' }: MetricChipProps)
   const toneClass = metricTone(value, tone);
   return (
     <div
-      className="rounded-md border bg-card p-3 flex flex-col gap-1"
+      className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`screen3-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -490,7 +490,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
         {/* Expandable disclosures section. */}
         <div
-          className="rounded-lg border bg-card"
+          className="rounded-lg border bg-surface"
           data-testid="screen3-disclosures"
         >
           <button

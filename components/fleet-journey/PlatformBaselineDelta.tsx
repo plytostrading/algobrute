@@ -35,7 +35,7 @@ export function PlatformBaselineDelta({
         : 'text-muted-foreground';
 
   return (
-    <div className="rounded-lg border bg-card/60 p-3" title={helpText}>
+    <div className="rounded-lg border bg-surface/60 p-3" title={helpText}>
       <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
         <span>{label}</span>
         {icon}

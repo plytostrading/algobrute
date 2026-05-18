@@ -23,7 +23,7 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
   const regimeColor = REGIME_HEX[weather.current_regime] ?? '#6b7280';
 
   return (
-    <div className="rounded-xl border bg-card p-5">
+    <div className="rounded-xl border bg-surface p-5">
       {/* ── Concept introduction (shown once; minimal) ── */}
       <p className="text-[11px] text-muted-foreground/70 mb-4 leading-relaxed">
         Your fleet of bots <em>is</em> your portfolio. Each bot is a position in a strategy,

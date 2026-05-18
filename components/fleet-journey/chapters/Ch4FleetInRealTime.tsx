@@ -78,7 +78,7 @@ export function Ch4FleetInRealTime({ data }: { data: JourneyResponse }) {
       </div>
 
       {mechViolins.length > 0 && (
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Per-mechanism shadow-outcome distributions
           </div>

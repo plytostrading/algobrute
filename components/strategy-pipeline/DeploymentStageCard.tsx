@@ -159,7 +159,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-              <div className="rounded-md border bg-card p-2">
+              <div className="rounded-md border bg-surface p-2">
                 <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                   Bot ID
                 </span>
@@ -168,7 +168,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
                 </p>
               </div>
               {view.bot_initial_capital !== null && (
-                <div className="rounded-md border bg-card p-2">
+                <div className="rounded-md border bg-surface p-2">
                   <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     Initial capital
                   </span>
@@ -178,7 +178,7 @@ export default function DeploymentStageCard({ view }: DeploymentStageCardProps) 
                 </div>
               )}
               {view.bot_capital_allocation_pct !== null && (
-                <div className="rounded-md border bg-card p-2">
+                <div className="rounded-md border bg-surface p-2">
                   <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     Fleet allocation
                   </span>

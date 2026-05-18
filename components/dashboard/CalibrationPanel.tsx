@@ -233,7 +233,7 @@ function Stat({
         ? 'text-destructive'
         : 'text-text';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-surface p-4">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>

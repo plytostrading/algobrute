@@ -58,7 +58,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
-      <div className="flex flex-col items-center gap-6 rounded-xl border bg-card p-10 shadow-sm">
+      <div className="flex flex-col items-center gap-6 rounded-xl border bg-surface p-10 shadow-sm">
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
             Sign in to AlgoBrute

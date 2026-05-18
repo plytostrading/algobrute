@@ -192,7 +192,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <PerBotScatter bots={bots} />
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <ECDFPlot
             series={ecdfSeries}
             xLabel="Trade P&L %"
@@ -202,7 +202,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
         </div>
       </div>
 
-      <div className="rounded-md border bg-card/40 p-3">
+      <div className="rounded-md border bg-surface/40 p-3">
         <PairedTradeScatter
           trades={per_trade_outcomes}
           title="Live vs shadow per-trade — above the diagonal means platform helped"
@@ -210,7 +210,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
       </div>
 
       {/* Grouped bot outcome violins with selector */}
-      <div className="rounded-md border bg-card/40 p-3">
+      <div className="rounded-md border bg-surface/40 p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Bot outcomes by{' '}
@@ -232,7 +232,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
         <ViolinPlot groups={botViolins} yLabel="Trade P&L %" height={280} />
       </div>
 
-      <div className="rounded-md border bg-card/40 p-3">
+      <div className="rounded-md border bg-surface/40 p-3">
         <TradeLevelRugPlot
           trades={per_trade_outcomes}
           title="Per-trade rug: entry date vs holding period (size ∝ |P&L|, color = outcome)"
@@ -240,13 +240,13 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Holding-period outcomes
           </div>
           <HoldingPeriodSmallMultiples wins={holdingValues.wins} losses={holdingValues.losses} />
         </div>
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <LorenzCurve
             contributions={lorenzValues}
             title="Per-bot contribution concentration"

@@ -67,7 +67,7 @@ function ScenarioRow({ scenario, isPicked }: ScenarioRowProps) {
   return (
     <li
       className={cn(
-        'rounded-md border bg-card overflow-hidden',
+        'rounded-md border bg-surface overflow-hidden',
         isPicked && 'border-primary/60 bg-primary/5',
       )}
       data-testid="pre-mortem-scenario"

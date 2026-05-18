@@ -103,7 +103,7 @@ export function FleetJourneyChapters({ userId }: { userId?: string | null }) {
       </div>
 
       {drawerOpen && (
-        <div className="rounded-md border bg-card/40 p-4">
+        <div className="rounded-md border bg-surface/40 p-4">
           <SetupActions />
         </div>
       )}

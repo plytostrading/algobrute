@@ -74,7 +74,7 @@ export function SmallMultiplesGrid({
           return (
             <div
               key={p.key}
-              className="rounded-md border bg-card/40 p-2 text-xs"
+              className="rounded-md border bg-surface/40 p-2 text-xs"
             >
               <div className="mb-1 flex items-baseline justify-between gap-1">
                 <span className="truncate font-mono font-semibold text-text">

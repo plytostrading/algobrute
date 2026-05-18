@@ -61,7 +61,7 @@ export function Ch3MarketConditions({ data }: { data: JourneyResponse }) {
       </InfoCallout>
 
       {stripRender && stripRender.length > 0 && (
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Regime timeline
           </div>
@@ -145,7 +145,7 @@ function MacroCard({
         : 'text-green-600';
   return (
     <div
-      className="rounded-md border bg-card/40 p-3"
+      className="rounded-md border bg-surface/40 p-3"
       title={helpText}
     >
       <div className="mb-1 flex items-baseline justify-between">

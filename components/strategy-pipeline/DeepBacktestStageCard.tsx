@@ -111,7 +111,7 @@ function DeepMetricChip({
 }) {
   return (
     <div
-      className="rounded-md border bg-card p-3 flex flex-col gap-1"
+      className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`deep-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
       <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">

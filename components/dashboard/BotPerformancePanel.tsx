@@ -438,7 +438,7 @@ function StatTile({
         ? 'text-destructive'
         : 'text-text';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
         <span>{label}</span>
         {icon}

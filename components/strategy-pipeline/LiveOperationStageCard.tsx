@@ -210,7 +210,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
 
           {/* Trade counts */}
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-            <div className="rounded-md border bg-card p-2">
+            <div className="rounded-md border bg-surface p-2">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                 Closed trades
               </span>
@@ -218,7 +218,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
                 {view.live_closed_trade_count ?? 0}
               </p>
             </div>
-            <div className="rounded-md border bg-card p-2">
+            <div className="rounded-md border bg-surface p-2">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                 Open positions
               </span>
@@ -226,7 +226,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
                 {view.live_open_position_count ?? 0}
               </p>
             </div>
-            <div className="rounded-md border bg-card p-2">
+            <div className="rounded-md border bg-surface p-2">
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                 Last activity
               </span>
