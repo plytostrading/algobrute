@@ -28,37 +28,33 @@ export default function CapitalSummary({
     {
       label: 'Total Capital',
       value: formatCurrencyCompact(weather.fleet_capital),
-      colorClass: '' as string,
+      tone: '' as 'mint' | 'alert' | '',
     },
     {
       label: 'Deployed',
       value: formatCurrencyCompact(deployed),
-      colorClass: '' as string,
+      tone: '' as 'mint' | 'alert' | '',
     },
     {
       label: 'Cash Held',
       value: formatCurrencyCompact(cashHeld),
-      colorClass: '' as string,
+      tone: '' as 'mint' | 'alert' | '',
     },
     {
       label: 'Unrealized P&L',
       value: `${plPositive ? '+' : ''}${formatCurrencyCompact(totalUnrealizedPL)}`,
-      colorClass: plPositive ? 'text-success' : 'text-alert',
+      tone: (plPositive ? 'mint' : 'alert') as 'mint' | 'alert',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+    <div className="grid grid-cols-2 gap-x-10 gap-y-5">
       {items.map((item) => (
-        <div key={item.label}>
-          <p className="text-[10px] font-medium uppercase tracking-wider text-text-2">
-            {item.label}
-          </p>
-          <p
-            className={`font-mono-data text-2xl font-bold leading-tight mt-0.5 ${item.colorClass}`}
-          >
+        <div key={item.label} className="v3-stat">
+          <span className="v3-stat-label">{item.label}</span>
+          <span className={`v3-value${item.tone ? ` ${item.tone}` : ''}`}>
             {item.value}
-          </p>
+          </span>
         </div>
       ))}
     </div>
