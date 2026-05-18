@@ -501,7 +501,7 @@ function TickerPicker({
             onClick={() => onSelect(t)}
             className={`rounded-md border px-2 py-1 text-xs font-mono tracking-wide transition ${
               isActive
-                ? 'border-primary bg-primary/10 text-primary'
+                ? 'border-primary bg-mint/10 text-primary'
                 : 'border-border bg-bg hover:bg-muted/50 text-muted-foreground'
             }`}
           >

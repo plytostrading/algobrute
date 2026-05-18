@@ -115,7 +115,7 @@ export default function FleetManagement() {
                   <div
                     key={bot.bot_id}
                     className={`cursor-pointer rounded-lg border p-4 transition-colors hover:bg-muted/50 ${
-                      isSelected ? 'border-primary bg-primary/5' : ''
+                      isSelected ? 'border-primary bg-mint/5' : ''
                     }`}
                     onClick={() => setSelectedId(bot.bot_id)}
                   >

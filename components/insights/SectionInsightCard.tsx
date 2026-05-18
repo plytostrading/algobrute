@@ -34,7 +34,7 @@ const SENTIMENT_STYLES: Record<string, { border: string; badge: string; badgeTex
   },
   neutral: {
     border: 'border-l-[3px] border-l-primary',
-    badge: 'bg-primary/10',
+    badge: 'bg-mint/10',
     badgeText: 'text-primary',
   },
   caution: {

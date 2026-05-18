@@ -35,7 +35,7 @@ export default function EmptyState() {
       {/* Hero */}
       <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-mint/10 text-primary">
             <Activity className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome to AlgoBrute</h1>
@@ -57,7 +57,7 @@ export default function EmptyState() {
         <Card className="flex flex-col" data-testid="onboarding-cta-originate">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md bg-mint/10 text-primary">
                 <Sparkles className="h-4 w-4" />
               </div>
               <CardTitle className="text-lg">Originate via dialogue</CardTitle>

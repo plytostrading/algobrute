@@ -107,7 +107,7 @@ function MessageRow({
         <div
           className={cn(
             'max-w-[80%] rounded-lg px-3 py-2 text-sm leading-relaxed',
-            isUser && 'bg-primary text-bg',
+            isUser && 'bg-mint text-bg',
             !isUser && !isSystem && 'bg-muted',
             isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-muted-foreground italic',
           )}

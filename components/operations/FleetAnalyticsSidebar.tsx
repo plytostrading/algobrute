@@ -169,7 +169,7 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                   </span>
                   <div className="w-14 h-1.5 rounded-full bg-muted overflow-hidden shrink-0">
                     <div
-                      className="h-full bg-primary/60 rounded-full"
+                      className="h-full bg-mint/60 rounded-full"
                       style={{ width: `${Math.min(bc.risk_contribution_pct * 100, 100)}%` }}
                     />
                   </div>

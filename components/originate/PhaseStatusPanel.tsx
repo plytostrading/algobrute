@@ -212,7 +212,7 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
                   <span
                     className={cn(
                       'inline-block size-1.5 rounded-full',
-                      isActive && 'bg-primary',
+                      isActive && 'bg-mint',
                       !isActive && isPast && 'bg-muted-foreground/60',
                       !isActive && !isPast && 'bg-muted-foreground/20',
                     )}

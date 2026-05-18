@@ -124,7 +124,7 @@ export default function BacktestProgressStepper({
       {/* Smooth progress bar */}
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full bg-primary transition-all duration-700 ease-in-out"
+          className="h-full rounded-full bg-mint transition-all duration-700 ease-in-out"
           style={{ width: `${displayPct}%` }}
         />
       </div>

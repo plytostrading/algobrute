@@ -89,7 +89,7 @@ export default function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-bg">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-mint text-bg">
                   <Activity className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
@@ -166,7 +166,7 @@ export default function AppSidebar() {
                   className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 >
                   <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold">
+                    <AvatarFallback className="rounded-lg bg-mint/10 text-xs font-semibold">
                       {initials}
                     </AvatarFallback>
                   </Avatar>

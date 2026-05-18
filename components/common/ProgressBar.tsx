@@ -11,7 +11,7 @@ const colorMap = {
   success: 'bg-success',
   warning: 'bg-warning',
   destructive: 'bg-destructive',
-  primary: 'bg-primary',
+  primary: 'bg-mint',
   info: 'bg-info',
 };
 
