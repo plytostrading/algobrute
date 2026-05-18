@@ -122,55 +122,22 @@
    Dark theme
    ======================================== */
 .dark {
-  --background: #030712;
-  --foreground: #f8fafc;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
-
-  --primary: #f8fafc;
-  --primary-foreground: #0f172a;
-
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
-
-  --destructive: #f87171;
-  --destructive-foreground: #0f172a;
-
-  --success: #4ade80;
-  --success-foreground: #0f172a;
-
-  --warning: #fbbf24;
-  --warning-foreground: #0f172a;
-
-  --info: #60a5fa;
-  --info-foreground: #0f172a;
-
-  --border: #1e293b;
-  --input: #1e293b;
-  --ring: #f8fafc;
-
-  --chart-1: #60a5fa;
-  --chart-2: #4ade80;
-  --chart-3: #fbbf24;
-  --chart-4: #f87171;
-  --chart-5: #a78bfa;
-
-  --sidebar: #0f172a;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #f8fafc;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #f8fafc;
+  --bg: #0a0d10;
+  --bg-2: #0f1316;
+  --surface: #14181c;
+  --surface-2: #1a1f24;
+  --surface-3: #232930;
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-strong: rgba(255, 255, 255, 0.12);
+  --text: #e8ecef;
+  --text-2: #aab3bb;
+  --text-3: #6b7680;
+  --mint: oklch(0.82 0.14 165);
+  --mint-2: oklch(0.74 0.12 150);
+  --mint-3: oklch(0.84 0.10 185);
+  --pink: oklch(0.74 0.16 350);
+  --warn: oklch(0.78 0.14 75);
+  --alert: oklch(0.66 0.18 25);
 }
 
 @layer base {
