@@ -981,7 +981,11 @@ export default function ValidationPage() {
   const [speed, setSpeed] = useState(1);
 
   // Real backtest selector (validation runs are scoped to a backtest)
-  const { data: backtests = [], isLoading: bsLoading } = useBacktestList();
+  const {
+    data: backtests = [],
+    isLoading: bsLoading,
+    isError: bsError,
+  } = useBacktestList();
   const completed = backtests.filter((b) => b.status === 'complete');
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   useEffect(() => {
@@ -1091,6 +1095,51 @@ export default function ValidationPage() {
     }, ms);
     return () => clearInterval(id);
   }, [playing, speed, holdoutDays]);
+
+  // ─── Backend unreachable / auth failure — surface explicitly ─────────────
+
+  if (bsError) {
+    return (
+      <div className="vr-page">
+        <header className="vr-hero">
+          <div>
+            <div className="eyebrow">05 — Validation</div>
+            <h1 className="vr-hero-title">
+              Backend unreachable —{' '}
+              <span style={{ color: 'var(--alert)' }}>
+                check your session.
+              </span>
+            </h1>
+            <p
+              style={{
+                color: 'var(--text-3)',
+                maxWidth: 720,
+                marginTop: 8,
+                fontSize: 13,
+              }}
+            >
+              The backtest list endpoint returned an error. This is most often
+              a lapsed session — try refreshing or signing in again. If the
+              problem persists, the trading engine may be down.
+            </p>
+          </div>
+        </header>
+        <V3FaultPanel
+          eyebrow="Backend error"
+          title="Couldn't load your backtests"
+          sub="The engine returned an error (often 401 — session expired). Re-authenticate via /login, or hard-refresh the page to retry."
+          action={
+            <Link
+              href="/login"
+              className="font-mono text-[11px] text-mint underline-offset-4 hover:underline"
+            >
+              Sign in again →
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
 
   // ─── Loading skeleton — backtest list still loading ────────────────────────
 
