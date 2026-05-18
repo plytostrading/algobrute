@@ -39,8 +39,9 @@ import {
 import { getBacktestDisplayLabel } from '@/lib/backtestDisplay';
 import JournalTab from '@/components/insights/JournalTab';
 import AnalyticsTab from '@/components/insights/AnalyticsTab';
-import AttributionTab from '@/components/insights/AttributionTab';
-import BacktestAnalysisTab from '@/components/insights/BacktestAnalysisTab';
+import { ReliabilityChapter } from '@/components/insights/chapter-bodies/ReliabilityChapter';
+import { RegimesChapter } from '@/components/insights/chapter-bodies/RegimesChapter';
+import { DistributionChapter } from '@/components/insights/chapter-bodies/DistributionChapter';
 
 // ---------------------------------------------------------------------------
 // Chapter metadata + sentiment derivation from real backtest stats
@@ -352,11 +353,11 @@ export default function InsightsPage() {
       case 'performance':
         return <AnalyticsTab jobId={selectedJobId} />;
       case 'reliability':
-        return <AttributionTab jobId={selectedJobId} />;
+        return <ReliabilityChapter jobId={selectedJobId} />;
       case 'regimes':
-        return <AttributionTab jobId={selectedJobId} />;
+        return <RegimesChapter jobId={selectedJobId} />;
       case 'distribution':
-        return <BacktestAnalysisTab jobId={selectedJobId} />;
+        return <DistributionChapter jobId={selectedJobId} />;
       case 'trades':
         return <JournalTab jobId={selectedJobId} />;
     }

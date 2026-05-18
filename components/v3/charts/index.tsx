@@ -737,3 +737,4 @@ export function Waterfall({ rows }: { rows: WaterfallRow[]; width?: number }) {
 
 export { LineSeries } from './LineSeries';
 export { Horizon } from './Horizon';
+export { MonteCarloFan, SkillRadar } from './MonteCarloFan';
