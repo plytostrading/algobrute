@@ -22,7 +22,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadialBars, Bullet, Sparkline } from '@/components/v3/charts';
-import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
 import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetNarrative } from '@/hooks/useFleetNarrative';
@@ -401,19 +400,15 @@ export default function CommandCenterPage() {
 
   const topReco: Recommendation | undefined = recommendations[0];
 
-  // ─── Error state ──────────────────────────────────────────────────────────
-
-  if (weatherError) {
-    return (
-      <div className="flex flex-col gap-6">
-        <V3FaultPanel
-          eyebrow="Backend Unreachable"
-          title="Fleet data didn't load"
-          sub="The trading engine isn't responding. Once it's back up, this page will populate automatically."
-        />
-      </div>
-    );
-  }
+  // ─── No early-return on error ─────────────────────────────────────────────
+  //
+  // Weather may legitimately 404 when the user has no fleet (no bots → no
+  // weather report). Treating that as a fault would hide the v3 empty state.
+  // Instead the page renders in degraded mode: each card handles `weather ===
+  // undefined` gracefully with em-dash placeholders or empty-state copy.
+  // True backend outages are visible via the network-pulse indicator in
+  // AppHeader and the global toast notifier.
+  void weatherError;
 
   // ─── Section header (always renders) ──────────────────────────────────────
 
