@@ -324,7 +324,7 @@ export function JourneyTimeline({
               return (
                 <span key={m} className="flex items-center gap-1" style={{ color }}>
                   <Icon className="h-3 w-3" />
-                  <span className="text-foreground">
+                  <span className="text-text">
                     {interventions.find((iv) => iv.mechanism === m)?.label ?? m}
                   </span>
                   <span className="text-muted-foreground">
@@ -431,7 +431,7 @@ function InterventionDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="text-xs text-muted-foreground hover:text-text"
         >
           close
         </button>

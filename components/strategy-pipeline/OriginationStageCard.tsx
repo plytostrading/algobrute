@@ -45,14 +45,14 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
           <MessageSquare className="h-4 w-4" />
           <span>
             <span
-              className="font-mono font-semibold text-foreground"
+              className="font-mono font-semibold text-text"
               data-testid="origination-turn-count"
             >
               {view.dialogue_turn_count}
             </span>
             {' '}
             {view.dialogue_turn_count === 1 ? 'turn' : 'turns'} ·{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {phases.length}
             </span>
             {' '}

@@ -489,7 +489,7 @@ export default function CircuitBreakerMeters() {
           <div>
             <button
               onClick={() => setBotsExpanded((v) => !v)}
-              className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
+              className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-text transition-colors py-1"
             >
               <span>
                 Per-Bot Status

@@ -331,7 +331,7 @@ function HeroStat({
         ? 'text-destructive'
         : tone === 'warn'
           ? 'text-amber-600'
-          : 'text-foreground';
+          : 'text-text';
   return (
     <div className="min-w-0">
       <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -842,7 +842,7 @@ function HonestyTile({
       ? 'text-green-600'
       : tone === 'warn'
         ? 'text-amber-600'
-        : 'text-foreground';
+        : 'text-text';
   return (
     <div className="rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -894,7 +894,7 @@ export function SetupActions() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 px-4 py-3 text-sm">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="font-semibold uppercase tracking-widest text-foreground/70">
+        <span className="font-semibold uppercase tracking-widest text-text/70">
           Setup
         </span>
         <span>·</span>

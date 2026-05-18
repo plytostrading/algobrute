@@ -177,7 +177,7 @@ export default function RegimeDetailDrawer({
                 {weather.top_transition_probability > 0.2 && (
                   <p className="text-xs text-muted-foreground">
                     Most likely target:{' '}
-                    <span className="font-semibold text-foreground">{targetLabel}</span>
+                    <span className="font-semibold text-text">{targetLabel}</span>
                   </p>
                 )}
               </div>

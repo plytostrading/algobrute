@@ -54,7 +54,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
           <p className="text-base text-muted-foreground">
             This page becomes the risk-management audit trail of everything
             the platform does for you. It&apos;s designed to answer one
-            question: <span className="font-semibold text-foreground">is the platform actually managing my risk, and is it doing it well?</span>
+            question: <span className="font-semibold text-text">is the platform actually managing my risk, and is it doing it well?</span>
           </p>
         </div>
 
@@ -113,7 +113,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
           </Badge>
           <Link
             href="/workbench"
-            className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary"
+            className="flex items-center gap-1 text-sm font-medium text-text hover:text-primary"
           >
             Deploy bots from your Workbench backtests
             <ArrowRight className="h-3.5 w-3.5" />
@@ -121,7 +121,7 @@ export function JourneyWelcome({ data }: { data: JourneyResponse }) {
           <span className="text-xs text-muted-foreground">·</span>
           <Link
             href="/portfolio"
-            className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary"
+            className="flex items-center gap-1 text-sm font-medium text-text hover:text-primary"
           >
             Inspect your existing bots
             <ArrowRight className="h-3.5 w-3.5" />

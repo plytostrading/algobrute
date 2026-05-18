@@ -436,7 +436,7 @@ function StatTile({
       ? 'text-green-600'
       : tone === 'bad'
         ? 'text-destructive'
-        : 'text-foreground';
+        : 'text-text';
   return (
     <div className="rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">

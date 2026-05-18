@@ -98,7 +98,7 @@ function CohortRow({
   const indicator = deltaIndicator(summary.median_delta_kelly_cap);
   return (
     <div className="grid grid-cols-12 items-center gap-2 border-t border-border py-2 text-xs">
-      <div className="col-span-3 font-medium text-foreground">
+      <div className="col-span-3 font-medium text-text">
         {COHORT_LABEL[cohortKey]}
       </div>
       <div className="col-span-2 font-mono text-muted-foreground">
@@ -200,7 +200,7 @@ export default function ShadowSizerSummaryCard() {
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   Observations
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {summary.n_observations.toLocaleString()}
                 </p>
               </div>
@@ -208,7 +208,7 @@ export default function ShadowSizerSummaryCard() {
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   Universal-default
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {formatPercent(summary.universal_default_fraction)}
                 </p>
               </div>
@@ -216,7 +216,7 @@ export default function ShadowSizerSummaryCard() {
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   Wilcoxon p
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {formatPValue(summary.wilcoxon_p_value)}
                 </p>
                 <p className="text-[10px] text-muted-foreground">

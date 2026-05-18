@@ -85,7 +85,7 @@ export default function TradeSimulationTab({
           <div className="rounded-md border bg-muted/10 p-3 text-xs text-muted-foreground">
             {selectedSavedBacktest ? (
               <>
-                <p className="font-medium text-foreground">
+                <p className="font-medium text-text">
                   {getBacktestDisplayLabel(selectedSavedBacktest)}
                 </p>
                 <p className="mt-1">

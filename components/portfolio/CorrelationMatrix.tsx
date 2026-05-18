@@ -345,7 +345,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
           <>
             {/* Fleet-level LLM headline when available */}
             {insight?.headline && (
-              <p className="text-xs text-foreground font-medium">{insight.headline}</p>
+              <p className="text-xs text-text font-medium">{insight.headline}</p>
             )}
 
             {/* Per-pair rows — badge + risk label on first line; evidence chips + LLM narrative below */}
@@ -358,7 +358,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                   <div key={`${i}-${j}`} className="space-y-0.5">
                     {/* Main row: names, EWMA badge, co-occurrence badge, risk label */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-foreground">
+                      <span className="text-xs text-text">
                         {label(i)}{' '}
                         <span className="text-muted-foreground">↔</span>{' '}
                         {label(j)}
@@ -412,7 +412,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
             {/* Fleet-level action from LLM (shown when available and non-trivial) */}
             {insight?.action && (
               <p className="text-[11px] text-muted-foreground border-t pt-2 leading-snug">
-                <span className="font-semibold text-foreground">Recommended action: </span>
+                <span className="font-semibold text-text">Recommended action: </span>
                 {insight.action}
               </p>
             )}

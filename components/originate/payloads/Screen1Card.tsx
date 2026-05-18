@@ -273,7 +273,7 @@ export default function Screen1Card({
                       type="button"
                       aria-label="Why does my investor type matter?"
                       data-testid="screen1-investor-override-info"
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-text"
                     >
                       <Info className="h-3 w-3" />
                     </button>
@@ -297,7 +297,7 @@ export default function Screen1Card({
               >
                 <span className="text-muted-foreground">
                   We&apos;ll re-classify on your next message as{' '}
-                  <span className="font-medium text-foreground">
+                  <span className="font-medium text-text">
                     {overrideLabel}
                   </span>
                   .
@@ -318,7 +318,7 @@ export default function Screen1Card({
         )}
 
         {payload.summary && (
-          <p className="text-sm leading-relaxed text-foreground">{payload.summary}</p>
+          <p className="text-sm leading-relaxed text-text">{payload.summary}</p>
         )}
 
         <div

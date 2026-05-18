@@ -124,7 +124,7 @@ function BotADXTooltip({
       <p className="font-semibold text-sm mb-0.5">{entry.botName}</p>
       <p className="font-mono-data text-muted-foreground mb-2">
         Avg ADX{' '}
-        <span className="font-bold text-foreground">{entry.meanAdx.toFixed(1)}</span>
+        <span className="font-bold text-text">{entry.meanAdx.toFixed(1)}</span>
         {' · '}
         <span style={{ color: directionColor(entry.dominantDirection) }}>
           {directionIcon(entry.dominantDirection)} {entry.dominantDirection}
@@ -135,10 +135,10 @@ function BotADXTooltip({
           const dir = t.trend_direction as TrendDirection;
           return (
             <div key={t.ticker} className="grid grid-cols-[2.5rem_1fr_auto] gap-1 font-mono-data items-center">
-              <span className="font-semibold text-foreground">{t.ticker}</span>
+              <span className="font-semibold text-text">{t.ticker}</span>
               <span className="text-muted-foreground text-[10px]">{t.trend_strength_label}</span>
               <span className="text-right">
-                <span className="font-bold text-foreground">{t.adx.toFixed(1)}</span>{' '}
+                <span className="font-bold text-text">{t.adx.toFixed(1)}</span>{' '}
                 <span style={{ color: directionColor(dir) }}>{directionIcon(dir)}</span>
               </span>
             </div>
@@ -482,13 +482,13 @@ export default function RiskSnapshotCard() {
             <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-xs">
               <span className="text-muted-foreground">
                 Avg ADX{' '}
-                <span className="font-mono-data font-semibold text-foreground">
+                <span className="font-mono-data font-semibold text-text">
                   {data.avg_adx.toFixed(1)}
                 </span>
               </span>
               <span className="text-muted-foreground">
                 Trending tickers{' '}
-                <span className="font-mono-data font-semibold text-foreground">
+                <span className="font-mono-data font-semibold text-text">
                   {data.trending_ticker_count} / {data.total_ticker_count}
                 </span>
               </span>

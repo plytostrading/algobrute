@@ -85,7 +85,7 @@ export function LorenzCurve({
         )}
         <div className="text-[11px] text-muted-foreground">
           Gini ={' '}
-          <span className="font-mono font-semibold text-foreground">
+          <span className="font-mono font-semibold text-text">
             {gini.toFixed(2)}
           </span>{' '}
           · {contributions.length} {entityLabel} ({negativeCount} negative excluded)

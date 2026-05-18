@@ -211,7 +211,7 @@ function metricTone(
   tone: MetricChipProps['tone'],
 ): string {
   if (value === null || value === undefined || tone === 'neutral' || !tone) {
-    return 'text-foreground';
+    return 'text-text';
   }
   const isPositive = value >= 0;
   if (tone === 'positive_good') {
@@ -476,7 +476,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
         >
           <span className="text-muted-foreground">
             Computed across{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {payload.trade_count}
             </span>{' '}
             trades

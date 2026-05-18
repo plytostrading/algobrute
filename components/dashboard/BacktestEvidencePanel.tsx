@@ -104,13 +104,13 @@ export function BacktestEvidencePanel({ limit = 50 }: { limit?: number }) {
           <>
             <div className="flex flex-col gap-2 text-xs md:flex-row md:items-center md:justify-between">
               <div className="text-muted-foreground">
-                <span className="font-medium text-foreground">{completeCount}</span> completed ·{' '}
-                <span className="font-medium text-foreground">{approvedCount}</span> approved ·{' '}
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-text">{completeCount}</span> completed ·{' '}
+                <span className="font-medium text-text">{approvedCount}</span> approved ·{' '}
+                <span className="font-medium text-text">
                   {data.summary.distinct_strategies}
                 </span>{' '}
                 strategies ·{' '}
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-text">
                   {data.summary.distinct_tickers}
                 </span>{' '}
                 tickers
@@ -225,8 +225,8 @@ function SortableTh({
     <button
       type="button"
       onClick={() => onClick(sortKey)}
-      className={`inline-flex items-center gap-1 hover:text-foreground ${
-        active ? 'text-foreground' : ''
+      className={`inline-flex items-center gap-1 hover:text-text ${
+        active ? 'text-text' : ''
       } ${align === 'right' ? 'justify-end' : ''}`}
     >
       <span>{label}</span>
@@ -276,7 +276,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
             r.sharpe_mean > 1
               ? 'text-green-600'
               : r.sharpe_mean > 0
-                ? 'text-foreground'
+                ? 'text-text'
                 : 'text-destructive'
           }
         >
@@ -285,7 +285,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
       </td>
       <td
         className={`px-3 py-2 text-right font-mono text-xs ${
-          r.n_trades < 10 ? 'text-destructive' : r.n_trades < 30 ? 'text-amber-600' : 'text-foreground'
+          r.n_trades < 10 ? 'text-destructive' : r.n_trades < 30 ? 'text-amber-600' : 'text-text'
         }`}
       >
         {r.n_trades}

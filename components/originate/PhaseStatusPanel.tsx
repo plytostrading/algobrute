@@ -204,7 +204,7 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
                   }
                   className={cn(
                     'flex items-center gap-2 text-xs',
-                    isActive && 'font-semibold text-foreground',
+                    isActive && 'font-semibold text-text',
                     !isActive && isPast && 'text-muted-foreground',
                     !isActive && !isPast && 'text-muted-foreground/60',
                   )}

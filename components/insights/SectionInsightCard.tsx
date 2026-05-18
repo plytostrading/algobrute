@@ -139,7 +139,7 @@ export default function SectionInsightCard({
       </div>
 
       {/* Summary prose */}
-      <p className="text-xs leading-relaxed text-foreground/90">
+      <p className="text-xs leading-relaxed text-text/90">
         {data.summary}
       </p>
     </div>

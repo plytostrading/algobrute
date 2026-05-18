@@ -52,7 +52,7 @@ export default function HighCorrelationBanner({ pairs, regime }: HighCorrelation
       <Button
         variant="ghost"
         size="icon"
-        className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
+        className="h-6 w-6 shrink-0 text-muted-foreground hover:text-text"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss"
       >

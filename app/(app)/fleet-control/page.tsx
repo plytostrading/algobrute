@@ -918,7 +918,7 @@ function RecommendationCard({
             </Badge>
             <span className="text-xs text-muted-foreground">{rec.controller_kind}</span>
           </div>
-          {reason && <p className="mt-2 text-sm text-foreground">{reason}</p>}
+          {reason && <p className="mt-2 text-sm text-text">{reason}</p>}
           {target !== null && (
             <p className="mt-1 text-xs text-muted-foreground">
               Target sizing multiplier: <span className="font-mono">{target.toFixed(2)}×</span>

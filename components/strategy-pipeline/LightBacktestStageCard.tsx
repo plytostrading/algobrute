@@ -173,7 +173,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
         >
           <span className="text-muted-foreground">
             Computed across{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {view.light_trade_count}
             </span>{' '}
             trades

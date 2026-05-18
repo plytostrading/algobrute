@@ -103,7 +103,7 @@ export function HeatmapWithMicroCharts({
                     style={{ backgroundColor: bg, minWidth: 54 }}
                   >
                     <div className="flex flex-col gap-0.5 p-1">
-                      <div className="text-center font-mono text-[10px] font-semibold text-foreground">
+                      <div className="text-center font-mono text-[10px] font-semibold text-text">
                         {cell?.label ?? '—'}
                       </div>
                       {cell?.microValues && cell.microValues.length > 0 && (

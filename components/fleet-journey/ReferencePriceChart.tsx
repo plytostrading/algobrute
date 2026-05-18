@@ -565,9 +565,9 @@ function PriceChartTooltip({
   return (
     <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md">
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <span className="font-mono text-foreground">{label}</span>
+        <span className="font-mono text-text">{label}</span>
         {close !== null && (
-          <span className="font-mono font-semibold text-foreground">
+          <span className="font-mono font-semibold text-text">
             ${close.toFixed(2)}
           </span>
         )}
@@ -636,7 +636,7 @@ function RegimeTooltipRow({
           <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
             {scope}
           </span>
-          <span className="font-mono font-semibold text-foreground">{label}</span>
+          <span className="font-mono font-semibold text-text">{label}</span>
           {typeof confidence === 'number' && (
             <span className="font-mono text-[10px] text-muted-foreground">
               {(confidence * 100).toFixed(0)}%
@@ -652,7 +652,7 @@ function RegimeTooltipRow({
         {nextPosterior && (
           <PosteriorStrip label="next" dist={nextPosterior} />
         )}
-        <div className="text-[11px] text-foreground/90">{desc}</div>
+        <div className="text-[11px] text-text/90">{desc}</div>
       </div>
     </div>
   );
@@ -772,7 +772,7 @@ function RegimeLegend({
               borderColor: 'hsl(var(--border))',
             }}
           />
-          <span className="font-semibold text-foreground">
+          <span className="font-semibold text-text">
             {regimeLabel(regime)}
           </span>
           <span className="font-mono text-muted-foreground">{days}d</span>

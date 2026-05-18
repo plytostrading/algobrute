@@ -155,7 +155,7 @@ function Row({ row: r }: { row: BotCalibrationRow }) {
               ? 'text-destructive'
               : r.sharpe_delta >= 0
                 ? 'text-green-600'
-                : 'text-foreground'
+                : 'text-text'
         }`}
       >
         {r.sharpe_delta === null
@@ -231,7 +231,7 @@ function Stat({
       ? 'text-green-600'
       : tone === 'bad'
         ? 'text-destructive'
-        : 'text-foreground';
+        : 'text-text';
   return (
     <div className="rounded-lg border bg-card p-4">
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -217,7 +217,7 @@ export function Ch5FinalOutcomes({ data }: { data: JourneyResponse }) {
             <select
               value={groupBy}
               onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-              className="ml-1 rounded border bg-bg px-1 py-0.5 text-xs text-foreground"
+              className="ml-1 rounded border bg-bg px-1 py-0.5 text-xs text-text"
             >
               <option value="strategy">strategy</option>
               <option value="ticker">ticker</option>

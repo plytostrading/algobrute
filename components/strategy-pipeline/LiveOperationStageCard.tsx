@@ -162,7 +162,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
           </p>
           {view.live_open_position_count !== null && view.live_open_position_count > 0 && (
             <p className="text-xs text-muted-foreground">
-              <span className="font-mono font-semibold text-foreground">
+              <span className="font-mono font-semibold text-text">
                 {view.live_open_position_count}
               </span>{' '}
               open position{view.live_open_position_count === 1 ? '' : 's'}{' '}

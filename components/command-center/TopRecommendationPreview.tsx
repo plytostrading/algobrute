@@ -114,7 +114,7 @@ export default function TopRecommendationPreview({
           {totalCount > 1 && (
             <Link
               href="/operations"
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
+              className="text-xs text-muted-foreground hover:text-text transition-colors whitespace-nowrap"
             >
               View all {totalCount} recommendations →
             </Link>

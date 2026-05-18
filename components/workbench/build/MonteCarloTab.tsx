@@ -89,13 +89,13 @@ function FanTooltip({ active, payload, label, formatY }: FanTooltipProps) {
       className="rounded-md border bg-popover p-2 text-[11px] shadow-md"
       style={{ minWidth: 170 }}
     >
-      <p className="mb-1.5 font-semibold text-foreground">Trade #{label}</p>
+      <p className="mb-1.5 font-semibold text-text">Trade #{label}</p>
       {rows.map((p) => (
         <p
           key={p.dataKey}
           className={`flex justify-between gap-3 ${
             p.dataKey === 'observed'
-              ? isOutside ? 'text-warning font-medium' : 'text-foreground font-medium'
+              ? isOutside ? 'text-warning font-medium' : 'text-text font-medium'
               : 'text-muted-foreground'
           }`}
         >
@@ -391,7 +391,7 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
           {/* Permutation test summary */}
           <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
             <Lightbulb className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-            <p className="text-xs leading-relaxed text-foreground">
+            <p className="text-xs leading-relaxed text-text">
               Permutation test with {mc.n_simulations.toLocaleString()} simulations.
               Overall p-value:{' '}
               <span className="font-mono-data font-semibold">{mc.overall_p_value.toFixed(3)}</span>{' — '}

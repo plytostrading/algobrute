@@ -153,7 +153,7 @@ function MacroCard({
           {title}
         </span>
         {last !== null && (
-          <span className="font-mono text-sm text-foreground">
+          <span className="font-mono text-sm text-text">
             {last.toFixed(2)}
             {unit}
           </span>

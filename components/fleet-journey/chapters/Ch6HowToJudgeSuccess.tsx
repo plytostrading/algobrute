@@ -143,7 +143,7 @@ function CoverageRow({
         ? 'text-destructive'
         : tone === 'ok'
           ? 'text-amber-600'
-          : 'text-foreground';
+          : 'text-text';
   return (
     <div className="flex items-baseline justify-between gap-2 border-b border-border/50 py-1.5 text-sm">
       <span className="text-muted-foreground">{label}</span>
@@ -205,7 +205,7 @@ function MiniHistogram({ values }: { values: number[] }) {
 function GlossaryFooter() {
   return (
     <details className="rounded-md border bg-card/40 p-4 text-sm">
-      <summary className="cursor-pointer font-semibold text-foreground">
+      <summary className="cursor-pointer font-semibold text-text">
         Glossary — 12 terms the platform uses
       </summary>
       <dl className="mt-3 grid gap-3 md:grid-cols-2">
@@ -267,7 +267,7 @@ function GlossaryFooter() {
 function Term({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="font-mono text-xs font-semibold text-foreground">{name}</dt>
+      <dt className="font-mono text-xs font-semibold text-text">{name}</dt>
       <dd className="text-xs text-muted-foreground">{children}</dd>
     </div>
   );

@@ -119,7 +119,7 @@ function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
             <dd className="flex flex-col gap-0.5">
               {Object.entries(spec.risk_preferences).map(([k, v]) => (
                 <span key={k} className="font-mono">
-                  {k}: <span className="text-foreground">{String(v)}</span>
+                  {k}: <span className="text-text">{String(v)}</span>
                 </span>
               ))}
             </dd>
@@ -159,7 +159,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
       <CardContent className="space-y-4">
         {summary && (
           <p
-            className="text-sm leading-relaxed text-foreground"
+            className="text-sm leading-relaxed text-text"
             data-testid="screen2-summary"
           >
             {summary}

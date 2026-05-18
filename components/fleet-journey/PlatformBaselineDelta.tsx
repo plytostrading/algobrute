@@ -53,7 +53,7 @@ function Col({
   label,
   value,
   strong = false,
-  tone = 'text-foreground',
+  tone = 'text-text',
 }: {
   label: string;
   value: string | number;

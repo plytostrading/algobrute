@@ -77,7 +77,7 @@ export function SmallMultiplesGrid({
               className="rounded-md border bg-card/40 p-2 text-xs"
             >
               <div className="mb-1 flex items-baseline justify-between gap-1">
-                <span className="truncate font-mono font-semibold text-foreground">
+                <span className="truncate font-mono font-semibold text-text">
                   {p.label}
                 </span>
                 {showLastValue && last !== null && (

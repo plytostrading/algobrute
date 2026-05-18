@@ -132,7 +132,7 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
         <p
           className={cn(
             'line-clamp-2 text-xs',
-            isUnread ? 'text-foreground/80' : 'text-muted-foreground',
+            isUnread ? 'text-text/80' : 'text-muted-foreground',
           )}
         >
           {notification.body}
@@ -140,7 +140,7 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
         <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
           <span>{formatTimeAgo(notification.created_at)}</span>
           {notification.action_label && (
-            <span className="font-medium text-foreground/70">
+            <span className="font-medium text-text/70">
               {notification.action_label}
             </span>
           )}

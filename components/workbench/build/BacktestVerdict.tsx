@@ -87,7 +87,7 @@ export default function BacktestVerdict({ report }: BacktestVerdictProps) {
 
         <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
           <Lightbulb className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-          <p className="text-xs leading-relaxed text-foreground">{narrative}</p>
+          <p className="text-xs leading-relaxed text-text">{narrative}</p>
         </div>
 
         <div className="mt-3 flex flex-wrap gap-6">

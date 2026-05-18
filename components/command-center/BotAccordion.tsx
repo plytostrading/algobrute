@@ -95,7 +95,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
             <div className="pt-2 border-t border-border mt-2">
               <button
                 onClick={() => setStoppedOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 w-full text-left"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-text transition-colors px-1 py-0.5 w-full text-left"
               >
                 <ChevronRight
                   className={`h-3 w-3 transition-transform duration-150 ${stoppedOpen ? 'rotate-90' : ''}`}

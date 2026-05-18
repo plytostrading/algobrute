@@ -99,7 +99,7 @@ export default function FleetPanelInsightCard({
           {sentimentLabel}
         </span>
       </div>
-      <p className="text-xs leading-relaxed text-foreground/90">{data.summary}</p>
+      <p className="text-xs leading-relaxed text-text/90">{data.summary}</p>
     </div>
   );
 }

@@ -92,7 +92,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
       {/* Navigation link */}
       <Link
         href="/"
-        className="text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="text-xs text-muted-foreground hover:text-text transition-colors shrink-0"
       >
         → Command Center
       </Link>

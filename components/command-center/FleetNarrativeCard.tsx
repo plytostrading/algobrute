@@ -72,7 +72,7 @@ export default function FleetNarrativeCard({
             <Button
               variant="ghost"
               size="sm"
-              className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground shrink-0 gap-1"
+              className="h-6 px-2 text-xs text-muted-foreground hover:text-text shrink-0 gap-1"
               onClick={() => setIsExpanded((v) => !v)}
             >
               {isExpanded ? (
@@ -111,10 +111,10 @@ export default function FleetNarrativeCard({
             {/* Next step */}
             {narrative.next_step && (
               <div className="flex items-start gap-2">
-                <span className="text-[10px] font-semibold text-foreground/50 uppercase tracking-wider mt-0.5 shrink-0">
+                <span className="text-[10px] font-semibold text-text/50 uppercase tracking-wider mt-0.5 shrink-0">
                   Next
                 </span>
-                <p className="text-xs text-foreground/80 leading-snug">
+                <p className="text-xs text-text/80 leading-snug">
                   {narrative.next_step}
                 </p>
               </div>
@@ -123,7 +123,7 @@ export default function FleetNarrativeCard({
             {/* Sources disclosure — nested expand inside expanded view */}
             {Object.keys(narrative.source_metrics ?? {}).length > 0 && (
               <details className="group">
-                <summary className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer hover:text-foreground list-none select-none">
+                <summary className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer hover:text-text list-none select-none">
                   <ChevronDown className="h-3 w-3 transition-transform group-open:rotate-180" />
                   Sources
                 </summary>

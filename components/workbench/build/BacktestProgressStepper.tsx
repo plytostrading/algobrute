@@ -150,7 +150,7 @@ export default function BacktestProgressStepper({
                   isCompleted
                     ? 'text-xs text-muted-foreground line-through'
                     : isCurrent
-                      ? 'text-xs font-medium text-foreground'
+                      ? 'text-xs font-medium text-text'
                       : 'text-xs text-muted-foreground/50'
                 }
               >

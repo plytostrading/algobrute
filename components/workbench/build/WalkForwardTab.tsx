@@ -26,7 +26,7 @@ export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
     <div className="flex flex-col gap-3">
       <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
         <Lightbulb className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-        <p className="text-xs leading-relaxed text-foreground">{narrative}</p>
+        <p className="text-xs leading-relaxed text-text">{narrative}</p>
       </div>
 
       {/* Bar chart of path sharpes */}

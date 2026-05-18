@@ -144,7 +144,7 @@
   }
 
   body {
-    @apply bg-bg text-foreground;
+    @apply bg-bg text-text;
     font-family: var(--f-sans);
     font-size: 14px;
     line-height: 1.5;

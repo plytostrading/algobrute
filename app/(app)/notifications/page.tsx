@@ -103,7 +103,7 @@ function NotificationFullRow({
         <p
           className={cn(
             'mt-1 text-sm',
-            isUnread ? 'text-foreground/90' : 'text-muted-foreground',
+            isUnread ? 'text-text/90' : 'text-muted-foreground',
           )}
         >
           {notification.body}

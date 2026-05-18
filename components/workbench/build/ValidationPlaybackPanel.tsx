@@ -291,7 +291,7 @@ function ValidationInsightCard({
       ) : error ? (
         <p className="mt-3 text-xs text-destructive">{error}</p>
       ) : insight ? (
-        <p className="mt-3 text-sm leading-6 text-foreground">{insight.summary}</p>
+        <p className="mt-3 text-sm leading-6 text-text">{insight.summary}</p>
       ) : null}
     </div>
   );
@@ -331,7 +331,7 @@ function ValidationAnswerCard({
           </Badge>
         </div>
       </div>
-      <p className="mt-3 text-sm leading-6 text-foreground">{answer.explanation}</p>
+      <p className="mt-3 text-sm leading-6 text-text">{answer.explanation}</p>
       {answer.action ? (
         <p className="mt-3 text-xs font-medium text-primary">Next: {answer.action}</p>
       ) : null}
@@ -342,7 +342,7 @@ function ValidationAnswerCard({
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {formatEventType(key)}
               </p>
-              <p className="mt-1 text-xs text-foreground">
+              <p className="mt-1 text-xs text-text">
                 {renderAdditionalSectionValue(value)}
               </p>
             </div>
@@ -1109,7 +1109,7 @@ export default function ValidationPlaybackPanel({
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {formatEventType(key)}
                     </p>
-                    <p className="mt-1 text-xs text-foreground">{value}</p>
+                    <p className="mt-1 text-xs text-text">{value}</p>
                   </div>
                 ))}
               </div>

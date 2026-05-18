@@ -301,7 +301,7 @@ export default function FearGreedCard() {
         {data.components.length > 0 && (
           <div>
             <button
-              className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-text transition-colors"
               onClick={() => setShowComponents((v) => !v)}
             >
               Market components

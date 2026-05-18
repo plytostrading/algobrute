@@ -25,7 +25,7 @@ export function StoryChapter({ number, title, kicker, children }: StoryChapterPr
         <div className="flex-1 space-y-0.5">
           <h2
             id={anchor}
-            className="text-2xl font-bold tracking-tight text-foreground"
+            className="text-2xl font-bold tracking-tight text-text"
           >
             {title}
           </h2>
