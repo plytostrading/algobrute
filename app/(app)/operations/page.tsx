@@ -16,6 +16,7 @@ import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
 import { useFleetCorrelation } from '@/hooks/useFleetCorrelation';
 import type { BotSnapshot } from '@/types/api';
 import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 
 // ---------------------------------------------------------------------------
 // Sort helpers
@@ -119,9 +120,12 @@ export default function OperationsPage() {
           )}
 
           {stateError && (
-            <p className="text-sm text-alert py-4">
-              Failed to load fleet data. Is the backend running?
-            </p>
+            <V3FaultPanel
+              eyebrow="Backend Unreachable"
+              title="Fleet data didn't load"
+              sub="The trading engine isn't responding. Once it's back up, the bot list will populate automatically."
+              tone="alert"
+            />
           )}
 
           {!stateLoading && !stateError && bots.length === 0 && (

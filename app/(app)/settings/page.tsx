@@ -29,6 +29,7 @@ import {
 import { toast } from 'sonner';
 import type { UserProfile, AlpacaConnectionStatus, AlpacaMode } from '@/types/api';
 import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 
 // ---------------------------------------------------------------------------
 // Fetchers
@@ -502,7 +503,12 @@ export default function SettingsPage() {
       />
 
       {isError && (
-        <p className="text-sm text-alert">Failed to load profile. Please refresh.</p>
+        <V3FaultPanel
+          eyebrow="Profile Unavailable"
+          title="Failed to load profile"
+          sub="The backend didn't respond. Refresh the page to retry."
+          tone="alert"
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">

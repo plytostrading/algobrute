@@ -12,6 +12,7 @@ import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather
 import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
 import type { RegimeType } from '@/types';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 
 export default function PortfolioPage() {
   const { data: weather, isLoading: weatherLoading } = useFleetWeather();
@@ -43,11 +44,11 @@ export default function PortfolioPage() {
 
   if (!weather || !fleetState) {
     return (
-      <div className="flex items-center justify-center h-40">
-        <p className="text-sm text-text-2">
-          Unable to load portfolio data. Is the backend running?
-        </p>
-      </div>
+      <V3FaultPanel
+        eyebrow="Backend Unreachable"
+        title="Portfolio data didn't load"
+        sub="The trading engine isn't responding. Once it's back up, this page will populate automatically."
+      />
     );
   }
 

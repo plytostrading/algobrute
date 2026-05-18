@@ -19,6 +19,7 @@ import RiskSnapshotCard from '@/components/command-center/RiskSnapshotCard';
 import CircuitBreakerMeters from '@/components/command-center/CircuitBreakerMeters';
 import FearGreedCard from '@/components/command-center/FearGreedCard';
 import EmptyState from '@/components/command-center/EmptyState';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
 import { useFleetNarrative } from '@/hooks/useFleetNarrative';
@@ -238,11 +239,11 @@ export default function CommandCenter() {
   // Error / backend offline state
   if (!weather || !riskIntelligence) {
     return (
-      <div className="flex items-center justify-center h-40">
-        <p className="text-sm text-text-2">
-          Unable to load fleet data. Is the backend running?
-        </p>
-      </div>
+      <V3FaultPanel
+        eyebrow="Backend Unreachable"
+        title="Fleet data didn't load"
+        sub="The trading engine isn't responding. Once it's back up, this page will populate automatically."
+      />
     );
   }
 
