@@ -43,7 +43,7 @@ export default function CapitalSummary({
     {
       label: 'Unrealized P&L',
       value: `${plPositive ? '+' : ''}${formatCurrencyCompact(totalUnrealizedPL)}`,
-      colorClass: plPositive ? 'text-success' : 'text-destructive',
+      colorClass: plPositive ? 'text-success' : 'text-alert',
     },
   ];
 

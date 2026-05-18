@@ -64,7 +64,7 @@ function ReliabilityBar({ score }: { score: number }) {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className={`font-mono-data text-xs font-bold ${pct >= 70 ? 'text-success' : pct >= 40 ? 'text-warning' : 'text-destructive'}`}>
+      <span className={`font-mono-data text-xs font-bold ${pct >= 70 ? 'text-success' : pct >= 40 ? 'text-warning' : 'text-alert'}`}>
         {pct}%
       </span>
     </div>
@@ -150,7 +150,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {isApproved ? (
             <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
           ) : isExplicitlyRejected ? (
-            <ShieldX className="h-4 w-4 shrink-0 text-destructive" />
+            <ShieldX className="h-4 w-4 shrink-0 text-alert" />
           ) : (
             <ShieldAlert className="h-4 w-4 shrink-0 text-warning" />
           )}
@@ -162,7 +162,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                 isApproved
                   ? 'border-success/30 text-success'
                   : isExplicitlyRejected
-                    ? 'border-destructive/30 text-destructive'
+                    ? 'border-destructive/30 text-alert'
                     : 'border-warning/30 text-warning'
               }`}
             >
@@ -192,16 +192,16 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
               </p>
               <ReliabilityBar score={passport.reliability_overall} />
               <div className="grid grid-cols-3 gap-3 pt-1">
-                <StatCell label="PSR" value={passport.psr.toFixed(3)} cls={passport.psr >= 0.9 ? 'text-success' : passport.psr >= 0.5 ? '' : 'text-destructive'} />
+                <StatCell label="PSR" value={passport.psr.toFixed(3)} cls={passport.psr >= 0.9 ? 'text-success' : passport.psr >= 0.5 ? '' : 'text-alert'} />
                 <StatCell
                   label="Sharpe CI"
                   value={`${passport.bootstrap_sharpe_ci_lower.toFixed(2)} – ${passport.bootstrap_sharpe_ci_upper.toFixed(2)}`}
-                  cls={passport.bootstrap_sharpe_ci_lower > 0 ? 'text-success' : 'text-destructive'}
+                  cls={passport.bootstrap_sharpe_ci_lower > 0 ? 'text-success' : 'text-alert'}
                 />
                 <StatCell
                   label="Total Return"
                   value={summary.total_return_pct != null ? `${summary.total_return_pct >= 0 ? '+' : ''}${summary.total_return_pct.toFixed(1)}%` : '—'}
-                  cls={summary.total_return_pct != null && summary.total_return_pct >= 0 ? 'text-success' : 'text-destructive'}
+                  cls={summary.total_return_pct != null && summary.total_return_pct >= 0 ? 'text-success' : 'text-alert'}
                 />
               </div>
             </div>
@@ -231,7 +231,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] text-text-2 block">Win %</span>
-                        <span className={`font-mono-data text-xs ${winRate != null && winRate >= 0.5 ? 'text-success' : 'text-destructive'}`}>
+                        <span className={`font-mono-data text-xs ${winRate != null && winRate >= 0.5 ? 'text-success' : 'text-alert'}`}>
                           {winRate != null ? `${(winRate * 100).toFixed(0)}%` : '—'}
                         </span>
                       </div>
@@ -239,7 +239,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                         <span className="text-[10px] text-text-2 block">
                           {sharpe != null ? 'Sharpe' : 'Avg Ret'}
                         </span>
-                        <span className={`font-mono-data text-xs ${(sharpe ?? avgRet ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        <span className={`font-mono-data text-xs ${(sharpe ?? avgRet ?? 0) >= 0 ? 'text-success' : 'text-alert'}`}>
                           {sharpe != null
                             ? sharpe.toFixed(2)
                             : avgRet != null
@@ -273,7 +273,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
               <ul className="space-y-1">
                 {llm.key_concerns.map((c, i) => (
                   <li key={i} className="flex items-start gap-1.5 text-xs text-text-2">
-                    <span className="text-destructive mt-0.5 shrink-0">·</span>
+                    <span className="text-alert mt-0.5 shrink-0">·</span>
                     {c}
                   </li>
                 ))}
@@ -299,7 +299,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                   <Badge
                     key={p}
                     variant="outline"
-                    className="text-[10px] border-destructive/30 text-destructive"
+                    className="text-[10px] border-destructive/30 text-alert"
                   >
                     {p}
                   </Badge>
@@ -312,7 +312,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {passport && passport.reliability_hard_failures.length > 0 && (
             <div className="space-y-1 rounded-md bg-alert/5 px-3 py-2">
               {passport.reliability_hard_failures.map((f) => (
-                <p key={f} className="text-[10px] text-destructive">✕ {f}</p>
+                <p key={f} className="text-[10px] text-alert">✕ {f}</p>
               ))}
             </div>
           )}

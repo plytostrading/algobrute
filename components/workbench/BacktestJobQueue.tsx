@@ -123,7 +123,7 @@ export default function BacktestJobQueue() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 text-text-2 hover:text-destructive"
+                  className="h-7 w-7 shrink-0 text-text-2 hover:text-alert"
                   title="Cancel backtest"
                   disabled={isCancelling}
                   onClick={() => handleCancel(job.job_id)}

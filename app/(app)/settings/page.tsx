@@ -187,7 +187,7 @@ function RiskProfileCard({ profile }: { profile: UserProfile }) {
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
             </div>
             {mutation.isError && (
-              <p className="text-sm text-destructive">{(mutation.error as Error).message}</p>
+              <p className="text-sm text-alert">{(mutation.error as Error).message}</p>
             )}
           </div>
         ) : (
@@ -383,7 +383,7 @@ function AlpacaModePanel({
           </Button>
           {connectMutation.isError && (
             <p
-              className="text-sm text-destructive"
+              className="text-sm text-alert"
               data-testid={`alpaca-error-${mode}`}
             >
               {(connectMutation.error as Error).message}
@@ -500,7 +500,7 @@ export default function SettingsPage() {
       </div>
 
       {isError && (
-        <p className="text-sm text-destructive">Failed to load profile. Please refresh.</p>
+        <p className="text-sm text-alert">Failed to load profile. Please refresh.</p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">

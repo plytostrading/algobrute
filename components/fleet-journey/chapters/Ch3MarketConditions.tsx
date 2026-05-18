@@ -141,7 +141,7 @@ function MacroCard({
     delta === null
       ? 'text-text-2'
       : delta > 0
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-green-600';
   return (
     <div

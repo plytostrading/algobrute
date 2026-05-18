@@ -48,7 +48,7 @@ function deltaClass(v: number | null, positiveIsGood = true): string {
   const good = positiveIsGood ? v > 0 : v < 0;
   const bad = positiveIsGood ? v < 0 : v > 0;
   if (good) return 'text-success';
-  if (bad) return 'text-destructive';
+  if (bad) return 'text-alert';
   return 'text-text-2';
 }
 
@@ -206,7 +206,7 @@ function DeltaBar({ label, value, scale = 1, unit = '', positiveIsGood = true }:
         </div>
         <span
           className={`font-mono-data w-16 text-right shrink-0 ${
-            (positiveIsGood ? isPositive : !isPositive) ? 'text-success' : 'text-destructive'
+            (positiveIsGood ? isPositive : !isPositive) ? 'text-success' : 'text-alert'
           }`}
         >
           {formatted}
@@ -276,7 +276,7 @@ function SensitivityRow({ result }: SensitivityRowProps) {
           {isSignificant && (
             <p
               className={`text-[9px] mt-0.5 ${
-                (result.delta_sharpe ?? 0) > 0 ? 'text-success/80' : 'text-destructive/80'
+                (result.delta_sharpe ?? 0) > 0 ? 'text-success/80' : 'text-alert/80'
               }`}
             >
               significant

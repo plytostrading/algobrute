@@ -131,7 +131,7 @@ export default function WeatherDetailDrawer({
                   <p className="text-[10px] uppercase tracking-wider text-text-2">
                     VaR 95% (daily)
                   </p>
-                  <p className="font-mono-data text-sm font-semibold mt-1 text-destructive">
+                  <p className="font-mono-data text-sm font-semibold mt-1 text-alert">
                     {formatCurrency(weather.fleet_var_95_dollar)}
                   </p>
                 </div>
@@ -139,7 +139,7 @@ export default function WeatherDetailDrawer({
                   <p className="text-[10px] uppercase tracking-wider text-text-2">
                     CVaR 95% (daily)
                   </p>
-                  <p className="font-mono-data text-sm font-semibold mt-1 text-destructive">
+                  <p className="font-mono-data text-sm font-semibold mt-1 text-alert">
                     {formatCurrency(weather.fleet_cvar_95_dollar)}
                   </p>
                 </div>
@@ -188,7 +188,7 @@ export default function WeatherDetailDrawer({
                   </p>
                   <p
                     className={`font-mono-data text-sm font-semibold mt-1 ${
-                      weather.n_bots_with_alerts > 0 ? 'text-destructive' : ''
+                      weather.n_bots_with_alerts > 0 ? 'text-alert' : ''
                     }`}
                   >
                     {weather.n_bots_with_alerts}

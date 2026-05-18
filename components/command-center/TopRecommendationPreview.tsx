@@ -9,8 +9,8 @@ import type { Recommendation, RecommendationType, RecommendationPriority } from 
 // ── Type badge styling ──────────────────────────────────────────────────────
 // kill/pause → red  |  reduce → amber  |  increase/add → green  |  rebalance → blue
 const TYPE_COLORS: Record<RecommendationType, string> = {
-  kill:      'bg-alert/10 text-destructive border border-destructive/30',
-  pause:     'bg-alert/10 text-destructive border border-destructive/30',
+  kill:      'bg-alert/10 text-alert border border-destructive/30',
+  pause:     'bg-alert/10 text-alert border border-destructive/30',
   reduce:    'bg-warning/10 text-warning border border-warning/30',
   increase:  'bg-success/10 text-success border border-success/30',
   add:       'bg-success/10 text-success border border-success/30',

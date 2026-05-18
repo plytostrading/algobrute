@@ -521,7 +521,7 @@ export default function FleetControlPage() {
           {policyQ.isLoading ? (
             <Skeleton className="h-32 w-full" />
           ) : policyQ.isError ? (
-            <p className="text-sm text-destructive">
+            <p className="text-sm text-alert">
               Fleet-control framework not enabled for this user.
             </p>
           ) : (
@@ -578,7 +578,7 @@ export default function FleetControlPage() {
                 </Button>
               </div>
               {updatePolicy.isError && (
-                <p className="text-sm text-destructive">{updatePolicy.error.message}</p>
+                <p className="text-sm text-alert">{updatePolicy.error.message}</p>
               )}
               {updatePolicy.isSuccess && !updatePolicy.isPending && (
                 <p className="flex items-center gap-1 text-sm text-green-600">
@@ -627,7 +627,7 @@ function KpiStrip({
   const multiplier = kpis.fleet_multiplier;
   const multiplierColor =
     multiplier < 0.5
-      ? 'text-destructive'
+      ? 'text-alert'
       : multiplier < 1.0
         ? 'text-amber-500'
         : 'text-green-600';
@@ -660,7 +660,7 @@ function KpiStrip({
             ? ''
             : deltaPositive
               ? 'text-green-600'
-              : 'text-destructive'
+              : 'text-alert'
         }
       />
       <KpiTile
@@ -733,7 +733,7 @@ function BenchmarkDeltaPanel({
       <div className="flex items-baseline justify-between">
         <span className="text-xs uppercase tracking-wide text-text-2">Δ equity</span>
         <span
-          className={`text-lg font-semibold ${positive ? 'text-green-600' : 'text-destructive'}`}
+          className={`text-lg font-semibold ${positive ? 'text-green-600' : 'text-alert'}`}
         >
           {positive ? '+' : ''}
           {(delta.platform_delta * 100).toFixed(2)}%
@@ -806,7 +806,7 @@ function ShadowTradeTable({ trades }: { trades: ShadowTradeView[] }) {
                       ? 'text-text-2'
                       : pnlPos
                         ? 'text-green-600'
-                        : 'text-destructive'
+                        : 'text-alert'
                   }`}
                 >
                   {t.realized_pnl_pct !== null
@@ -1174,7 +1174,7 @@ function EventPlayground({
         )}
 
         {(publishRegime.isError || publishSignal.isError || publishTradeClosed.isError) && (
-          <p className="flex items-center gap-1 text-sm text-destructive">
+          <p className="flex items-center gap-1 text-sm text-alert">
             <AlertTriangle className="h-4 w-4" />
             {publishSignal.error?.message ??
               publishTradeClosed.error?.message ??

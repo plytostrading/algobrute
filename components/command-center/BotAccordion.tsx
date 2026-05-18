@@ -42,10 +42,10 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
             defeats its purpose. Only rendered when circuit_breaker bots exist. */}
         {circuitBreakerBots.length > 0 && (
           <div className="rounded-lg border border-destructive/40 bg-alert/5 p-3 mb-3">
-            <p className="text-sm font-semibold text-destructive leading-none mb-0.5">
+            <p className="text-sm font-semibold text-alert leading-none mb-0.5">
               Risk Controls Active
             </p>
-            <p className="text-xs text-destructive/60 italic mb-3">
+            <p className="text-xs text-alert/60 italic mb-3">
               Risk controls active — system protecting capital.
             </p>
             <div className="space-y-2">

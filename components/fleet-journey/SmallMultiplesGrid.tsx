@@ -70,7 +70,7 @@ export function SmallMultiplesGrid({
               ? 'text-text-2'
               : delta > 0
                 ? 'text-green-600'
-                : 'text-destructive';
+                : 'text-alert';
           return (
             <div
               key={p.key}

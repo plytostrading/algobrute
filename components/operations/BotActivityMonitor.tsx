@@ -133,7 +133,7 @@ function deriveStatus(report: MonitoringBotReport): StatusLine {
     const n = report.alerts.length;
     return {
       text: `⚠ ${n} alert${n > 1 ? 's' : ''} — attention required`,
-      cls: 'text-destructive',
+      cls: 'text-alert',
     };
   }
   if (report.cusum_status === 'deteriorating') {
@@ -146,7 +146,7 @@ function deriveStatus(report: MonitoringBotReport): StatusLine {
     return { text: 'Edge confirmed — strategy performing as expected', cls: 'text-success' };
   }
   if (report.sprt_win_rate_decision === 'reject_h1') {
-    return { text: 'No statistical edge detected — evaluation ongoing', cls: 'text-destructive' };
+    return { text: 'No statistical edge detected — evaluation ongoing', cls: 'text-alert' };
   }
   return { text: 'Accumulating evidence — evaluation in progress…', cls: 'text-text-2' };
 }

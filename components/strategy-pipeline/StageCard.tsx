@@ -78,10 +78,10 @@ function statusStyle(status: StageStatus): StatusStyle {
     case 'failed':
       return {
         Icon: AlertTriangle,
-        iconClass: 'text-destructive',
+        iconClass: 'text-alert',
         borderClass: 'border-l-4 border-l-destructive',
         pillVariant: 'outline',
-        pillClass: 'bg-alert/15 text-destructive border-destructive/30',
+        pillClass: 'bg-alert/15 text-alert border-destructive/30',
         defaultLabel: 'Failed',
       };
     case 'skipped':

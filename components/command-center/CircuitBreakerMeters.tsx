@@ -58,7 +58,7 @@ function utilizationColor(u: number): string {
 
 /** Tailwind text class for utilization */
 function utilizationTextClass(u: number): string {
-  if (u >= 1.0) return 'text-destructive';
+  if (u >= 1.0) return 'text-alert';
   if (u >= 0.8) return 'text-orange-500';
   if (u >= 0.5) return 'text-warning';
   return 'text-success';
@@ -165,7 +165,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
       <div className="flex items-center justify-between mb-2.5">
         <div className="flex items-center gap-2">
           {bot.is_tripped ? (
-            <Zap className="h-3.5 w-3.5 text-destructive shrink-0" />
+            <Zap className="h-3.5 w-3.5 text-alert shrink-0" />
           ) : bot.any_breaker_at_risk ? (
             <AlertTriangle className="h-3.5 w-3.5 text-orange-500 shrink-0" />
           ) : (
@@ -380,7 +380,7 @@ export default function CircuitBreakerMeters() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load circuit breaker status.</p>
+          <p className="text-sm text-alert">Failed to load circuit breaker status.</p>
         </CardContent>
       </Card>
     );
@@ -421,7 +421,7 @@ export default function CircuitBreakerMeters() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {fleet.is_tripped ? (
-            <ShieldAlert className="h-4 w-4 text-destructive" />
+            <ShieldAlert className="h-4 w-4 text-alert" />
           ) : (
             <ShieldCheck className="h-4 w-4 text-success" />
           )}

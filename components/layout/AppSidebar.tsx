@@ -188,7 +188,7 @@ export default function AppSidebar() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="text-destructive focus:text-destructive"
+                  className="text-alert focus:text-alert"
                   onClick={() => void handleLogout()}
                 >
                   Log out

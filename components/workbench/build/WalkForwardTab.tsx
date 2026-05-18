@@ -67,19 +67,19 @@ export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
       <div className="grid grid-cols-4 divide-x rounded-md border">
         <div className="px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Mean Sharpe</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.mean_sharpe >= 1 ? 'text-success' : cpcv.mean_sharpe >= 0 ? '' : 'text-destructive'}`}>{cpcv.mean_sharpe.toFixed(2)}</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.mean_sharpe >= 1 ? 'text-success' : cpcv.mean_sharpe >= 0 ? '' : 'text-alert'}`}>{cpcv.mean_sharpe.toFixed(2)}</span>
         </div>
         <div className="px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Path Consistency</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.path_consistency >= 0.7 ? 'text-success' : cpcv.path_consistency >= 0.5 ? 'text-warning' : 'text-destructive'}`}>{(cpcv.path_consistency * 100).toFixed(0)}%</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.path_consistency >= 0.7 ? 'text-success' : cpcv.path_consistency >= 0.5 ? 'text-warning' : 'text-alert'}`}>{(cpcv.path_consistency * 100).toFixed(0)}%</span>
         </div>
         <div className="px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Overfit Risk (PBO)</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.pbo_probability < 0.3 ? 'text-success' : cpcv.pbo_probability < 0.5 ? 'text-warning' : 'text-destructive'}`}>{(cpcv.pbo_probability * 100).toFixed(0)}%</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.pbo_probability < 0.3 ? 'text-success' : cpcv.pbo_probability < 0.5 ? 'text-warning' : 'text-alert'}`}>{(cpcv.pbo_probability * 100).toFixed(0)}%</span>
         </div>
         <div className="px-3 py-2.5">
           <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Min Sharpe</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.min_sharpe >= 0 ? '' : 'text-destructive'}`}>{cpcv.min_sharpe.toFixed(2)}</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.min_sharpe >= 0 ? '' : 'text-alert'}`}>{cpcv.min_sharpe.toFixed(2)}</span>
         </div>
       </div>
 

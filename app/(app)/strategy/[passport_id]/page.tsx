@@ -52,7 +52,7 @@ export default function StrategyLifecyclePage() {
     return (
       <Card data-testid="strategy-page-error">
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertTriangle className="h-8 w-8 text-destructive" />
+          <AlertTriangle className="h-8 w-8 text-alert" />
           <p className="text-sm font-medium">Couldn&apos;t load this strategy</p>
           <p className="text-xs text-text-2">
             {error?.message ?? 'Unexpected error while loading the lifecycle.'}

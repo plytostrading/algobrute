@@ -118,7 +118,7 @@ export default function OperationsPage() {
           )}
 
           {stateError && (
-            <p className="text-sm text-destructive py-4">
+            <p className="text-sm text-alert py-4">
               Failed to load fleet data. Is the backend running?
             </p>
           )}

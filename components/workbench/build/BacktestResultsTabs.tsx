@@ -110,19 +110,19 @@ function CPCVEquityCurveTab({ jobId, trades, initialCapital }: CPCVEquityCurveTa
           <div className="px-3 py-2.5">
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Mean Sharpe</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.mean_sharpe >= 1 ? 'text-success' : chartData.mean_sharpe >= 0 ? '' : 'text-destructive'
+              chartData.mean_sharpe >= 1 ? 'text-success' : chartData.mean_sharpe >= 0 ? '' : 'text-alert'
             }`}>{chartData.mean_sharpe.toFixed(2)}</span>
           </div>
           <div className="px-3 py-2.5">
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Path Consistency</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.path_consistency >= 0.7 ? 'text-success' : chartData.path_consistency >= 0.5 ? 'text-warning' : 'text-destructive'
+              chartData.path_consistency >= 0.7 ? 'text-success' : chartData.path_consistency >= 0.5 ? 'text-warning' : 'text-alert'
             }`}>{(chartData.path_consistency * 100).toFixed(0)}%</span>
           </div>
           <div className="px-3 py-2.5">
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Overfit Risk (PBO)</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.pbo_probability < 0.3 ? 'text-success' : chartData.pbo_probability < 0.5 ? 'text-warning' : 'text-destructive'
+              chartData.pbo_probability < 0.3 ? 'text-success' : chartData.pbo_probability < 0.5 ? 'text-warning' : 'text-alert'
             }`}>{(chartData.pbo_probability * 100).toFixed(0)}%</span>
           </div>
           <div className="px-3 py-2.5">
@@ -146,7 +146,7 @@ function MetricBlock({ title, rows }: { title: string; rows: MetricRow[] }) {
         {rows.map((r) => (
           <div key={r.label} className="flex flex-col gap-0.5">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">{r.label}</span>
-            <span className={`font-mono-data text-base font-bold ${r.positive === true ? 'text-success' : r.positive === false ? 'text-destructive' : ''}` }>{r.value}</span>
+            <span className={`font-mono-data text-base font-bold ${r.positive === true ? 'text-success' : r.positive === false ? 'text-alert' : ''}` }>{r.value}</span>
           </div>
         ))}
       </div>

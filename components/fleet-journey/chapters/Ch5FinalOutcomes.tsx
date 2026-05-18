@@ -302,7 +302,7 @@ function HoldingPeriodSmallMultiples({ wins, losses }: { wins: number[]; losses:
             />
           ))}
         </svg>
-        <div className="mt-1 text-[10px] text-destructive">Losers ({losses.length})</div>
+        <div className="mt-1 text-[10px] text-alert">Losers ({losses.length})</div>
         <svg
           width="100%"
           height={40}

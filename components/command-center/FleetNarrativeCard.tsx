@@ -34,7 +34,7 @@ export default function FleetNarrativeCard({
     minutesOld == null
       ? 'text-text-2'
       : minutesOld > 60
-        ? 'text-destructive'
+        ? 'text-alert'
         : minutesOld > 30
           ? 'text-warning'
           : 'text-text-2';

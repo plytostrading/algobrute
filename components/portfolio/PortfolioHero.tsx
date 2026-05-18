@@ -48,7 +48,7 @@ export default function PortfolioHero({ weather, fleetState }: PortfolioHeroProp
           </p>
           <p
             className={`font-mono-data text-2xl font-bold mt-1 flex items-center gap-1.5 ${
-              pnlPositive ? 'text-success' : 'text-destructive'
+              pnlPositive ? 'text-success' : 'text-alert'
             }`}
           >
             {pnlPositive ? (

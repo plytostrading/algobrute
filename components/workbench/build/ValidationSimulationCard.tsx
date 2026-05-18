@@ -275,15 +275,15 @@ export default function ValidationSimulationCard({
 
         {selectedRun?.error_message && selectedRun.status === 'failed' ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">{selectedRun.error_message}</p>
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">{selectedRun.error_message}</p>
           </div>
         ) : null}
 
         {runsQuery.isError ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {runsQuery.error instanceof Error
                 ? runsQuery.error.message
                 : 'Failed to load validation run history.'}
@@ -325,8 +325,8 @@ export default function ValidationSimulationCard({
 
         {overviewQuery.isError ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {overviewQuery.error instanceof Error
                 ? overviewQuery.error.message
                 : 'Failed to load validation overview.'}
@@ -345,8 +345,8 @@ export default function ValidationSimulationCard({
 
         {timelineQuery.isError ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {timelineQuery.error instanceof Error
                 ? timelineQuery.error.message
                 : 'Failed to load validation playback timeline.'}
@@ -356,8 +356,8 @@ export default function ValidationSimulationCard({
 
         {tradesQuery.isError ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {tradesQuery.error instanceof Error
                 ? tradesQuery.error.message
                 : 'Failed to load validation trade ledger.'}
@@ -367,8 +367,8 @@ export default function ValidationSimulationCard({
 
         {comparisonQuery.isError && selectedRun?.status === 'complete' ? (
           <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {comparisonQuery.error instanceof Error
                 ? comparisonQuery.error.message
                 : 'Failed to load validation comparison artifact.'}

@@ -30,8 +30,8 @@ const verdictConfig: Record<
     icon: XCircle,
     label: 'Strategy Not Recommended',
     borderColor: 'border-l-destructive',
-    textColor: 'text-destructive',
-    badgeClass: 'bg-alert/10 text-destructive border-destructive/30',
+    textColor: 'text-alert',
+    badgeClass: 'bg-alert/10 text-alert border-destructive/30',
   },
 };
 
@@ -94,7 +94,7 @@ export default function BacktestVerdict({ report }: BacktestVerdictProps) {
           {s.sharpe_ratio != null && (
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Sharpe</span>
-              <span className={`font-mono-data text-sm font-bold ${s.sharpe_ratio >= 1 ? 'text-success' : s.sharpe_ratio >= 0 ? '' : 'text-destructive'}`}>
+              <span className={`font-mono-data text-sm font-bold ${s.sharpe_ratio >= 1 ? 'text-success' : s.sharpe_ratio >= 0 ? '' : 'text-alert'}`}>
                 {s.sharpe_ratio.toFixed(2)}
               </span>
             </div>
@@ -102,7 +102,7 @@ export default function BacktestVerdict({ report }: BacktestVerdictProps) {
           {s.total_return_pct != null && (
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Total Return</span>
-              <span className={`font-mono-data text-sm font-bold ${s.total_return_pct >= 0 ? 'text-success' : 'text-destructive'}`}>
+              <span className={`font-mono-data text-sm font-bold ${s.total_return_pct >= 0 ? 'text-success' : 'text-alert'}`}>
                 {s.total_return_pct >= 0 ? '+' : ''}{s.total_return_pct.toFixed(1)}%
               </span>
             </div>
@@ -110,7 +110,7 @@ export default function BacktestVerdict({ report }: BacktestVerdictProps) {
           {s.max_drawdown_pct != null && (
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Max Drawdown</span>
-              <span className="font-mono-data text-sm font-bold text-destructive">
+              <span className="font-mono-data text-sm font-bold text-alert">
                 {s.max_drawdown_pct.toFixed(1)}%
               </span>
             </div>
@@ -118,7 +118,7 @@ export default function BacktestVerdict({ report }: BacktestVerdictProps) {
           {pboRisk != null && (
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Overfit Risk (PBO)</span>
-              <span className={`font-mono-data text-sm font-bold ${pboRisk < 0.3 ? 'text-success' : pboRisk < 0.5 ? 'text-warning' : 'text-destructive'}`}>
+              <span className={`font-mono-data text-sm font-bold ${pboRisk < 0.3 ? 'text-success' : pboRisk < 0.5 ? 'text-warning' : 'text-alert'}`}>
                 {(pboRisk * 100).toFixed(0)}%
               </span>
             </div>

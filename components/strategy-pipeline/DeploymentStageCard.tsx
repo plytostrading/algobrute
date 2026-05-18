@@ -63,7 +63,7 @@ function botStateBadgeClass(state: string | null): string {
     case 'paused_monitoring':
       return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300';
     case 'circuit_breaker':
-      return 'bg-alert/15 text-destructive border-destructive/30';
+      return 'bg-alert/15 text-alert border-destructive/30';
     case 'stopped':
       return 'bg-surface-2 text-text-2 border-border';
     default:

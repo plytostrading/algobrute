@@ -148,7 +148,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
           {snapshot != null && (
             <p
               className={`font-mono-data text-[11px] ${
-                unrealizedPositive ? 'text-success' : 'text-destructive'
+                unrealizedPositive ? 'text-success' : 'text-alert'
               }`}
             >
               {unrealizedPositive ? '+' : ''}
@@ -158,7 +158,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
           )}
           <p
             className={`font-mono-data text-[11px] font-semibold ${
-              pnlPositive ? 'text-success' : 'text-destructive'
+              pnlPositive ? 'text-success' : 'text-alert'
             }`}
           >
             {pnlPositive ? '+' : ''}
@@ -210,7 +210,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
                     </p>
                     <p
                       className={`text-xs font-semibold ${
-                        pnl >= 0 ? 'text-success' : 'text-destructive'
+                        pnl >= 0 ? 'text-success' : 'text-alert'
                       }`}
                     >
                       {pnl >= 0 ? '+' : ''}
@@ -282,7 +282,7 @@ export default function PortfolioContributionPanel() {
           <CardDescription>Holdings, realized P&amp;L, risk attribution, and regime breakdown per bot</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load portfolio data.</p>
+          <p className="text-sm text-alert">Failed to load portfolio data.</p>
         </CardContent>
       </Card>
     );
@@ -341,7 +341,7 @@ export default function PortfolioContributionPanel() {
                     </p>
                     <p
                       className={`text-xs font-semibold ${
-                        pnl >= 0 ? 'text-success' : 'text-destructive'
+                        pnl >= 0 ? 'text-success' : 'text-alert'
                       }`}
                     >
                       {pnl >= 0 ? '+' : ''}

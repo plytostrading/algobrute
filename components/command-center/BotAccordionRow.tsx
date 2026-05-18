@@ -64,7 +64,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
       <div className="text-right shrink-0">
         <p
           className={`font-mono-data text-sm font-bold leading-none ${
-            plPositive ? 'text-success' : 'text-destructive'
+            plPositive ? 'text-success' : 'text-alert'
           }`}
         >
           {plPositive ? '+' : ''}

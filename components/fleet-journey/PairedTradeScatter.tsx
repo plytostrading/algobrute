@@ -76,7 +76,7 @@ export function PairedTradeScatter({
           trades helped by platform
         </span>
         <span>
-          <span className="font-mono font-semibold text-destructive">
+          <span className="font-mono font-semibold text-alert">
             {belowDiagonal}
           </span>{' '}
           trades hurt by platform

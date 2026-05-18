@@ -108,7 +108,7 @@ export default function BotListRow({
           </span>
           <span
             className={`font-mono-data text-xs font-semibold ${
-              pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+              pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
             }`}
           >
             {pnlPositive ? '+' : ''}

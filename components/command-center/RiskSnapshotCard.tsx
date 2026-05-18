@@ -72,7 +72,7 @@ function StatBox({ label, value, sub, highlight }: StatBoxProps) {
       <span className="text-[10px] font-medium uppercase tracking-wide text-text-2">
         {label}
       </span>
-      <span className={`font-mono-data text-lg font-bold leading-none ${highlight ? 'text-destructive' : ''}`}>
+      <span className={`font-mono-data text-lg font-bold leading-none ${highlight ? 'text-alert' : ''}`}>
         {value}
       </span>
       {sub && (
@@ -260,7 +260,7 @@ export default function RiskSnapshotCard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load risk snapshot.</p>
+          <p className="text-sm text-alert">Failed to load risk snapshot.</p>
         </CardContent>
       </Card>
     );
@@ -356,7 +356,7 @@ export default function RiskSnapshotCard() {
                     <TrendingUp className="h-3 w-3 text-success" /> Bullish
                   </span>
                   <span className="flex items-center gap-1">
-                    <TrendingDown className="h-3 w-3 text-destructive" /> Bearish
+                    <TrendingDown className="h-3 w-3 text-alert" /> Bearish
                   </span>
                   <span className="flex items-center gap-1">
                     <Minus className="h-3 w-3 text-warning" /> Neutral

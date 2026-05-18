@@ -93,7 +93,7 @@ function metricTone(
   if (tone === 'positive_good') {
     return value >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-destructive';
+      : 'text-alert';
   }
   return value >= -0.1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
 }
@@ -198,7 +198,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
             {promoteToDeep.isPending ? 'Submitting…' : 'Run Deep Validation'}
           </Button>
           {promoteToDeep.isError && !(promoteToDeep.error instanceof AlreadyPromotedError) && (
-            <p className="text-xs text-destructive" data-testid="deep-promote-error">
+            <p className="text-xs text-alert" data-testid="deep-promote-error">
               ({promoteToDeep.error.status}) {promoteToDeep.error.message}
             </p>
           )}
@@ -323,7 +323,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
 
       {state.variant === 'failed' && (
         <div className="space-y-3" data-testid="deep-state-failed">
-          <p className="flex items-center gap-2 text-sm text-destructive">
+          <p className="flex items-center gap-2 text-sm text-alert">
             <AlertTriangle className="h-4 w-4" />
             Deep validation job failed before producing a verdict.
           </p>
@@ -338,7 +338,7 @@ export default function DeepBacktestStageCard({ view }: DeepBacktestStageCardPro
             {promoteToDeep.isPending ? 'Resubmitting…' : 'Retry Deep Validation'}
           </Button>
           {promoteToDeep.isError && !(promoteToDeep.error instanceof AlreadyPromotedError) && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-alert">
               ({promoteToDeep.error.status}) {promoteToDeep.error.message}
             </p>
           )}

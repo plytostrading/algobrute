@@ -145,7 +145,7 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
         ? 'text-green-600'
         : b.sharpe >= 0
           ? 'text-amber-600'
-          : 'text-destructive';
+          : 'text-alert';
   const ddTone =
     b.max_dd_pct === null
       ? 'text-text-2'
@@ -153,7 +153,7 @@ function FleetRosterRow({ bot: b }: { bot: JourneyBot }) {
         ? 'text-green-600'
         : b.max_dd_pct <= 15
           ? 'text-amber-600'
-          : 'text-destructive';
+          : 'text-alert';
   return (
     <tr className="border-b last:border-0 hover:bg-surface-2/40">
       <td className="px-3 py-2">

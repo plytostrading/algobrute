@@ -73,7 +73,7 @@ export default function PortfolioChart({ equityCurve, benchmarkData }: Portfolio
       <CardHeader>
         <CardTitle>Portfolio Equity</CardTitle>
         <CardDescription>
-          <span className={`font-mono-data font-semibold ${totalReturn >= 0 ? 'text-success' : 'text-destructive'}`}>
+          <span className={`font-mono-data font-semibold ${totalReturn >= 0 ? 'text-success' : 'text-alert'}`}>
             {totalReturn >= 0 ? '+' : ''}{totalReturn.toFixed(1)}%
           </span>
           {' '}total return

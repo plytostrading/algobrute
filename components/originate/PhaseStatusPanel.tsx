@@ -70,7 +70,7 @@ function backtestIcon(status: LightBacktestStatus) {
     case 'COMPLETE':
       return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
     case 'FAILED':
-      return <XCircle className="h-4 w-4 text-destructive" />;
+      return <XCircle className="h-4 w-4 text-alert" />;
     case 'EXPIRED':
       return <AlertTriangle className="h-4 w-4 text-amber-500" />;
     case 'NOT_STARTED':
@@ -125,7 +125,7 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
     case 'MIXED_SIGNALS':
       return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300';
     case 'NOT_RECOMMENDED':
-      return 'bg-alert/15 text-destructive border-destructive/30';
+      return 'bg-alert/15 text-alert border-destructive/30';
     case 'INCONCLUSIVE':
     default:
       return 'bg-surface-2 text-text-2 border-border';

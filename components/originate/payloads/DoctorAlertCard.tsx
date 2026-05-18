@@ -47,9 +47,9 @@ function severityStyle(s: DoctorSeverity): SeverityStyle {
         Icon: AlertCircle,
         variant: 'destructive',
         containerClassName: 'border-destructive/40',
-        iconClassName: 'text-destructive',
+        iconClassName: 'text-alert',
         badgeClassName:
-          'bg-alert/15 text-destructive border-destructive/30',
+          'bg-alert/15 text-alert border-destructive/30',
       };
     case 'medium':
       return {

@@ -60,7 +60,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                 <Skeleton className="h-12 w-full" />
               </div>
             ) : recsError ? (
-              <p className="text-sm text-destructive">Failed to load fleet alerts.</p>
+              <p className="text-sm text-alert">Failed to load fleet alerts.</p>
             ) : (recommendations ?? []).length === 0 ? (
               <p className="text-xs text-text-2">No active alerts right now.</p>
             ) : (
@@ -78,7 +78,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {isRiskOff ? (
-                          <TrendingDown className="h-4 w-4 text-destructive shrink-0" />
+                          <TrendingDown className="h-4 w-4 text-alert shrink-0" />
                         ) : (
                           <TrendingUp className="h-4 w-4 text-success shrink-0" />
                         )}
@@ -111,7 +111,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
           </CardHeader>
           <CardContent>
             {isError && (
-              <p className="text-sm text-destructive">Failed to load strategies.</p>
+              <p className="text-sm text-alert">Failed to load strategies.</p>
             )}
 
             {isLoading ? (

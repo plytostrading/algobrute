@@ -28,7 +28,7 @@ export default function PortfolioImpact() {
         )}
 
         {isError && (
-          <p className="text-sm text-destructive">Failed to load risk attribution. Please try again.</p>
+          <p className="text-sm text-alert">Failed to load risk attribution. Please try again.</p>
         )}
 
         {!isLoading && !isError && analytics && (

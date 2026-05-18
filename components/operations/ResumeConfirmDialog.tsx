@@ -58,7 +58,7 @@ export default function ResumeConfirmDialog({
           </div>
         )}
 
-        {error && <p className="text-xs text-destructive px-1 -mt-2">{error}</p>}
+        {error && <p className="text-xs text-alert px-1 -mt-2">{error}</p>}
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending} onClick={onClose}>

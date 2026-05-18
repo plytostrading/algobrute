@@ -65,7 +65,7 @@ export default function MonitoringStatusCard({ selectedBotId }: MonitoringStatus
                   ) : null}
                 </p>
               ) : regime.error ? (
-                <p className="text-xs text-destructive">{regime.error}</p>
+                <p className="text-xs text-alert">{regime.error}</p>
               ) : (
                 <p className="text-xs text-text-2">
                   Regime model is warming up.

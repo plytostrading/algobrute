@@ -175,7 +175,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                       <p
                         className={`font-mono-data text-sm font-semibold mt-1 ${
-                          pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+                          pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
                         }`}
                       >
                         {pnlPositive ? '+' : ''}
@@ -281,7 +281,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-text-2 hover:text-destructive"
+                            className="text-text-2 hover:text-alert"
                           >
                             Retire Bot
                           </Button>

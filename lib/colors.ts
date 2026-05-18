@@ -47,8 +47,8 @@ export const WEATHER_COLORS: Record<string, ColorPair> = {
   clear_skies:   { text: 'text-success',     bg: 'bg-success/10'     },
   partly_cloudy: { text: 'text-info',        bg: 'bg-info/10'        },
   overcast:      { text: 'text-warning',     bg: 'bg-warning/10'     },
-  stormy:        { text: 'text-destructive', bg: 'bg-alert/10' },
-  severe:        { text: 'text-destructive', bg: 'bg-alert/10' },
+  stormy:        { text: 'text-alert', bg: 'bg-alert/10' },
+  severe:        { text: 'text-alert', bg: 'bg-alert/10' },
 };
 
 export function getWeatherColors(label: string): ColorPair {
@@ -82,7 +82,7 @@ export const BOT_STATE_COLORS: Record<string, BotStateColors> = {
   paused_regime:     { dotColor: 'text-warning',           badgeVariant: 'secondary',   label: 'Paused (Regime)'  },
   paused_monitoring: { dotColor: 'text-warning',           badgeVariant: 'secondary',   label: 'Paused (Monitor)' },
   paused_user:       { dotColor: 'text-warning',           badgeVariant: 'secondary',   label: 'Paused'           },
-  circuit_breaker:   { dotColor: 'text-destructive',       badgeVariant: 'destructive', label: 'Circuit Break'    },
+  circuit_breaker:   { dotColor: 'text-alert',       badgeVariant: 'destructive', label: 'Circuit Break'    },
   ramping:           { dotColor: 'text-info',              badgeVariant: 'outline',     label: 'Ramping'          },
   stopped:           { dotColor: 'text-text-2',  badgeVariant: 'destructive', label: 'Stopped'          },
 };
@@ -100,7 +100,7 @@ export function getBotStateColors(state: string): BotStateColors {
 // ---------------------------------------------------------------------------
 
 export const RECOMMENDATION_TYPE_COLORS: Record<string, string> = {
-  kill:      'text-destructive',
+  kill:      'text-alert',
   pause:     'text-warning',
   reduce:    'text-warning',
   increase:  'text-success',

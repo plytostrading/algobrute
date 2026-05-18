@@ -178,10 +178,10 @@ export default function ShadowSizerSummaryCard() {
         ) : summaryQuery.isError ? (
           <div className="space-y-3">
             <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
-              <p className="text-sm text-destructive">
+              <p className="text-sm text-alert">
                 Failed to load shadow-sizer summary.
               </p>
-              <p className="text-xs text-destructive/80">
+              <p className="text-xs text-alert/80">
                 {(summaryQuery.error as Error).message}
               </p>
             </div>

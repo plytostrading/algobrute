@@ -140,7 +140,7 @@ function CoverageRow({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'warn'
-        ? 'text-destructive'
+        ? 'text-alert'
         : tone === 'ok'
           ? 'text-amber-600'
           : 'text-text';

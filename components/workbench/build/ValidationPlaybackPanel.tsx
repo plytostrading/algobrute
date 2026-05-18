@@ -289,7 +289,7 @@ function ValidationInsightCard({
           Building grounded validation insight…
         </div>
       ) : error ? (
-        <p className="mt-3 text-xs text-destructive">{error}</p>
+        <p className="mt-3 text-xs text-alert">{error}</p>
       ) : insight ? (
         <p className="mt-3 text-sm leading-6 text-text">{insight.summary}</p>
       ) : null}
@@ -1151,7 +1151,7 @@ export default function ValidationPlaybackPanel({
                 </Button>
               </div>
               {askValidationQuestion.isError ? (
-                <p className="text-xs text-destructive">
+                <p className="text-xs text-alert">
                   {insightError(
                     askValidationQuestion.error,
                     'Failed to answer validation question.',

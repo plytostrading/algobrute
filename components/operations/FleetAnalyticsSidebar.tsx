@@ -49,7 +49,7 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   VaR 95%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-destructive">
+                <p className="font-mono-data text-sm font-semibold text-alert">
                   {formatCurrency(varData.var_95_dollar)}
                 </p>
                 <p className="text-[10px] text-text-2">
@@ -60,7 +60,7 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   CVaR 95%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-destructive">
+                <p className="font-mono-data text-sm font-semibold text-alert">
                   {formatCurrency(varData.cvar_95_dollar)}
                 </p>
                 <p className="text-[10px] text-text-2">
@@ -74,7 +74,7 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   VaR 99%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-destructive">
+                <p className="font-mono-data text-sm font-semibold text-alert">
                   {formatCurrency(varData.var_99_dollar)}
                 </p>
               </div>
@@ -82,7 +82,7 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Max Sim. Loss
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-destructive">
+                <p className="font-mono-data text-sm font-semibold text-alert">
                   {(varData.max_simulated_loss_pct * 100).toFixed(1)}%
                 </p>
               </div>

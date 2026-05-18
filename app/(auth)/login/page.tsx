@@ -79,7 +79,7 @@ export default function LoginPage() {
         />
 
         {error && (
-          <p className="max-w-sm text-center text-sm text-destructive">{error}</p>
+          <p className="max-w-sm text-center text-sm text-alert">{error}</p>
         )}
       </div>
     </div>

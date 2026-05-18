@@ -99,7 +99,7 @@ export default function FleetManagement() {
             </div>
           )}
           {botsError && (
-            <p className="text-sm text-destructive">Failed to load bots. Please try again.</p>
+            <p className="text-sm text-alert">Failed to load bots. Please try again.</p>
           )}
           {!botsLoading && !botsError && (
             <div className="space-y-3">
@@ -163,7 +163,7 @@ export default function FleetManagement() {
                       </div>
                       <div>
                         <p className="text-[10px] text-text-2 uppercase tracking-wider">Unrealized P&L</p>
-                        <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-destructive'}`}>
+                        <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-alert'}`}>
                           {unrealizedPositive ? '+' : ''}{formatCurrency(bot.unrealized_pnl)}
                         </p>
                       </div>
@@ -217,7 +217,7 @@ export default function FleetManagement() {
                   <div>
                     <p className="text-xs text-text-2">Unrealized P&L</p>
                     <p className={`font-mono-data text-lg font-bold ${
-                      selectedBot.unrealized_pnl >= 0 ? 'text-success' : 'text-destructive'
+                      selectedBot.unrealized_pnl >= 0 ? 'text-success' : 'text-alert'
                     }`}>
                       {selectedBot.unrealized_pnl >= 0 ? '+' : ''}{formatCurrency(selectedBot.unrealized_pnl)}
                     </p>
@@ -250,7 +250,7 @@ export default function FleetManagement() {
                     <div className={`mb-4 rounded-lg px-4 py-2.5 text-center text-xs font-semibold ${
                       monitoringReport.alerts.length === 0
                         ? 'bg-success/10 text-success border border-success/20'
-                        : 'bg-alert/10 text-destructive border border-destructive/20'
+                        : 'bg-alert/10 text-alert border border-destructive/20'
                     }`}>
                       {monitoringReport.alerts.length === 0
                         ? '✓ No active alerts — bot within expected bounds'
@@ -297,7 +297,7 @@ export default function FleetManagement() {
                     {/* Alert list */}
                     {monitoringReport.alerts.length > 0 && (
                       <div className="rounded-lg bg-alert/5 border border-destructive/20 p-3 mb-4">
-                        <p className="text-xs font-semibold text-destructive mb-1">Active Alerts</p>
+                        <p className="text-xs font-semibold text-alert mb-1">Active Alerts</p>
                         <ul className="space-y-1">
                           {monitoringReport.alerts.map((alert, i) => (
                             <li key={i} className="text-xs text-text-2">• {alert}</li>
@@ -369,7 +369,7 @@ export default function FleetManagement() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="text-destructive"
+                        className="text-alert"
                         disabled={retireBot.isPending}
                       >
                         {retireBot.isPending ? 'Retiring…' : 'Retire Bot'}

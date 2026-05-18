@@ -54,7 +54,7 @@ function verdictStyle(verdict: string): VerdictStyle {
     case 'NOT_RECOMMENDED':
       return {
         label: 'Not recommended',
-        className: 'bg-alert/15 text-destructive border-destructive/30',
+        className: 'bg-alert/15 text-alert border-destructive/30',
       };
     case 'INCONCLUSIVE':
     default:
@@ -83,7 +83,7 @@ function metricTone(
   if (tone === 'positive_good') {
     return value >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-destructive';
+      : 'text-alert';
   }
   return value >= -0.1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
 }

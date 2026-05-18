@@ -53,7 +53,7 @@ export function StrategyRegimeHeatmap() {
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-alert">
             {(error as Error)?.message ?? 'Failed to load attribution.'}
           </p>
         ) : !data || data.coverage_trades === 0 ? (

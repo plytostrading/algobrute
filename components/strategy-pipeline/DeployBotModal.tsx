@@ -245,7 +245,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
 
           {validationError && (
             <p
-              className="rounded-md bg-alert/10 px-3 py-2 text-xs text-destructive"
+              className="rounded-md bg-alert/10 px-3 py-2 text-xs text-alert"
               data-testid="deploy-validation-error"
             >
               {validationError}

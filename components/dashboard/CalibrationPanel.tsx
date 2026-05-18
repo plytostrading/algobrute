@@ -43,7 +43,7 @@ export function CalibrationPanel() {
         {isLoading ? (
           <Skeleton className="h-40 w-full" />
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-alert">
             {(error as Error)?.message ?? 'Failed to load calibration.'}
           </p>
         ) : !data || data.n_bots === 0 ? (
@@ -152,7 +152,7 @@ function Row({ row: r }: { row: BotCalibrationRow }) {
           r.sharpe_delta === null
             ? 'text-text-2'
             : drift
-              ? 'text-destructive'
+              ? 'text-alert'
               : r.sharpe_delta >= 0
                 ? 'text-green-600'
                 : 'text-text'
@@ -193,7 +193,7 @@ function TrustBadge({ band }: { band: BotCalibrationRow['trust_band'] }) {
   }
   if (band === 'drift') {
     return (
-      <Badge variant="outline" className="gap-1 border-destructive/60 text-[10px] text-destructive">
+      <Badge variant="outline" className="gap-1 border-destructive/60 text-[10px] text-alert">
         <ShieldAlert className="h-3 w-3" />
         Drifted
       </Badge>
@@ -230,7 +230,7 @@ function Stat({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'bad'
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-text';
   return (
     <div className="rounded-lg border bg-surface p-4">

@@ -176,7 +176,7 @@ function Gauge({ score, label, title }: GaugeProps) {
 
 function divergenceBannerClass(label: string): string {
   if (label === 'Significant Divergence') {
-    return 'bg-alert/10 border-destructive/30 text-destructive';
+    return 'bg-alert/10 border-destructive/30 text-alert';
   }
   if (label === 'Moderate Divergence') {
     return 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400';
@@ -191,7 +191,7 @@ function divergenceBannerClass(label: string): string {
 function ComponentRow({ component }: { component: FearGreedComponent }) {
   const textColor =
     component.direction === 'Fear'
-      ? 'text-destructive'
+      ? 'text-alert'
       : component.direction === 'Greed'
       ? 'text-success'
       : 'text-text-2';

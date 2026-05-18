@@ -22,7 +22,7 @@ const weatherColors: Record<RiskWeatherCondition, { text: string; bg: string }> 
   clear: { text: 'text-success', bg: 'bg-success/10' },
   fair: { text: 'text-info', bg: 'bg-info/10' },
   cloudy: { text: 'text-warning', bg: 'bg-warning/10' },
-  stormy: { text: 'text-destructive', bg: 'bg-alert/10' },
+  stormy: { text: 'text-alert', bg: 'bg-alert/10' },
 };
 
 interface RiskSummaryProps {
@@ -130,7 +130,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
                   evidence={topRec.evidence}
                   buttonVariant="outline"
                   buttonSize="sm"
-                  className={`h-7 text-xs shrink-0 ml-3 ${topRec.type === 'remove' ? 'text-destructive hover:text-destructive' : ''}`}
+                  className={`h-7 text-xs shrink-0 ml-3 ${topRec.type === 'remove' ? 'text-alert hover:text-alert' : ''}`}
                 />
               </div>
             </div>

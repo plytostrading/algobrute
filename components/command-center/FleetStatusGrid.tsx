@@ -53,7 +53,7 @@ export default function FleetStatusGrid() {
         )}
 
         {isError && (
-          <p className="text-sm text-destructive">Failed to load fleet data. Please try again.</p>
+          <p className="text-sm text-alert">Failed to load fleet data. Please try again.</p>
         )}
 
         {!isLoading && !isError && (
@@ -98,7 +98,7 @@ export default function FleetStatusGrid() {
                       </div>
                       <div>
                         <p className="text-[10px] text-text-2 uppercase tracking-wider">Unrealized P&L</p>
-                        <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-destructive'}`}>
+                        <p className={`font-mono-data text-sm font-medium ${unrealizedPositive ? 'text-success' : 'text-alert'}`}>
                           {unrealizedPositive ? '+' : ''}{formatCurrency(bot.unrealized_pnl)}
                         </p>
                       </div>

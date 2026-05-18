@@ -45,7 +45,7 @@ function probabilityLabel(p: PreMortemScenario['probability']): string | null {
 function ratingClassName(level: 'low' | 'medium' | 'high' | string | undefined): string {
   switch (level) {
     case 'high':
-      return 'border-destructive/30 text-destructive bg-alert/10';
+      return 'border-destructive/30 text-alert bg-alert/10';
     case 'medium':
       return 'border-amber-500/30 text-amber-700 bg-amber-500/10 dark:text-amber-300';
     case 'low':

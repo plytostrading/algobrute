@@ -131,7 +131,7 @@ export function BotPerformancePanel() {
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-alert">
             {(error as Error)?.message ?? 'Failed to load bot performance.'}
           </p>
         ) : data ? (
@@ -435,7 +435,7 @@ function StatTile({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'bad'
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-text';
   return (
     <div className="rounded-lg border bg-surface p-4">

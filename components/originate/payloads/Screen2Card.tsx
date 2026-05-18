@@ -42,7 +42,7 @@ function provenanceBadge(p: Screen2Payload['trade_idea_spec_provenance']) {
       return {
         label: 'Parse failed',
         variant: 'destructive' as const,
-        tone: 'text-destructive',
+        tone: 'text-alert',
       };
     case 'stub_fallback':
     default:
@@ -210,7 +210,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
               className={cn(
                 'h-3.5 w-3.5 shrink-0 mt-0.5',
                 payload.trade_idea_spec_provenance === 'parse_failed'
-                  ? 'text-destructive'
+                  ? 'text-alert'
                   : 'text-amber-500',
               )}
             />

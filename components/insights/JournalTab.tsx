@@ -45,7 +45,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <p className="text-sm text-destructive">{error?.message ?? 'Failed to load trade journal.'}</p>
+          <p className="text-sm text-alert">{error?.message ?? 'Failed to load trade journal.'}</p>
           <p className="text-xs text-text-2">
             Select another completed backtest from the selector, or rerun this one.
           </p>
@@ -98,7 +98,7 @@ export default function JournalTab({ jobId }: JournalTabProps) {
               <CardTitle className="text-xs font-medium text-text-2">{kpi.label}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
-              <span className={`font-mono-data text-xl font-bold ${kpi.positive === true ? 'text-success' : kpi.positive === false ? 'text-destructive' : ''}`}>
+              <span className={`font-mono-data text-xl font-bold ${kpi.positive === true ? 'text-success' : kpi.positive === false ? 'text-alert' : ''}`}>
                 {kpi.value}
               </span>
             </CardContent>
@@ -145,10 +145,10 @@ export default function JournalTab({ jobId }: JournalTabProps) {
                     <td className="py-2.5 px-2 text-right font-mono-data">{formatCurrency(t.entry_price)}</td>
                     <td className="py-2.5 px-2 text-right font-mono-data text-text-2">{t.exit_date?.slice(0, 10) ?? '\u2014'}</td>
                     <td className="py-2.5 px-2 text-right font-mono-data">{t.exit_price != null ? formatCurrency(t.exit_price) : '\u2014'}</td>
-                    <td className={`py-2.5 px-2 text-right font-mono-data font-bold ${(t.realized_pnl ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+                    <td className={`py-2.5 px-2 text-right font-mono-data font-bold ${(t.realized_pnl ?? 0) >= 0 ? 'text-success' : 'text-alert'}`}>
                       {t.realized_pnl != null ? `${t.realized_pnl >= 0 ? '+' : ''}${formatCurrency(t.realized_pnl)}` : '\u2014'}
                     </td>
-                    <td className={`py-2.5 px-2 text-right font-mono-data font-semibold ${(t.realized_pnl_pct ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+                    <td className={`py-2.5 px-2 text-right font-mono-data font-semibold ${(t.realized_pnl_pct ?? 0) >= 0 ? 'text-success' : 'text-alert'}`}>
                       {t.realized_pnl_pct != null ? `${t.realized_pnl_pct >= 0 ? '+' : ''}${t.realized_pnl_pct.toFixed(2)}%` : '\u2014'}
                     </td>
                     <td className="py-2.5 px-2 text-right font-mono-data text-text-2">{t.holding_bars ?? '\u2014'}</td>

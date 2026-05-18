@@ -332,7 +332,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
         )}
 
         {isError && (
-          <p className="text-sm text-destructive">Correlation data unavailable.</p>
+          <p className="text-sm text-alert">Correlation data unavailable.</p>
         )}
 
         {!isLoading && !isError && (!data || n < 2) && (

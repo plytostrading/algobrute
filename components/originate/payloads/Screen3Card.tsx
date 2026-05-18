@@ -121,7 +121,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Fails the class-conditional quality bar in the tested window.',
         Icon: XCircle,
         badgeClassName:
-          'bg-alert/15 text-destructive border-destructive/30',
+          'bg-alert/15 text-alert border-destructive/30',
         borderClassName: 'border-l-destructive',
       };
     case 'INCONCLUSIVE':
@@ -217,7 +217,7 @@ function metricTone(
   if (tone === 'positive_good') {
     return isPositive
       ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-destructive';
+      : 'text-alert';
   }
   // negative_good (e.g., max drawdown — closer to 0 is better)
   return value >= -0.1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
@@ -578,8 +578,8 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
             role="alert"
           >
             <div className="flex items-start gap-2">
-              <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive" />
-              <span className="leading-relaxed text-destructive">
+              <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-alert" />
+              <span className="leading-relaxed text-alert">
                 {ctaState.message}
               </span>
             </div>

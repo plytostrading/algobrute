@@ -95,7 +95,7 @@ export function BacktestEvidencePanel({ limit = 50 }: { limit?: number }) {
         {isLoading ? (
           <Skeleton className="h-48 w-full" />
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-alert">
             {(error as Error)?.message ?? 'Failed to load backtest evidence.'}
           </p>
         ) : !data || data.summary.n_complete === 0 ? (
@@ -277,7 +277,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
               ? 'text-green-600'
               : r.sharpe_mean > 0
                 ? 'text-text'
-                : 'text-destructive'
+                : 'text-alert'
           }
         >
           {sharpeText}
@@ -285,7 +285,7 @@ function EvidenceRow({ row: r }: { row: BacktestEvidenceCard }) {
       </td>
       <td
         className={`px-3 py-2 text-right font-mono text-xs ${
-          r.n_trades < 10 ? 'text-destructive' : r.n_trades < 30 ? 'text-amber-600' : 'text-text'
+          r.n_trades < 10 ? 'text-alert' : r.n_trades < 30 ? 'text-amber-600' : 'text-text'
         }`}
       >
         {r.n_trades}
@@ -356,7 +356,7 @@ function GateBadge({
     tone === 'good'
       ? 'border-green-500/50 text-green-600'
       : tone === 'bad'
-        ? 'border-destructive/60 text-destructive'
+        ? 'border-destructive/60 text-alert'
         : tone === 'warn'
           ? 'border-amber-500/60 text-amber-600'
           : 'border-muted-foreground/40 text-text-2';

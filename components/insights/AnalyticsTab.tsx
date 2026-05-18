@@ -96,7 +96,7 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <p className="text-sm text-destructive">{detail}</p>
+          <p className="text-sm text-alert">{detail}</p>
           <p className="text-xs text-text-2">
             Select another completed backtest from the selector, or rerun this backtest.
           </p>
@@ -115,19 +115,19 @@ export default function AnalyticsTab({ jobId }: AnalyticsTabProps) {
 
   // Performance KPI row: 3 core + 4 ratio metrics
   const perfRow1 = [
-    { label: 'Total Return', value: s?.total_return_pct != null ? `${s.total_return_pct >= 0 ? '+' : ''}${s.total_return_pct.toFixed(1)}%` : '\u2014', color: s?.total_return_pct != null ? (s.total_return_pct >= 0 ? 'text-success' : 'text-destructive') : '' },
-    { label: 'CAGR', value: s?.cagr_pct != null ? `${s.cagr_pct >= 0 ? '+' : ''}${s.cagr_pct.toFixed(1)}%` : '\u2014', color: s?.cagr_pct != null ? (s.cagr_pct >= 0 ? 'text-success' : 'text-destructive') : '' },
-    { label: 'Max Drawdown', value: s?.max_drawdown_pct != null ? `${s.max_drawdown_pct.toFixed(1)}%` : '\u2014', color: 'text-destructive' },
-    { label: 'Win Rate', value: ta?.win_rate != null ? `${(ta.win_rate * 100).toFixed(1)}%` : '\u2014', color: ta?.win_rate != null ? (ta.win_rate >= 0.5 ? 'text-success' : 'text-destructive') : '' },
-    { label: 'P. Factor', value: ta?.profit_factor != null ? ta.profit_factor.toFixed(2) : '\u2014', color: ta?.profit_factor != null ? (ta.profit_factor >= 1 ? 'text-success' : 'text-destructive') : '' },
+    { label: 'Total Return', value: s?.total_return_pct != null ? `${s.total_return_pct >= 0 ? '+' : ''}${s.total_return_pct.toFixed(1)}%` : '\u2014', color: s?.total_return_pct != null ? (s.total_return_pct >= 0 ? 'text-success' : 'text-alert') : '' },
+    { label: 'CAGR', value: s?.cagr_pct != null ? `${s.cagr_pct >= 0 ? '+' : ''}${s.cagr_pct.toFixed(1)}%` : '\u2014', color: s?.cagr_pct != null ? (s.cagr_pct >= 0 ? 'text-success' : 'text-alert') : '' },
+    { label: 'Max Drawdown', value: s?.max_drawdown_pct != null ? `${s.max_drawdown_pct.toFixed(1)}%` : '\u2014', color: 'text-alert' },
+    { label: 'Win Rate', value: ta?.win_rate != null ? `${(ta.win_rate * 100).toFixed(1)}%` : '\u2014', color: ta?.win_rate != null ? (ta.win_rate >= 0.5 ? 'text-success' : 'text-alert') : '' },
+    { label: 'P. Factor', value: ta?.profit_factor != null ? ta.profit_factor.toFixed(2) : '\u2014', color: ta?.profit_factor != null ? (ta.profit_factor >= 1 ? 'text-success' : 'text-alert') : '' },
   ];
   // Risk-adjusted ratios row
   const perfRow2 = [
-    { label: 'Sharpe', value: s?.sharpe_ratio != null ? s.sharpe_ratio.toFixed(2) : '\u2014', color: s?.sharpe_ratio != null ? (s.sharpe_ratio >= 1 ? 'text-success' : s.sharpe_ratio >= 0 ? '' : 'text-destructive') : '' },
-    { label: 'Sortino', value: s?.sortino_ratio != null ? s.sortino_ratio.toFixed(2) : '\u2014', color: s?.sortino_ratio != null ? (s.sortino_ratio >= 1 ? 'text-success' : s.sortino_ratio >= 0 ? '' : 'text-destructive') : '' },
-    { label: 'Calmar', value: s?.calmar_ratio != null ? s.calmar_ratio.toFixed(2) : '\u2014', color: s?.calmar_ratio != null ? (s.calmar_ratio >= 0.5 ? 'text-success' : s.calmar_ratio >= 0 ? '' : 'text-destructive') : '' },
-    { label: 'Omega', value: s?.omega_ratio != null ? s.omega_ratio.toFixed(2) : '\u2014', color: s?.omega_ratio != null ? (s.omega_ratio >= 1 ? 'text-success' : 'text-destructive') : '' },
-    { label: 'Expectancy', value: s?.expectancy_pct != null ? `${s.expectancy_pct >= 0 ? '+' : ''}${s.expectancy_pct.toFixed(3)}%` : '\u2014', color: s?.expectancy_pct != null ? (s.expectancy_pct >= 0 ? 'text-success' : 'text-destructive') : '' },
+    { label: 'Sharpe', value: s?.sharpe_ratio != null ? s.sharpe_ratio.toFixed(2) : '\u2014', color: s?.sharpe_ratio != null ? (s.sharpe_ratio >= 1 ? 'text-success' : s.sharpe_ratio >= 0 ? '' : 'text-alert') : '' },
+    { label: 'Sortino', value: s?.sortino_ratio != null ? s.sortino_ratio.toFixed(2) : '\u2014', color: s?.sortino_ratio != null ? (s.sortino_ratio >= 1 ? 'text-success' : s.sortino_ratio >= 0 ? '' : 'text-alert') : '' },
+    { label: 'Calmar', value: s?.calmar_ratio != null ? s.calmar_ratio.toFixed(2) : '\u2014', color: s?.calmar_ratio != null ? (s.calmar_ratio >= 0.5 ? 'text-success' : s.calmar_ratio >= 0 ? '' : 'text-alert') : '' },
+    { label: 'Omega', value: s?.omega_ratio != null ? s.omega_ratio.toFixed(2) : '\u2014', color: s?.omega_ratio != null ? (s.omega_ratio >= 1 ? 'text-success' : 'text-alert') : '' },
+    { label: 'Expectancy', value: s?.expectancy_pct != null ? `${s.expectancy_pct >= 0 ? '+' : ''}${s.expectancy_pct.toFixed(3)}%` : '\u2014', color: s?.expectancy_pct != null ? (s.expectancy_pct >= 0 ? 'text-success' : 'text-alert') : '' },
   ];
 
   // Return distribution metrics

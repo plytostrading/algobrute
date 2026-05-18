@@ -318,7 +318,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
           </span>
           <span
             className={`font-mono-data text-sm font-bold ${
-              obsReturn >= 0 ? 'text-success' : 'text-destructive'
+              obsReturn >= 0 ? 'text-success' : 'text-alert'
             }`}
           >
             {obsReturn >= 0 ? '+' : ''}{obsReturn.toFixed(1)}%

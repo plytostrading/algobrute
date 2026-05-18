@@ -74,7 +74,7 @@ export default function BotAccordionBody({
           <p className="text-[10px] uppercase tracking-wider text-text-2">Unrealized P&amp;L</p>
           <p
             className={`font-mono-data text-sm font-medium ${
-              unrealizedPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+              unrealizedPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
             }`}
           >
             {unrealizedPositive ? '+' : ''}
@@ -147,7 +147,7 @@ export default function BotAccordionBody({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-xs text-text-2 hover:text-destructive"
+                className="h-7 text-xs text-text-2 hover:text-alert"
               >
                 Retire
               </Button>

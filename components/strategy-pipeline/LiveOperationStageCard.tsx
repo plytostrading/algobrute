@@ -78,7 +78,7 @@ function pnlClass(tone: 'positive' | 'negative' | 'neutral'): string {
     case 'positive':
       return 'text-emerald-600 dark:text-emerald-400';
     case 'negative':
-      return 'text-destructive';
+      return 'text-alert';
     case 'neutral':
       return 'text-text-2';
   }

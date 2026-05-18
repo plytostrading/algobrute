@@ -724,7 +724,7 @@ function ByteCounter({ bytes, testid }: ByteCounterProps) {
   const pct = bytes / ARTIFACT_CONTENT_MAX_CHARS;
   const tone =
     pct >= 1
-      ? 'text-destructive'
+      ? 'text-alert'
       : pct >= 0.85
         ? 'text-amber-600 dark:text-amber-400'
         : 'text-text-2';
@@ -752,7 +752,7 @@ interface ErrorRowProps {
 function ErrorRow({ message, testid }: ErrorRowProps) {
   return (
     <div
-      className="rounded-md border border-destructive/50 bg-alert/10 px-3 py-2 text-xs text-destructive"
+      className="rounded-md border border-destructive/50 bg-alert/10 px-3 py-2 text-xs text-alert"
       data-testid={testid}
     >
       {message}

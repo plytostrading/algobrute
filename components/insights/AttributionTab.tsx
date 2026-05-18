@@ -101,7 +101,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <p className="text-sm text-destructive">{error?.message ?? 'Failed to load attribution data.'}</p>
+          <p className="text-sm text-alert">{error?.message ?? 'Failed to load attribution data.'}</p>
           <p className="text-xs text-text-2">
             Choose another completed backtest or rerun this one to regenerate attribution outputs.
           </p>
@@ -195,7 +195,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                   <div key={d.metric} className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">{d.metric}</span>
                     <span className={`font-mono-data text-xs font-bold ${
-                      d.value >= 75 ? 'text-success' : d.value >= 50 ? 'text-warning' : 'text-destructive'
+                      d.value >= 75 ? 'text-success' : d.value >= 50 ? 'text-warning' : 'text-alert'
                     }`}>{d.value}/100</span>
                   </div>
                 ))}
@@ -288,7 +288,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                         <span className="text-[9px] text-text-2">
                           Win Rate{' '}
                           <span className={`font-mono-data font-semibold ${
-                            rr.win_rate_in_regime >= 0.5 ? 'text-success' : 'text-destructive'
+                            rr.win_rate_in_regime >= 0.5 ? 'text-success' : 'text-alert'
                           }`}>
                             {(rr.win_rate_in_regime * 100).toFixed(1)}%
                           </span>
@@ -302,14 +302,14 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                         <span className="text-[9px] text-text-2">
                           Avg Ret{' '}
                           <span className={`font-mono-data font-semibold ${
-                            rr.avg_return_in_regime >= 0 ? 'text-success' : 'text-destructive'
+                            rr.avg_return_in_regime >= 0 ? 'text-success' : 'text-alert'
                           }`}>
                             {rr.avg_return_in_regime >= 0 ? '+' : ''}{rr.avg_return_in_regime.toFixed(2)}%
                           </span>
                         </span>
                         <span className="text-[9px] text-text-2">
                           Max DD{' '}
-                          <span className="font-mono-data font-semibold text-destructive">
+                          <span className="font-mono-data font-semibold text-alert">
                             {(rr.max_drawdown_in_regime * 100).toFixed(1)}%
                           </span>
                         </span>
@@ -371,7 +371,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                       <tr key={String(r.regime)} className="border-b last:border-b-0 hover:bg-surface-2/20">
                         <td className="px-3 py-2 text-xs">{REGIME_NAMES[String(r.regime)] ?? String(r.regime)}</td>
                         <td className="px-3 py-2 text-right font-mono-data text-xs">{typeof r.n_trades === 'number' ? r.n_trades : '\u2014'}</td>
-                        <td className={`px-3 py-2 text-right font-mono-data text-xs font-semibold ${typeof r.win_rate === 'number' && (r.win_rate as number) >= 0.5 ? 'text-success' : 'text-destructive'}`}>
+                        <td className={`px-3 py-2 text-right font-mono-data text-xs font-semibold ${typeof r.win_rate === 'number' && (r.win_rate as number) >= 0.5 ? 'text-success' : 'text-alert'}`}>
                           {typeof r.win_rate === 'number' ? `${((r.win_rate as number) * 100).toFixed(1)}%` : '\u2014'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono-data text-xs">{typeof r.sharpe === 'number' ? (r.sharpe as number).toFixed(2) : '\u2014'}</td>
@@ -402,7 +402,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
               <div>
                 <span className="text-text-2 block text-xs">Observed Sharpe</span>
                 <span className={`font-mono-data text-xl font-bold ${
-                  bootstrap.observed_sharpe >= 1 ? 'text-success' : bootstrap.observed_sharpe >= 0 ? '' : 'text-destructive'
+                  bootstrap.observed_sharpe >= 1 ? 'text-success' : bootstrap.observed_sharpe >= 0 ? '' : 'text-alert'
                 }`}>{bootstrap.observed_sharpe.toFixed(3)}</span>
               </div>
               <div>
@@ -439,7 +439,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
               <div>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">CI Width</span>
                 <span className={`font-mono-data text-sm font-bold ${
-                  bootstrap.ci_width < 0.5 ? 'text-success' : bootstrap.ci_width < 1.0 ? 'text-warning' : 'text-destructive'
+                  bootstrap.ci_width < 0.5 ? 'text-success' : bootstrap.ci_width < 1.0 ? 'text-warning' : 'text-alert'
                 }`}>{bootstrap.ci_width.toFixed(3)}</span>
               </div>
               <div>

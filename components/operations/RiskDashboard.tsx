@@ -32,7 +32,7 @@ const actionIcons: Record<RiskActionType, typeof CheckCircle> = {
   keep: CheckCircle, add: PlusCircle, monitor: Eye, remove: MinusCircle,
 };
 const actionColors: Record<RiskActionType, string> = {
-  keep: 'text-success', add: 'text-info', monitor: 'text-warning', remove: 'text-destructive',
+  keep: 'text-success', add: 'text-info', monitor: 'text-warning', remove: 'text-alert',
 };
 
 function toActionType(type: string): RiskActionType {
@@ -45,7 +45,7 @@ function toActionType(type: string): RiskActionType {
 const gradeColor = (grade: RiskGrade) =>
   grade.startsWith('A') ? 'text-success' :
   grade.startsWith('B') ? 'text-info' :
-  grade.startsWith('C') ? 'text-warning' : 'text-destructive';
+  grade.startsWith('C') ? 'text-warning' : 'text-alert';
 
 export default function RiskDashboard() {
   const { data: weather, isLoading: weatherLoading } = useFleetWeather();

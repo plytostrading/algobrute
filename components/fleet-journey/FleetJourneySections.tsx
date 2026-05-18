@@ -121,7 +121,7 @@ export function FleetJourneySections({
   if (isError || !data) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-destructive">
+        <CardContent className="pt-6 text-sm text-alert">
           {(error as Error)?.message ?? 'Failed to load Fleet Journey.'}
         </CardContent>
       </Card>
@@ -328,7 +328,7 @@ function HeroStat({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'bad'
-        ? 'text-destructive'
+        ? 'text-alert'
         : tone === 'warn'
           ? 'text-amber-600'
           : 'text-text';
@@ -440,7 +440,7 @@ function LedgerCard({ entry: e }: { entry: InterventionLedgerEntry }) {
         ? 'text-green-600'
         : e.precision_pct >= 50
           ? 'text-amber-600'
-          : 'text-destructive';
+          : 'text-alert';
   return (
     <div className="rounded-lg border bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
@@ -568,7 +568,7 @@ function LiftTile({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'bad'
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-text-2';
   return (
     <div className="rounded-lg border bg-surface p-4">

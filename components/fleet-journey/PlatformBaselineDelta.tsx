@@ -31,7 +31,7 @@ export function PlatformBaselineDelta({
     deltaTone === 'positive'
       ? 'text-green-600'
       : deltaTone === 'negative'
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-text-2';
 
   return (
