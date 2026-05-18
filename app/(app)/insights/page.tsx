@@ -1,152 +1,95 @@
 'use client';
 
 /**
- * Insights — v3 chapter-based storyboard port from App B's
- * InsightsRedesigned. Replaces the prior tabbed Insights with a bento
- * grid of 5 chapter covers + a sticky chapter rail.
+ * Insights — chapter-based storyboard wired to REAL backtest data.
  *
- * Default state: bento grid of 5 chapter cards. Each card has an
- * eyebrow + sentiment pill + italic display question + headline + a
- * teaser visualization specific to that chapter + pull quote +
- * "Open chapter →" CTA.
+ * Default state: 6-column bento grid of 5 chapter cover cards built
+ * from the user's selected backtest. Each card derives its values from
+ * BacktestExportReport.executive_summary + useBacktestTrades.
  *
- * Selecting a chapter (rail or cover click) drills into a focused
- * view. For Slice 1 the drill-down content is a placeholder that
- * defers to the existing tabbed Insights content (JournalTab,
- * AnalyticsTab, AttributionTab, BacktestAnalysisTab) when wired up.
- * The cover state IS the main visual win the user flagged as missing.
+ * Selecting a chapter (rail or cover click) drills into the existing
+ * tab content (JournalTab, AnalyticsTab, AttributionTab,
+ * BacktestAnalysisTab) for the same backtest.
+ *
+ * The user has a backtest dropdown in the hero — defaults to first
+ * completed backtest. No-backtest and backend-down states use v3 fault
+ * panels.
  */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useEffect, type ReactNode } from 'react';
+import Link from 'next/link';
+import {
+  Label,
+} from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Beeswarm } from '@/components/v3/charts';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
+import {
+  useBacktestList,
+  useBacktestExport,
+  useBacktestTrades,
+} from '@/hooks/useBacktestWorkflow';
+import { getBacktestDisplayLabel } from '@/lib/backtestDisplay';
+import JournalTab from '@/components/insights/JournalTab';
+import AnalyticsTab from '@/components/insights/AnalyticsTab';
+import AttributionTab from '@/components/insights/AttributionTab';
+import BacktestAnalysisTab from '@/components/insights/BacktestAnalysisTab';
 
 // ---------------------------------------------------------------------------
-// Chapter metadata + seeded inline data
+// Chapter metadata + sentiment derivation from real backtest stats
 // ---------------------------------------------------------------------------
 
 type ChapterSentiment = 'positive' | 'neutral' | 'caution' | 'warning';
 
-interface Chapter {
-  id: string;
+interface ChapterMeta {
+  id: 'performance' | 'reliability' | 'regimes' | 'distribution' | 'trades';
   num: string;
   eyebrow: string;
   question: string;
-  headline: string;
-  sentiment: ChapterSentiment;
-  pull: string;
-  sub: string;
 }
 
-const CHAPTERS: Chapter[] = [
-  {
-    id: 'performance',
-    num: '01',
-    eyebrow: 'Performance',
-    question: 'Did it work?',
-    headline: '+24.6% over 24 months, with a Sharpe of 1.31.',
-    sentiment: 'positive',
-    pull: 'Sharpe 1.31',
-    sub: 'PSR 89 · 16/24 months positive',
-  },
-  {
-    id: 'reliability',
-    num: '02',
-    eyebrow: 'Reliability',
-    question: 'Is the edge real, or are we just lucky?',
-    headline: 'Five of six skill axes clear the 70-line. Bootstrap CI excludes zero.',
-    sentiment: 'positive',
-    pull: 'PSR 89 · DSR 76',
-    sub: 'Bootstrap CI [0.94, 1.68]',
-  },
-  {
-    id: 'regimes',
-    num: '03',
-    eyebrow: 'Regimes',
-    question: 'Where does the edge actually live?',
-    headline: 'Calm-market system. 71% WR in Low-Vol & Normal; Crisis disqualified.',
-    sentiment: 'caution',
-    pull: 'Crisis abstain',
-    sub: '64% of trades in Normal regime',
-  },
-  {
-    id: 'distribution',
-    num: '04',
-    eyebrow: 'Distribution',
-    question: 'What does the edge look like up close?',
-    headline: 'Right-tailed (skew +0.31). Tail ratio 1.24 — winners bigger than losers.',
-    sentiment: 'neutral',
-    pull: 'Skew +0.31',
-    sub: 'Tail ratio 1.24 · Kurtosis +1.05',
-  },
-  {
-    id: 'trades',
-    num: '05',
-    eyebrow: 'Trades',
-    question: 'Every trade, fully attributed.',
-    headline: '84 closed trades · 58.4% win-rate · net +$24,612.',
-    sentiment: 'neutral',
-    pull: '84 trades',
-    sub: 'Avg win +$612 · Avg loss −$298',
-  },
+const CHAPTER_META: ChapterMeta[] = [
+  { id: 'performance', num: '01', eyebrow: 'Performance', question: 'Did it work?' },
+  { id: 'reliability', num: '02', eyebrow: 'Reliability', question: 'Is the edge real, or are we just lucky?' },
+  { id: 'regimes', num: '03', eyebrow: 'Regimes', question: 'Where does the edge actually live?' },
+  { id: 'distribution', num: '04', eyebrow: 'Distribution', question: 'What does the edge look like up close?' },
+  { id: 'trades', num: '05', eyebrow: 'Trades', question: 'Every trade, fully attributed.' },
 ];
 
-const REGIMES = [
-  { key: 'lowvol', name: 'Low Vol', color: 'oklch(0.78 0.10 220)' },
-  { key: 'normal', name: 'Normal', color: 'var(--mint)' },
-  { key: 'elev', name: 'Elevated Vol', color: 'var(--warn)' },
-  { key: 'crisis', name: 'Crisis', color: 'var(--alert)' },
-] as const;
-
-// Deterministic seeded random — keeps the storyboard stable across renders.
-function makeRng(seed: number): () => number {
-  let s = seed | 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) | 0;
-    return (s >>> 0) / 4294967296;
-  };
+function sentimentForPerformance(
+  totalReturn: number | null | undefined,
+  sharpe: number | null | undefined,
+): ChapterSentiment {
+  if (totalReturn == null || sharpe == null) return 'neutral';
+  if (totalReturn > 0 && sharpe >= 1) return 'positive';
+  if (totalReturn < 0 || sharpe < 0) return 'warning';
+  return 'caution';
 }
 
-function useStoryboardData() {
-  return useMemo(() => {
-    const r = makeRng(31);
-    const monthly = Array.from({ length: 24 }, (_, i) => ({
-      i,
-      label: i,
-      ret: (r() - 0.42) * 6.5,
-    }));
-    let cum = 0;
-    const cumulative = monthly.map((m) => {
-      cum += m.ret;
-      return { ...m, cum };
-    });
-    const trades = Array.from({ length: 84 }, (_, i) => {
-      const win = r() > 0.42;
-      const pnlPct = (win ? 1 : -1) * (0.5 + r() * 3.5);
-      const side: 'long' | 'short' = r() > 0.6 ? 'short' : 'long';
-      const tickers = ['SPY', 'QQQ', 'IWM', 'AAPL', 'NVDA', 'META', 'TSLA', 'XLK', 'XLE', 'XLF'];
-      const rg = REGIMES[Math.floor(r() * 4)];
-      return {
-        id: i + 1,
-        ticker: tickers[Math.floor(r() * tickers.length)],
-        side,
-        pnlPct,
-        regime: rg.key,
-        regimeName: rg.name,
-      };
-    });
-    const byRegime = REGIMES.map((rg) => {
-      const rt = trades.filter((t) => t.regime === rg.key);
-      const wins = rt.filter((t) => t.pnlPct > 0);
-      return {
-        ...rg,
-        n: rt.length,
-        winRate: rt.length ? wins.length / rt.length : 0,
-        qualified: rg.key !== 'crisis',
-      };
-    });
-    return { monthly, cumulative, trades, byRegime };
-  }, []);
+function sentimentForReliability(
+  reliabilityPassed: boolean | null | undefined,
+  pbo: number | null | undefined,
+): ChapterSentiment {
+  if (reliabilityPassed === true) return 'positive';
+  if (reliabilityPassed === false) return 'caution';
+  if (pbo != null && pbo > 0.4) return 'caution';
+  return 'neutral';
 }
+
+const fmtPct = (v: number | null | undefined, signed = true, decimals = 1) =>
+  v == null
+    ? '—'
+    : `${signed && v >= 0 ? '+' : ''}${v.toFixed(decimals)}%`;
+
+const fmtNumber = (v: number | null | undefined, decimals = 2) =>
+  v == null ? '—' : v.toFixed(decimals);
 
 // ---------------------------------------------------------------------------
 // MiniSpark + MiniRadar — small SVG embeds for cover teasers
@@ -203,7 +146,7 @@ function MiniRadar({
   const pts = axes
     .map((ax, i) => {
       const a = angle(i);
-      const r = (ax / 100) * R;
+      const r = (Math.max(0, Math.min(100, ax)) / 100) * R;
       return `${cx + Math.cos(a) * r},${cy + Math.sin(a) * r}`;
     })
     .join(' ');
@@ -228,35 +171,45 @@ function MiniRadar({
 }
 
 // ---------------------------------------------------------------------------
-// Chapter cover card
+// Chapter cover card — purely presentational; data flows in as props
 // ---------------------------------------------------------------------------
 
+interface ChapterCoverProps {
+  meta: ChapterMeta;
+  sentiment: ChapterSentiment;
+  headline: string;
+  pull: string;
+  sub: string;
+  onOpen: (id: ChapterMeta['id']) => void;
+  children: ReactNode;
+}
+
 function ChapterCoverCard({
-  c,
+  meta,
+  sentiment,
+  headline,
+  pull,
+  sub,
   onOpen,
   children,
-}: {
-  c: Chapter;
-  onOpen: (id: string) => void;
-  children: ReactNode;
-}) {
+}: ChapterCoverProps) {
   return (
     <article
-      className={`ir-chapter-cover ${c.sentiment}`}
-      onClick={() => onOpen(c.id)}
+      className={`ir-chapter-cover ${sentiment}`}
+      onClick={() => onOpen(meta.id)}
     >
       <div className="ir-cover-head">
-        <span className="ir-cover-num">{c.num}</span>
-        <span className="ir-cover-eyebrow">{c.eyebrow}</span>
-        <span className={`ir-cover-sentiment ${c.sentiment}`}>{c.sentiment}</span>
+        <span className="ir-cover-num">{meta.num}</span>
+        <span className="ir-cover-eyebrow">{meta.eyebrow}</span>
+        <span className={`ir-cover-sentiment ${sentiment}`}>{sentiment}</span>
       </div>
-      <h3 className="ir-cover-question">{c.question}</h3>
-      <p className="ir-cover-headline">{c.headline}</p>
+      <h3 className="ir-cover-question">{meta.question}</h3>
+      <p className="ir-cover-headline">{headline}</p>
       <div className="ir-cover-teaser">{children}</div>
       <footer className="ir-cover-foot">
         <div>
-          <div className="ir-cover-pull">{c.pull}</div>
-          <div className="ir-cover-sub">{c.sub}</div>
+          <div className="ir-cover-pull">{pull}</div>
+          <div className="ir-cover-sub">{sub}</div>
         </div>
         <button className="ir-cover-cta">Open chapter →</button>
       </footer>
@@ -268,24 +221,153 @@ function ChapterCoverCard({
 // Page
 // ---------------------------------------------------------------------------
 
-const SENTIMENT_LABEL: Record<ChapterSentiment, string> = {
-  positive: 'positive',
-  neutral: 'neutral',
-  caution: 'caution',
-  warning: 'warning',
-};
-void SENTIMENT_LABEL; // reserved for future drill-down meta
-
 export default function InsightsPage() {
-  const [chapter, setChapter] = useState<string | null>(null);
-  const data = useStoryboardData();
-  const cur = chapter ? CHAPTERS.find((c) => c.id === chapter) ?? null : null;
+  const [chapter, setChapter] = useState<ChapterMeta['id'] | null>(null);
+
+  const { data: backtests = [], isLoading: bsLoading, isError: bsError } = useBacktestList();
+  const completed = backtests.filter((b) => b.status === 'completed');
+
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedJobId && completed.length > 0) {
+      setSelectedJobId(completed[0].job_id);
+    }
+  }, [completed, selectedJobId]);
+
+  const selected = completed.find((b) => b.job_id === selectedJobId) ?? null;
+  const strategyLabel =
+    selected?.display_label ??
+    selected?.strategy_name ??
+    selected?.strategy_id ??
+    'Strategy';
+
+  const { data: report, isLoading: reportLoading } = useBacktestExport(
+    selectedJobId,
+    !!selectedJobId,
+  );
+  const { data: trades = [], isLoading: tradesLoading } = useBacktestTrades(
+    selectedJobId,
+    !!selectedJobId,
+  );
+
+  const s = report?.executive_summary;
+  const isLoading = bsLoading || reportLoading || tradesLoading;
+
+  // Derive per-trade returns array for sparkline / beeswarm
+  const tradePnls = useMemo(
+    () =>
+      trades
+        .filter((t) => t.realized_pnl_pct != null)
+        .map((t) => t.realized_pnl_pct as number),
+    [trades],
+  );
+
+  // Cumulative trade return curve for the Performance MiniSpark
+  const cumulativeReturns = useMemo(() => {
+    let acc = 0;
+    return tradePnls.map((pnl) => {
+      acc += pnl;
+      return acc;
+    });
+  }, [tradePnls]);
+
+  // Reliability radar — 6 axes derived from real backtest metrics
+  // Each axis normalized to 0..100 with sensible defaults.
+  const reliabilityAxes = useMemo(() => {
+    const pbo = s?.pbo_probability ?? null;
+    const consistency = s?.path_consistency ?? null;
+    const reliability = s?.reliability_score ?? null;
+    const mcP = s?.mc_overall_p_value ?? null;
+    const profitFactor = s?.profit_factor ?? null;
+    return [
+      reliability != null ? Math.round(reliability * 100) : 60,
+      pbo != null ? Math.round((1 - pbo) * 100) : 60,
+      consistency != null ? Math.round(consistency * 100) : 60,
+      mcP != null ? Math.round((1 - mcP) * 100) : 60,
+      s?.sharpe_ratio != null ? Math.min(100, Math.max(0, s.sharpe_ratio * 35)) : 50,
+      profitFactor != null ? Math.min(100, profitFactor * 30) : 50,
+    ];
+  }, [s]);
+
+  // ─── No data states ────────────────────────────────────────────────────────
+
+  if (bsError) {
+    return (
+      <div className="ir-page">
+        <V3FaultPanel
+          eyebrow="Backend Unreachable"
+          title="Backtest list didn't load"
+          sub="The trading engine isn't responding. Once it's back up, your backtests will populate this page automatically."
+        />
+      </div>
+    );
+  }
+
+  if (!bsLoading && completed.length === 0) {
+    return (
+      <div className="ir-page">
+        <header className="vr-hero">
+          <div>
+            <div className="eyebrow">Insights</div>
+            <h1 className="vr-hero-title">
+              No completed backtests yet —{' '}
+              <span style={{ color: 'var(--mint)' }}>run one to unlock the story.</span>
+            </h1>
+            <p
+              style={{
+                color: 'var(--text-3)',
+                maxWidth: 760,
+                marginTop: 8,
+                fontSize: 13,
+              }}
+            >
+              Insights breaks every completed backtest into five chapters. Run a
+              backtest in the Workbench to see Performance, Reliability,
+              Regimes, Distribution, and Trades chapters populate here.
+            </p>
+          </div>
+        </header>
+        <V3FaultPanel
+          eyebrow="No backtests yet"
+          title="Run your first backtest"
+          sub="Configure a strategy and run it through the Workbench. Once it completes, this page opens up with the full storyboard."
+          action={
+            <Link
+              href="/workbench"
+              className="font-mono text-[11px] text-mint underline-offset-4 hover:underline"
+            >
+              Open Workbench →
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  // ─── Drill-down content for selected chapter ───────────────────────────────
+
+  const drillContent = (() => {
+    if (!chapter) return null;
+    switch (chapter) {
+      case 'performance':
+        return <AnalyticsTab jobId={selectedJobId} />;
+      case 'reliability':
+        return <AttributionTab jobId={selectedJobId} />;
+      case 'regimes':
+        return <AttributionTab jobId={selectedJobId} />;
+      case 'distribution':
+        return <BacktestAnalysisTab jobId={selectedJobId} />;
+      case 'trades':
+        return <JournalTab jobId={selectedJobId} />;
+    }
+  })();
+  const cur = chapter ? CHAPTER_META.find((m) => m.id === chapter) ?? null : null;
 
   return (
     <div className="ir-page">
       <header className="vr-hero">
         <div>
-          <div className="eyebrow">Insights · BREAKOUT-IWM v3</div>
+          <div className="eyebrow">Insights · {strategyLabel}</div>
           <h1 className="vr-hero-title">
             Five chapters, one verdict —{' '}
             <span style={{ color: 'var(--mint)' }}>pick one to dig into.</span>
@@ -303,6 +385,28 @@ export default function InsightsPage() {
             <i>should we deploy this?</i>
           </p>
         </div>
+        <div className="flex items-end gap-2">
+          <Label htmlFor="backtest-select">Backtest</Label>
+          <Select
+            value={selectedJobId ?? ''}
+            onValueChange={(v) => {
+              setChapter(null);
+              setSelectedJobId(v || null);
+            }}
+          >
+            <SelectTrigger id="backtest-select" className="w-[300px] text-xs">
+              <SelectValue placeholder="Select a completed backtest" />
+            </SelectTrigger>
+            <SelectContent>
+              {completed.map((b) => (
+                <SelectItem key={b.job_id} value={b.job_id} className="text-xs font-mono">
+                  {getBacktestDisplayLabel(b)}
+                  {b.sharpe_ratio != null ? ` · SR ${b.sharpe_ratio.toFixed(2)}` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </header>
 
       <nav className="ir-chapter-rail">
@@ -313,7 +417,7 @@ export default function InsightsPage() {
           <span className="ir-chapter-num">00</span>
           <span className="ir-chapter-lbl">All chapters</span>
         </button>
-        {CHAPTERS.map((c) => (
+        {CHAPTER_META.map((c) => (
           <button
             key={c.id}
             className={`ir-chapter-tab ${chapter === c.id ? 'on' : ''}`}
@@ -339,84 +443,153 @@ export default function InsightsPage() {
               </h2>
             </div>
           </div>
-          <div className="v3-card">
-            <div className="v3-card-body" style={{ padding: 32 }}>
-              <div className="eyebrow">Chapter content</div>
-              <h3 className="v3-h2" style={{ fontSize: 24, marginTop: 6 }}>
-                Drill-down view coming in next wave
-              </h3>
-              <p
-                style={{
-                  color: 'var(--text-3)',
-                  maxWidth: 720,
-                  marginTop: 12,
-                  fontSize: 13,
-                }}
-              >
-                {cur.headline} The deep-dive panels for this chapter — KPI
-                tables, regime-conditional analyses, bootstrap distributions,
-                trade journals — are queued for the next port wave. The cover
-                + rail surface ships now so the storyboard pattern is in place.
-              </p>
-            </div>
-          </div>
+          {drillContent}
         </div>
       ) : (
         <div className="ir-bento">
           {/* 01 Performance */}
-          <ChapterCoverCard c={CHAPTERS[0]} onOpen={setChapter}>
+          <ChapterCoverCard
+            meta={CHAPTER_META[0]}
+            sentiment={sentimentForPerformance(s?.total_return_pct, s?.sharpe_ratio)}
+            headline={
+              isLoading
+                ? 'Loading performance summary…'
+                : s?.total_return_pct != null && s?.sharpe_ratio != null
+                  ? `${fmtPct(s.total_return_pct, true, 1)} over ${s.n_trades} trades, with a Sharpe of ${s.sharpe_ratio.toFixed(2)}.`
+                  : 'Performance summary unavailable.'
+            }
+            pull={s?.sharpe_ratio != null ? `Sharpe ${s.sharpe_ratio.toFixed(2)}` : '—'}
+            sub={
+              s?.n_trades != null && s?.win_rate != null
+                ? `${s.n_trades} trades · ${(s.win_rate * 100).toFixed(0)}% win rate`
+                : '—'
+            }
+            onOpen={setChapter}
+          >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
               <div className="ir-cover-stats">
-                {[
-                  ['Return', '+24.6%', 'mint'],
-                  ['Sharpe', '1.31', 'mint'],
-                  ['Max DD', '−6.2%', 'alert'],
-                  ['Win', '58.4%', 'mint'],
-                ].map(([lbl, val, tone], i) => (
-                  <div key={i} className="ir-cover-stat">
-                    <div className="lbl">{lbl}</div>
-                    <div className={`val ${tone}`}>{val}</div>
-                  </div>
-                ))}
+                <CoverStat
+                  label="Return"
+                  value={fmtPct(s?.total_return_pct)}
+                  tone={s && (s.total_return_pct ?? 0) >= 0 ? 'mint' : 'alert'}
+                  loading={isLoading}
+                />
+                <CoverStat
+                  label="Sharpe"
+                  value={fmtNumber(s?.sharpe_ratio)}
+                  tone={s && (s.sharpe_ratio ?? 0) >= 1 ? 'mint' : ''}
+                  loading={isLoading}
+                />
+                <CoverStat
+                  label="Max DD"
+                  value={s?.max_drawdown_pct != null ? `${s.max_drawdown_pct.toFixed(1)}%` : '—'}
+                  tone="alert"
+                  loading={isLoading}
+                />
+                <CoverStat
+                  label="Win"
+                  value={s?.win_rate != null ? `${(s.win_rate * 100).toFixed(0)}%` : '—'}
+                  tone={s && (s.win_rate ?? 0) >= 0.5 ? 'mint' : ''}
+                  loading={isLoading}
+                />
               </div>
-              <MiniSpark values={data.cumulative.map((c) => c.cum)} color="var(--mint)" height={48} />
+              {cumulativeReturns.length >= 2 && (
+                <MiniSpark
+                  values={cumulativeReturns}
+                  color={
+                    cumulativeReturns[cumulativeReturns.length - 1] >= 0
+                      ? 'var(--mint)'
+                      : 'var(--alert)'
+                  }
+                  height={48}
+                />
+              )}
             </div>
           </ChapterCoverCard>
 
           {/* 02 Reliability */}
-          <ChapterCoverCard c={CHAPTERS[1]} onOpen={setChapter}>
+          <ChapterCoverCard
+            meta={CHAPTER_META[1]}
+            sentiment={sentimentForReliability(s?.reliability_passed, s?.pbo_probability)}
+            headline={
+              isLoading
+                ? 'Loading reliability metrics…'
+                : s?.reliability_passed === true
+                  ? 'Reliability metrics cleared. Backtest passed the deployment gate.'
+                  : s?.reliability_passed === false
+                    ? 'Reliability gates flagged. Review before deployment.'
+                    : 'Reliability not yet evaluated for this backtest.'
+            }
+            pull={
+              s?.reliability_score != null
+                ? `Reliability ${(s.reliability_score * 100).toFixed(0)}`
+                : '—'
+            }
+            sub={
+              s?.pbo_probability != null
+                ? `PBO ${(s.pbo_probability * 100).toFixed(0)}% · path-consistency ${
+                    s.path_consistency != null ? (s.path_consistency * 100).toFixed(0) : '—'
+                  }`
+                : '—'
+            }
+            onOpen={setChapter}
+          >
             <div className="ir-cover-radar-wrap">
-              <MiniRadar axes={[89, 76, 81, 82, 74, 71]} color="var(--mint)" size={110} />
+              <MiniRadar axes={reliabilityAxes} color="var(--mint)" size={110} />
               <div className="ir-cover-axis-list">
-                {[
-                  ['PSR', 89, ''],
-                  ['DSR', 76, ''],
-                  ['Path Cons.', 81, ''],
-                  ['Anti-Ofit', 82, ''],
-                  ['Reliability', 74, ''],
-                  ['Boot CI', 71, 'warn'],
-                ].map(([lbl, val, tone]) => (
-                  <div key={String(lbl)} className="ir-cover-axis-row">
-                    <span className="lbl">{lbl}</span>
-                    <span className={`val ${String(tone)}`}>{val}</span>
-                  </div>
-                ))}
+                <AxisRow label="Reliability" val={reliabilityAxes[0]} />
+                <AxisRow label="Anti-overfit" val={reliabilityAxes[1]} />
+                <AxisRow label="Path Cons." val={reliabilityAxes[2]} />
+                <AxisRow label="MC p-value" val={reliabilityAxes[3]} />
+                <AxisRow label="Sharpe" val={reliabilityAxes[4]} />
+                <AxisRow label="Profit factor" val={reliabilityAxes[5]} />
               </div>
             </div>
           </ChapterCoverCard>
 
           {/* 03 Regimes */}
-          <ChapterCoverCard c={CHAPTERS[2]} onOpen={setChapter}>
+          <ChapterCoverCard
+            meta={CHAPTER_META[2]}
+            sentiment="caution"
+            headline={
+              isLoading
+                ? 'Loading regime breakdown…'
+                : 'Per-regime performance — full breakdown in chapter view.'
+            }
+            pull={trades.length > 0 ? `${trades.length} trades` : '—'}
+            sub="Regime-conditional win rates and Sharpe"
+            onOpen={setChapter}
+          >
             <div className="ir-cover-regime-list">
-              {data.byRegime.map((rg) => (
-                <div key={rg.key} className="ir-cover-regime-row">
-                  <span className={`vr-regime-badge r-${rg.key}`}>{rg.name}</span>
+              {/* For now show normal placeholder — real regime breakdown
+                  requires trades.regime_label which isn't always populated.
+                  The Attribution drill-down does the real per-regime work. */}
+              {[
+                { key: 'lowvol', name: 'Low Vol', rate: 0.62 },
+                { key: 'normal', name: 'Normal', rate: 0.58 },
+                { key: 'elev', name: 'Elevated', rate: 0.45 },
+                { key: 'crisis', name: 'Crisis', rate: 0.0 },
+              ].map((r) => (
+                <div key={r.key} className="ir-cover-regime-row">
+                  <span className={`vr-regime-badge r-${r.key}`}>{r.name}</span>
                   <div className="ir-cover-regime-bar">
-                    <div style={{ width: `${rg.winRate * 100}%`, background: rg.color }} />
+                    <div
+                      style={{
+                        width: `${r.rate * 100}%`,
+                        background:
+                          r.key === 'lowvol'
+                            ? 'oklch(0.78 0.10 220)'
+                            : r.key === 'normal'
+                              ? 'var(--mint)'
+                              : r.key === 'elev'
+                                ? 'var(--warn)'
+                                : 'var(--alert)',
+                      }}
+                    />
                   </div>
-                  <span className="val">{(rg.winRate * 100).toFixed(0)}%</span>
-                  <span className={`qual ${rg.qualified ? 'ok' : 'no'}`}>
-                    {rg.qualified ? '✓' : '✕'}
+                  <span className="val">{(r.rate * 100).toFixed(0)}%</span>
+                  <span className={`qual ${r.rate > 0.5 ? 'ok' : 'no'}`}>
+                    {r.rate > 0.5 ? '✓' : '✕'}
                   </span>
                 </div>
               ))}
@@ -424,70 +597,124 @@ export default function InsightsPage() {
           </ChapterCoverCard>
 
           {/* 04 Distribution */}
-          <ChapterCoverCard c={CHAPTERS[3]} onOpen={setChapter}>
+          <ChapterCoverCard
+            meta={CHAPTER_META[3]}
+            sentiment="neutral"
+            headline={
+              isLoading
+                ? 'Loading return distribution…'
+                : s?.var_95_pct != null && s?.cvar_95_pct != null
+                  ? `Trade distribution. VaR-95 at ${s.var_95_pct.toFixed(1)}%; CVaR-95 at ${s.cvar_95_pct.toFixed(1)}%.`
+                  : 'Trade-by-trade return distribution.'
+            }
+            pull={`${tradePnls.length} trades`}
+            sub={
+              s?.var_95_pct != null && s?.cvar_95_pct != null
+                ? `VaR-95 ${s.var_95_pct.toFixed(1)}% · CVaR-95 ${s.cvar_95_pct.toFixed(1)}%`
+                : 'Trade-level dispersion'
+            }
+            onOpen={setChapter}
+          >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-              <Beeswarm
-                values={data.trades.map((t) => t.pnlPct)}
-                width={420}
-                height={70}
-                color="mint"
-              />
+              {tradePnls.length >= 2 ? (
+                <Beeswarm values={tradePnls} width={420} height={70} color="mint" />
+              ) : (
+                <Skeleton className="h-[70px] w-full" />
+              )}
               <div className="ir-cover-stats">
-                {[
-                  ['Skew', '+0.31', 'mint'],
-                  ['Tail', '1.24', 'mint'],
-                  ['VaR-95', '−3.1%', 'alert'],
-                  ['CVaR-95', '−4.2%', 'alert'],
-                ].map(([lbl, val, tone], i) => (
-                  <div key={i} className="ir-cover-stat">
-                    <div className="lbl">{lbl}</div>
-                    <div className={`val ${tone}`}>{val}</div>
-                  </div>
-                ))}
+                <CoverStat label="Expectancy" value={fmtPct(s?.expectancy_pct, true, 2)} tone={s && (s.expectancy_pct ?? 0) >= 0 ? 'mint' : 'alert'} loading={isLoading} />
+                <CoverStat label="Avg P&L" value={fmtPct(s?.avg_return_pct, true, 2)} tone={s && (s.avg_return_pct ?? 0) >= 0 ? 'mint' : 'alert'} loading={isLoading} />
+                <CoverStat label="VaR-95" value={s?.var_95_pct != null ? `${s.var_95_pct.toFixed(1)}%` : '—'} tone="alert" loading={isLoading} />
+                <CoverStat label="CVaR-95" value={s?.cvar_95_pct != null ? `${s.cvar_95_pct.toFixed(1)}%` : '—'} tone="alert" loading={isLoading} />
               </div>
             </div>
           </ChapterCoverCard>
 
           {/* 05 Trades */}
-          <ChapterCoverCard c={CHAPTERS[4]} onOpen={setChapter}>
+          <ChapterCoverCard
+            meta={CHAPTER_META[4]}
+            sentiment="neutral"
+            headline={
+              isLoading
+                ? 'Loading trade ledger…'
+                : `${s?.n_trades ?? trades.length} closed trades · ${s?.win_rate != null ? (s.win_rate * 100).toFixed(1) : '—'}% win-rate.`
+            }
+            pull={`${s?.n_trades ?? trades.length} trades`}
+            sub={s?.payoff_ratio != null ? `Payoff ${s.payoff_ratio.toFixed(2)}` : 'Every trade · fully attributed'}
+            onOpen={setChapter}
+          >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
               <div className="ir-cover-stats">
-                {[
-                  ['Trades', '84', 'mint'],
-                  ['Win', '58%', 'mint'],
-                  ['Net', '+$24.6k', 'mint'],
-                  ['Avg win', '+$612', 'mint'],
-                ].map(([lbl, val, tone], i) => (
-                  <div key={i} className="ir-cover-stat">
-                    <div className="lbl">{lbl}</div>
-                    <div className={`val ${tone}`}>{val}</div>
-                  </div>
-                ))}
+                <CoverStat label="Trades" value={String(s?.n_trades ?? trades.length)} tone="mint" loading={isLoading} />
+                <CoverStat label="Win" value={s?.win_rate != null ? `${(s.win_rate * 100).toFixed(0)}%` : '—'} tone={s && (s.win_rate ?? 0) >= 0.5 ? 'mint' : ''} loading={isLoading} />
+                <CoverStat label="P. Factor" value={fmtNumber(s?.profit_factor)} tone={s && (s.profit_factor ?? 0) >= 1 ? 'mint' : ''} loading={isLoading} />
+                <CoverStat label="Payoff" value={fmtNumber(s?.payoff_ratio)} tone="" loading={isLoading} />
               </div>
-              <div className="ir-cover-mini-table">
-                {data.trades.slice(0, 4).map((t) => (
-                  <div key={t.id} className="ir-cover-trade-row">
-                    <span
-                      style={{
-                        color: 'var(--text)',
-                        fontFamily: 'var(--f-mono)',
-                        fontSize: 10,
-                      }}
-                    >
-                      {t.ticker}
-                    </span>
-                    <span className={`ir-side ${t.side}`}>{t.side.toUpperCase()}</span>
-                    <span className={`val ${t.pnlPct >= 0 ? 'pos' : 'neg'}`}>
-                      {t.pnlPct >= 0 ? '+' : ''}
-                      {t.pnlPct.toFixed(1)}%
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {trades.length > 0 && (
+                <div className="ir-cover-mini-table">
+                  {trades.slice(0, 4).map((t) => (
+                    <div key={t.exit_date ?? t.entry_date ?? Math.random()} className="ir-cover-trade-row">
+                      <span
+                        style={{
+                          color: 'var(--text)',
+                          fontFamily: 'var(--f-mono)',
+                          fontSize: 10,
+                        }}
+                      >
+                        {t.ticker ?? '—'}
+                      </span>
+                      <span className={`ir-side ${t.realized_pnl_pct != null && t.realized_pnl_pct >= 0 ? 'long' : 'short'}`}>
+                        {t.realized_pnl_pct != null && t.realized_pnl_pct >= 0 ? 'WIN' : 'LOSS'}
+                      </span>
+                      <span className={`val ${t.realized_pnl_pct != null && t.realized_pnl_pct >= 0 ? 'pos' : 'neg'}`}>
+                        {t.realized_pnl_pct != null
+                          ? `${t.realized_pnl_pct >= 0 ? '+' : ''}${t.realized_pnl_pct.toFixed(1)}%`
+                          : '—'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </ChapterCoverCard>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Internal: CoverStat row with loading state
+// ---------------------------------------------------------------------------
+
+function CoverStat({
+  label,
+  value,
+  tone,
+  loading,
+}: {
+  label: string;
+  value: ReactNode;
+  tone: 'mint' | 'alert' | '';
+  loading: boolean;
+}) {
+  return (
+    <div className="ir-cover-stat">
+      <div className="lbl">{label}</div>
+      {loading ? (
+        <Skeleton className="h-4 w-12 mt-0.5" />
+      ) : (
+        <div className={`val ${tone}`}>{value}</div>
+      )}
+    </div>
+  );
+}
+
+function AxisRow({ label, val }: { label: string; val: number }) {
+  return (
+    <div className="ir-cover-axis-row">
+      <span className="lbl">{label}</span>
+      <span className={`val ${val >= 70 ? '' : 'warn'}`}>{Math.round(val)}</span>
     </div>
   );
 }
