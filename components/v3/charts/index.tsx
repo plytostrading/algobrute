@@ -730,3 +730,10 @@ export function Waterfall({ rows }: { rows: WaterfallRow[]; width?: number }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Re-exports for primitives that live in their own files (newer additions)
+// ---------------------------------------------------------------------------
+
+export { LineSeries } from './LineSeries';
+export { Horizon } from './Horizon';
