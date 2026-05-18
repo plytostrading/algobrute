@@ -106,8 +106,8 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
       onClick={() => onActivate(notification)}
       className={cn(
         'flex w-full items-start gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
-        'hover:bg-accent focus:bg-accent focus:outline-none',
-        isUnread && 'bg-accent/40',
+        'hover:bg-surface-3 focus:bg-surface-3 focus:outline-none',
+        isUnread && 'bg-surface-3/40',
       )}
     >
       <span
