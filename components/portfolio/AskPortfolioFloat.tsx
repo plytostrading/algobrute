@@ -109,7 +109,7 @@ export default function AskPortfolioFloat() {
                   className={cn(
                     'max-w-[88%] rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap',
                     msg.role === 'user'
-                      ? 'self-end bg-primary text-primary-foreground'
+                      ? 'self-end bg-primary text-bg'
                       : 'self-start bg-muted text-text',
                   )}
                 >
@@ -161,7 +161,7 @@ export default function AskPortfolioFloat() {
           'h-12 w-12 rounded-full shadow-lg transition-colors',
           open
             ? 'bg-muted text-text hover:bg-muted/80'
-            : 'bg-primary text-primary-foreground hover:bg-primary/90',
+            : 'bg-primary text-bg hover:bg-primary/90',
         )}
         onClick={() => setOpen((v) => !v)}
       >
