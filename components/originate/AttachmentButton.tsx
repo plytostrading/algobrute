@@ -441,7 +441,7 @@ export default function AttachmentButton({
                   placeholder={`//@version=5\nindicator("My script", overlay=true)\n...`}
                   className={cn(
                     'min-h-[240px] w-full resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-relaxed shadow-xs outline-none',
-                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-mint/50 focus-visible:ring-[3px]',
                   )}
                 />
                 <ByteCounter
@@ -609,7 +609,7 @@ export default function AttachmentButton({
                   placeholder={`{"name": "My symphony", "node_type": "root", ...}`}
                   className={cn(
                     'min-h-[160px] w-full resize-y rounded-md border bg-transparent px-3 py-2 font-mono text-xs leading-relaxed shadow-xs outline-none',
-                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+                    'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-mint/50 focus-visible:ring-[3px]',
                   )}
                 />
                 <ByteCounter
