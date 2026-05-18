@@ -112,7 +112,7 @@ export function deriveCurrentStageChip(view: StrategyLifecycleView): CurrentStag
   }
   return {
     label: 'Light backtest complete',
-    className: 'bg-surface-2 text-text-2 border-border',
+    className: 'bg-surface-2 text-text-2 border-hairline',
   };
 }
 

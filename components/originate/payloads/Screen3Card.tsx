@@ -132,7 +132,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Sample too small for an honest verdict.  See next step below.',
         Icon: HelpCircle,
         badgeClassName:
-          'bg-surface-2 text-text-2 border-border',
+          'bg-surface-2 text-text-2 border-hairline',
         borderClassName: 'border-l-muted-foreground/40',
       };
   }

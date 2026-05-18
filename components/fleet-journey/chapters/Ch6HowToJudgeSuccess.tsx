@@ -145,7 +145,7 @@ function CoverageRow({
           ? 'text-amber-600'
           : 'text-text';
   return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-border/50 py-1.5 text-sm">
+    <div className="flex items-baseline justify-between gap-2 border-b border-hairline/50 py-1.5 text-sm">
       <span className="text-text-2">{label}</span>
       <span className={`font-mono ${toneClass}`}>{value}</span>
     </div>

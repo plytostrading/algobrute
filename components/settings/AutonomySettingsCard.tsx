@@ -113,7 +113,7 @@ export default function AutonomySettingsCard() {
               />
             </div>
 
-            <div className="border-t border-border pt-3 text-xs text-text-2">
+            <div className="border-t border-hairline pt-3 text-xs text-text-2">
               Autonomy mode: <span className="font-medium capitalize">{policy.mode}</span>
             </div>
 

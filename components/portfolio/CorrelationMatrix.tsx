@@ -68,7 +68,7 @@ function CorrBadge({ corr }: { corr: number }) {
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-2"
+      className="inline-flex items-center gap-1 rounded-full border border-hairline px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-2"
       title={tooltip}
     >
       <span className="opacity-60">sync</span>
@@ -130,7 +130,7 @@ function CoOccBadge({ rho }: { rho: number }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
+      className="inline-flex items-center gap-1 rounded-sm border border-hairline px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
       title="When both bots have trades closing on the same day, this is how similar their results are. Values near 0 mean their outcomes are mostly independent."
     >
       <span className="opacity-60">when trading</span>
@@ -189,7 +189,7 @@ function MarketExpBadge({ rho }: { rho: number }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-sm border border-border px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
+      className="inline-flex items-center gap-1 rounded-sm border border-hairline px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-2"
       title={tooltip}
     >
       <span className="opacity-60">market exposure</span>
@@ -397,7 +397,7 @@ export default function CorrelationMatrix({ initialRegime = 1 }: CorrelationMatr
                         {ctxChips.map((chip, ci) => (
                           <span
                             key={ci}
-                            className="inline-flex items-center rounded-sm bg-surface-2/60 px-1.5 py-0.5 text-[10px] text-text-2 border border-border"
+                            className="inline-flex items-center rounded-sm bg-surface-2/60 px-1.5 py-0.5 text-[10px] text-text-2 border border-hairline"
                           >
                             {chip}
                           </span>

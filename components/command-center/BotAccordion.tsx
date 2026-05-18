@@ -92,7 +92,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
 
           {/* Secondary stopped-bot toggle — intentionally nested two levels deep */}
           {stoppedBots.length > 0 && (
-            <div className="pt-2 border-t border-border mt-2">
+            <div className="pt-2 border-t border-hairline mt-2">
               <button
                 onClick={() => setStoppedOpen((v) => !v)}
                 className="flex items-center gap-1.5 text-xs text-text-2 hover:text-text transition-colors px-1 py-0.5 w-full text-left"

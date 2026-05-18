@@ -97,7 +97,7 @@ function CohortRow({
 }) {
   const indicator = deltaIndicator(summary.median_delta_kelly_cap);
   return (
-    <div className="grid grid-cols-12 items-center gap-2 border-t border-border py-2 text-xs">
+    <div className="grid grid-cols-12 items-center gap-2 border-t border-hairline py-2 text-xs">
       <div className="col-span-3 font-medium text-text">
         {COHORT_LABEL[cohortKey]}
       </div>
@@ -196,7 +196,7 @@ export default function ShadowSizerSummaryCard() {
         ) : summary ? (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Observations
                 </p>
@@ -204,7 +204,7 @@ export default function ShadowSizerSummaryCard() {
                   {summary.n_observations.toLocaleString()}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Universal-default
                 </p>
@@ -212,7 +212,7 @@ export default function ShadowSizerSummaryCard() {
                   {formatPercent(summary.universal_default_fraction)}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-surface-2/40 p-3">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
                 <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Wilcoxon p
                 </p>

@@ -128,7 +128,7 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
       return 'bg-alert/15 text-alert border-destructive/30';
     case 'INCONCLUSIVE':
     default:
-      return 'bg-surface-2 text-text-2 border-border';
+      return 'bg-surface-2 text-text-2 border-hairline';
   }
 }
 

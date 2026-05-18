@@ -240,7 +240,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
               language.  Visible only when the bot has produced closed
               trades (active variant only). */}
           <div
-            className="mt-4 space-y-2 border-t border-border pt-3"
+            className="mt-4 space-y-2 border-t border-hairline pt-3"
             data-testid="live-monitoring-section"
           >
             <h4 className="text-xs font-semibold uppercase tracking-wider text-text-2">

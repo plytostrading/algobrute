@@ -502,7 +502,7 @@ function TickerPicker({
             className={`rounded-md border px-2 py-1 text-xs font-mono tracking-wide transition ${
               isActive
                 ? 'border-primary bg-mint/10 text-primary'
-                : 'border-border bg-bg hover:bg-surface-2/50 text-text-2'
+                : 'border-hairline bg-bg hover:bg-surface-2/50 text-text-2'
             }`}
           >
             {t}
@@ -690,7 +690,7 @@ function PosteriorStrip({
       <span className="w-[34px] shrink-0 text-[9px] font-semibold uppercase tracking-wider text-text-2">
         {label}
       </span>
-      <div className="flex h-[10px] flex-1 overflow-hidden rounded-sm border border-border/50">
+      <div className="flex h-[10px] flex-1 overflow-hidden rounded-sm border border-hairline/50">
         {entries.map(({ state, p }) => (
           <div
             key={state}

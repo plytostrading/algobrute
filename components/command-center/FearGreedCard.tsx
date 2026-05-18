@@ -181,7 +181,7 @@ function divergenceBannerClass(label: string): string {
   if (label === 'Moderate Divergence') {
     return 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400';
   }
-  return 'bg-surface-2/40 border-border text-text-2';
+  return 'bg-surface-2/40 border-hairline text-text-2';
 }
 
 // ---------------------------------------------------------------------------

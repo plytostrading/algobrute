@@ -90,7 +90,7 @@ function statusStyle(status: StageStatus): StatusStyle {
         iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-surface-2 text-text-2 border-border',
+        pillClass: 'bg-surface-2 text-text-2 border-hairline',
         defaultLabel: 'Skipped',
       };
     case 'pending':
@@ -100,7 +100,7 @@ function statusStyle(status: StageStatus): StatusStyle {
         iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-surface-2 text-text-2 border-border',
+        pillClass: 'bg-surface-2 text-text-2 border-hairline',
         defaultLabel: 'Pending',
       };
   }

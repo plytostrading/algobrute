@@ -130,7 +130,7 @@ function BotADXTooltip({
           {directionIcon(entry.dominantDirection)} {entry.dominantDirection}
         </span>
       </p>
-      <div className="border-t border-border pt-2 space-y-1.5">
+      <div className="border-t border-hairline pt-2 space-y-1.5">
         {entry.tickers.map((t) => {
           const dir = t.trend_direction as TrendDirection;
           return (
@@ -145,7 +145,7 @@ function BotADXTooltip({
           );
         })}
       </div>
-      <p className="text-[10px] text-text-2 mt-2 border-t border-border pt-1.5">
+      <p className="text-[10px] text-text-2 mt-2 border-t border-hairline pt-1.5">
         Wilder ADX · 14-period
       </p>
     </div>

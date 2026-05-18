@@ -60,7 +60,7 @@ function verdictStyle(verdict: string): VerdictStyle {
     default:
       return {
         label: 'Inconclusive',
-        className: 'bg-surface-2 text-text-2 border-border',
+        className: 'bg-surface-2 text-text-2 border-hairline',
       };
   }
 }

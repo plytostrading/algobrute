@@ -98,7 +98,7 @@ export function HeatmapWithMicroCharts({
                 return (
                   <td
                     key={c}
-                    className="border border-border p-0"
+                    className="border border-hairline p-0"
                     title={cell?.tooltipContent}
                     style={{ backgroundColor: bg, minWidth: 54 }}
                   >

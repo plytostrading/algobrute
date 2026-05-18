@@ -109,7 +109,7 @@ interface BaselineBannerProps {
 function BaselineBanner({ metrics, analyticsSource }: BaselineBannerProps) {
   if (metrics.data_insufficient) {
     return (
-      <div className="rounded-lg bg-surface-2/30 border border-border px-4 py-3 text-sm text-text-2 flex items-center gap-2">
+      <div className="rounded-lg bg-surface-2/30 border border-hairline px-4 py-3 text-sm text-text-2 flex items-center gap-2">
         <Info className="h-4 w-4 shrink-0 opacity-60" />
         Insufficient trade history to compute fleet baseline metrics (need ≥ 100 observations
         {metrics.n_observations !== null ? `; current T = ${metrics.n_observations}` : ''}).
@@ -382,7 +382,7 @@ export default function FleetSensitivityPanel() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center gap-2 rounded-lg bg-surface-2/30 border border-border px-4 py-3 text-sm text-text-2">
+          <div className="flex items-center gap-2 rounded-lg bg-surface-2/30 border border-hairline px-4 py-3 text-sm text-text-2">
             <AlertTriangle className="h-4 w-4 shrink-0 opacity-60" />
             Unable to load sensitivity analysis. Data will appear once sufficient trade history
             is available.

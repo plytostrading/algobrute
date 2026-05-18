@@ -232,7 +232,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
   };
 
   return (
-    <div className="mt-5 pt-4 border-t border-border/50">
+    <div className="mt-5 pt-4 border-t border-hairline/50">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-2">
         Regime Performance Breakdown
       </p>
@@ -240,7 +240,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
         Path-averaged stats across all CPCV paths · expand to view by date range
       </p>
 
-      <div className="divide-y divide-border/40 rounded-md border border-border/50 overflow-hidden">
+      <div className="divide-y divide-border/40 rounded-md border border-hairline/50 overflow-hidden">
         {summaries.map((s) => {
           const isOpen = openRegimes.has(s.regime);
           const color = REGIME_COLORS[s.regime];
@@ -308,7 +308,7 @@ export default function RegimeBreakdown({ trades, regimeLabels }: RegimeBreakdow
                       <span className="text-right">Avg Ret</span>
                     </div>
 
-                    <div className="divide-y divide-border/30 rounded border border-border/30">
+                    <div className="divide-y divide-border/30 rounded border border-hairline/30">
                       {s.episodes.map((ep, i) => {
                         const epColor =
                           ep.stats.avgReturn >= 0
