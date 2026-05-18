@@ -31,8 +31,8 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
   return (
     <aside className="w-80 shrink-0 space-y-4">
       {/* ── Value at Risk ── */}
-      <div className="rounded-lg border p-4 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2">
+      <div className="rounded-md border border-hairline bg-surface p-4 space-y-3">
+        <h3 className="text-[11px] font-mono uppercase tracking-wider text-text-2">
           Value at Risk
         </h3>
 
@@ -46,10 +46,10 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
           <div className="space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-text-2">
+                <p className="v3-stat-label">
                   VaR 95%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-alert">
+                <p className="v3-value sm alert">
                   {formatCurrency(varData.var_95_dollar)}
                 </p>
                 <p className="text-[10px] text-text-2">
@@ -57,10 +57,10 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-text-2">
+                <p className="v3-stat-label">
                   CVaR 95%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-alert">
+                <p className="v3-value sm alert">
                   {formatCurrency(varData.cvar_95_dollar)}
                 </p>
                 <p className="text-[10px] text-text-2">
@@ -71,18 +71,18 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-text-2">
+                <p className="v3-stat-label">
                   VaR 99%
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-alert">
+                <p className="v3-value sm alert">
                   {formatCurrency(varData.var_99_dollar)}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-wider text-text-2">
+                <p className="v3-stat-label">
                   Max Sim. Loss
                 </p>
-                <p className="font-mono-data text-sm font-semibold text-alert">
+                <p className="v3-value sm alert">
                   {(varData.max_simulated_loss_pct * 100).toFixed(1)}%
                 </p>
               </div>
@@ -100,8 +100,8 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
 
       {/* ── Fleet Exposure ── */}
       {weather && (
-        <div className="rounded-lg border p-4 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2">
+        <div className="rounded-md border border-hairline bg-surface p-4 space-y-3">
+          <h3 className="text-[11px] font-mono uppercase tracking-wider text-text-2">
             Fleet Exposure
           </h3>
           <div className="space-y-2.5">
@@ -134,8 +134,8 @@ export default function FleetAnalyticsSidebar({ weather }: FleetAnalyticsSidebar
       )}
 
       {/* ── Risk Attribution ── */}
-      <div className="rounded-lg border p-4 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2">
+      <div className="rounded-md border border-hairline bg-surface p-4 space-y-3">
+        <h3 className="text-[11px] font-mono uppercase tracking-wider text-text-2">
           Risk Attribution
         </h3>
 
