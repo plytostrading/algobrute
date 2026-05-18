@@ -1,29 +1,24 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+/**
+ * AppHeader — v3 thin top strip.
+ *
+ * Renders inside the right column of `.v3-app` grid (sidebar owns the left).
+ * No more SidebarTrigger (no collapse machinery in v3 shell) and no more user
+ * avatar dropdown (AppSidebar footer owns that). What remains: page title,
+ * search affordance, notifications bell, theme toggle.
+ */
+
+import { usePathname } from 'next/navigation';
 import { Moon, Sun, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { SidebarTrigger } from '@/components/ui/sidebar';
-import { Separator } from '@/components/ui/separator';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import NotificationsBell from '@/components/layout/NotificationsBell';
-import { useUserProfile } from '@/hooks/useUserProfile';
-import { useAuth } from '@/store/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
 import { useColorMode } from '@/hooks/useColorMode';
-import { getInitials } from '@/lib/user';
 
 const pageTitles: Record<string, string> = {
   '/': 'Command Center',
@@ -32,48 +27,43 @@ const pageTitles: Record<string, string> = {
   '/operations': 'Operations',
   '/insights': 'Insights',
   '/settings': 'Settings',
+  '/portfolio': 'Portfolio',
+  '/fleet-journey': 'Fleet Journey',
+  '/fleet-control': 'Fleet Control',
 };
 
 export default function AppHeader() {
   const pathname = usePathname();
-  const router = useRouter();
   const [colorMode, setColorMode] = useColorMode();
-  const { data: profile } = useUserProfile();
-  const { logout } = useAuth();
-  const queryClient = useQueryClient();
-  const initials = profile ? getInitials(profile.email) : '…';
 
-  const pageTitle = pageTitles[pathname] || 'AlgoBrute';
-
-  const handleLogout = async () => {
-    await logout();
-    queryClient.clear();
-    router.replace('/login');
-  };
+  const pageTitle =
+    pageTitles[pathname] ??
+    pageTitles[`/${pathname.split('/')[1] ?? ''}`] ??
+    'AlgoBrute';
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-bg px-4">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mr-2 h-4" />
-
-      <h1 className="text-sm font-semibold">{pageTitle}</h1>
+    <header
+      className="flex h-12 shrink-0 items-center gap-2 border-b border-hairline bg-bg px-6"
+    >
+      <h1 className="font-mono text-[11px] uppercase tracking-[0.12em] text-text-3">
+        {pageTitle}
+      </h1>
 
       <div className="ml-auto flex items-center gap-1">
-        {/* Search trigger */}
-        <Button variant="outline" size="sm" className="hidden h-8 w-64 justify-start gap-2 text-text-2 md:flex">
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden h-8 w-64 justify-start gap-2 border-hairline bg-transparent text-text-2 md:flex"
+        >
           <Search className="h-3.5 w-3.5" />
           <span className="text-xs">Search...</span>
-          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-surface-2 px-1.5 text-[10px] font-medium text-text-2">
+          <kbd className="ml-auto pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border border-hairline bg-surface px-1.5 text-[10px] font-medium text-text-2">
             ⌘K
           </kbd>
         </Button>
 
-        <Separator orientation="vertical" className="mx-2 hidden h-4 md:block" />
-
-        {/* Notifications — task #364: real customer inbox bell + dropdown */}
         <NotificationsBell />
 
-        {/* Theme toggle */}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -81,6 +71,7 @@ export default function AppHeader() {
               size="icon"
               className="h-8 w-8"
               onClick={() => setColorMode(colorMode === 'light' ? 'dark' : 'light')}
+              aria-label="Toggle theme"
             >
               {colorMode === 'light' ? (
                 <Moon className="h-4 w-4" />
@@ -91,29 +82,6 @@ export default function AppHeader() {
           </TooltipTrigger>
           <TooltipContent>Toggle theme</TooltipContent>
         </Tooltip>
-
-        {/* User avatar */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-              </Avatar>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end">
-            <DropdownMenuItem onClick={() => router.push('/settings')}>
-              Settings
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="text-alert focus:text-alert"
-              onClick={() => void handleLogout()}
-            >
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
     </header>
   );

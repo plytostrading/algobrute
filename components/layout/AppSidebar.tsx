@@ -1,5 +1,18 @@
 'use client';
 
+/**
+ * AppSidebar — v3 styled sidebar.
+ *
+ * Replaces the prior shadcn-Sidebar-primitive-based sidebar with App B's
+ * v3 visual pattern: dark `--bg-2` surface, numbered mono prefixes, mint
+ * brand mark, compact sticky shell. No collapse/expand behavior — App B
+ * keeps the sidebar always-visible.
+ *
+ * Primary nav follows App B's 01-07 numbered structure. Secondary nav
+ * preserves App A's distinct features (Originate, Fleet Journey, Fleet
+ * Control) that have backend wiring but no App B prototype counterpart.
+ */
+
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useUserProfile } from '@/hooks/useUserProfile';
@@ -8,31 +21,6 @@ import { useAuth } from '@/store/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { getInitials, getDisplayName } from '@/lib/user';
 import {
-  Briefcase,
-  LayoutDashboard,
-  FlaskConical,
-  Radio,
-  LineChart,
-  Settings,
-  ChevronUp,
-  Activity,
-  Shield,
-  Sparkles,
-} from 'lucide-react';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarSeparator,
-} from '@/components/ui/sidebar';
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,41 +28,46 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ChevronUp } from 'lucide-react';
 
-const mainNav = [
-  { icon: Briefcase, label: 'Portfolio', path: '/portfolio' },
-  { icon: LayoutDashboard, label: 'Command Center', path: '/' },
-  { icon: Sparkles, label: 'Originate', path: '/originate' },
-  { icon: FlaskConical, label: 'Workbench', path: '/workbench' },
-  { icon: Radio, label: 'Operations', path: '/operations' },
-  { icon: Shield, label: 'Fleet Journey', path: '/fleet-journey' },
-  { icon: LineChart, label: 'Insights', path: '/insights' },
+interface NavItem {
+  label: string;
+  path: string;
+  num?: string;
+}
+
+const PRIMARY_NAV: NavItem[] = [
+  { num: '01', label: 'Command', path: '/' },
+  { num: '02', label: 'Operations', path: '/operations' },
+  { num: '03', label: 'Workbench', path: '/workbench' },
+  { num: '04', label: 'Insights', path: '/insights' },
+  { num: '05', label: 'Portfolio', path: '/portfolio' },
+  { num: '06', label: 'Settings', path: '/settings' },
 ];
 
-const settingsNav = [
-  { icon: Settings, label: 'Settings', path: '/settings' },
+// App A unique features — preserve in nav, no App B prototype equivalent.
+const SECONDARY_NAV: NavItem[] = [
+  { label: 'Originate', path: '/originate' },
+  { label: 'Fleet Journey', path: '/fleet-journey' },
+  { label: 'Fleet Control', path: '/fleet-control' },
 ];
+
+function isActive(currentPath: string, itemPath: string): boolean {
+  if (itemPath === '/') return currentPath === '/';
+  return currentPath.startsWith(itemPath);
+}
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const isActive = (path: string) =>
-    path === '/' ? pathname === '/' : pathname.startsWith(path);
   const { data: profile } = useUserProfile();
   const { data: alpacaStatus } = useAlpacaStatus();
   const { logout } = useAuth();
   const queryClient = useQueryClient();
   const initials = profile ? getInitials(profile.email) : '…';
   const displayName = profile ? getDisplayName(profile.email) : 'Loading…';
-  // Beta is paper-only, so the sidebar indicator reflects paper-mode connection
-  // (the only mode that gates trading today).  Post-E.4.B mode-aware fields are
-  // authoritative; the legacy `connected` flag is only relied on if those are
-  // missing from the response (older backends).
   const paperConnected =
     alpacaStatus?.paper_connected ?? alpacaStatus?.connected ?? false;
-  const subtitle = profile
-    ? `${profile.expertise_level}${paperConnected ? ' · Alpaca ✓' : ''}`
-    : '…';
 
   const handleLogout = async () => {
     await logout();
@@ -83,121 +76,80 @@ export default function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-mint text-bg">
-                  <Activity className="size-4" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">AlgoBrute</span>
-                  <span className="truncate text-xs text-text-2">Trading Platform</span>
-                </div>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
+    <aside className="v3-sidebar">
+      <Link href="/" className="v3-brand" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <div className="brand-mark">AB</div>
+        <div className="brand-text">
+          <b>AlgoBrute</b>
+          <span>v3 · trading</span>
+        </div>
+      </Link>
 
-      <SidebarSeparator />
+      <nav aria-label="Primary navigation">
+        {PRIMARY_NAV.map((item) => (
+          <Link
+            key={item.path}
+            href={item.path}
+            className={`side-link${isActive(pathname, item.path) ? ' on' : ''}`}
+          >
+            {item.num && <span className="num">{item.num}</span>}
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Platform</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {mainNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive(item.path)}
-                      tooltip={item.label}
-                    >
-                      <Link href={item.path}>
-                        <Icon />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <div>
+        <div className="side-section-label">Originate &amp; Manage</div>
+        <nav aria-label="Secondary navigation">
+          {SECONDARY_NAV.map((item) => (
+            <Link
+              key={item.path}
+              href={item.path}
+              className={`side-link${isActive(pathname, item.path) ? ' on' : ''}`}
+            >
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </nav>
+      </div>
 
-        <SidebarGroup>
-          <SidebarGroupLabel>System</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {settingsNav.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive(item.path)}
-                      tooltip={item.label}
-                    >
-                      <Link href={item.path}>
-                        <Icon />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton
-                  size="lg"
-                  className="data-[state=open]:bg-surface data-[state=open]:text-text"
-                >
-                  <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-mint/10 text-xs font-semibold">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">{displayName}</span>
-                    <span className="truncate text-xs text-text-2 capitalize">{subtitle}</span>
-                  </div>
-                  <ChevronUp className="ml-auto size-4" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-[--radix-dropdown-menu-trigger-width] min-w-56 rounded-lg"
-                side="top"
-                align="end"
-                sideOffset={4}
-              >
-                <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  Settings
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-alert focus:text-alert"
-                  onClick={() => void handleLogout()}
-                >
-                  Log out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-    </Sidebar>
+      <div className="v3-side-foot">
+        <div className="side-status">
+          <span className={`dot${paperConnected ? ' live' : ''}`} />
+          <span>{paperConnected ? 'paper · connected' : 'paper · offline'}</span>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="side-link"
+              style={{ width: '100%', cursor: 'pointer' }}
+              aria-label="Account menu"
+            >
+              <Avatar className="h-7 w-7 rounded-md">
+                <AvatarFallback className="rounded-md text-xs font-semibold bg-mint text-bg">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {displayName}
+              </span>
+              <ChevronUp className="size-3" style={{ color: 'var(--text-3)' }} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" sideOffset={6}>
+            <DropdownMenuItem onClick={() => router.push('/settings')}>
+              Settings
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-alert focus:text-alert"
+              onClick={() => void handleLogout()}
+            >
+              Log out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </aside>
   );
 }
