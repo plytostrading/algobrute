@@ -399,6 +399,22 @@
 .side-link.on {
   background: var(--surface-2);
   color: var(--text);
+  position: relative;
+}
+
+.side-link.on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--mint);
+  border-radius: 2px;
+}
+
+.side-link.on .num {
+  color: var(--mint);
 }
 
 .side-link .num {
