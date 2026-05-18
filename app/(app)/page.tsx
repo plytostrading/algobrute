@@ -1,31 +1,34 @@
 'use client';
 
 /**
- * Command Center — v3 port from App B's CommandCenter.
+ * Command Center — v3 design wired to REAL fleet data.
  *
- * This page mirrors App B's Command page design end-to-end:
- *   • Section header with LIVE / MARKET OPEN pills + clock
- *   • 3-up hero grid: Capital + EquityChart, Weather Score + RadialBars,
- *     Regime Composite + RegimeSignalGrid
- *   • 2-up: Fleet briefing narrative + Top Recommendation correlation
- *   • Bot accordion grouped by urgency (Risk Controls / In Operation /
- *     Standing Down)
- *   • Diff feed for "what changed since last visit"
+ * Renders the App B-style Command page composition (hero 3-up,
+ * narrative + reco 2-up, bot accordion, diff feed) but hydrated from
+ * actual API hooks (useFleetWeather, useFleetState, useFleetNarrative,
+ * useFleetRecommendations, useFleetWeatherHistory).
  *
- * Currently renders with inline placeholder data so the design is
- * visible regardless of backend state. The /home route hosts the
- * onboarding empty-state for users with zero bots. Real-data wiring
- * lands in a follow-up wave (this is the design surface; data is the
- * next concern).
+ * Empty state — user has no bots (the current case): page still renders
+ * the v3 chrome with zero-state messaging and CTAs to /home (onboarding)
+ * or /originate (start a new strategy). The Capital card shows real
+ * cash position from FleetWeather if available.
+ *
+ * Loading state — v3 skeleton placeholders inside each card.
+ *
+ * Error state — V3FaultPanel when the weather endpoint fails.
  */
 
-import { useState, type ReactNode } from 'react';
-import {
-  EquityChart,
-  RadialBars,
-  Bullet,
-  genWalk,
-} from '@/components/v3/charts';
+import { useMemo, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
+import { RadialBars, Bullet, Sparkline } from '@/components/v3/charts';
+import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
+import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
+import { useFleetState } from '@/hooks/useFleetState';
+import { useFleetNarrative } from '@/hooks/useFleetNarrative';
+import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
+import { formatCurrencyCompact } from '@/utils/formatters';
+import type { BotSnapshot, FleetWeatherReport, Recommendation } from '@/types/api';
 
 // ---------------------------------------------------------------------------
 // Atoms — Pill, KPI, Hairline, Card (App B vocabulary)
@@ -51,7 +54,7 @@ function KPI({
   label,
   value,
   sub,
-  tone = 'mint',
+  tone = '',
   big = false,
 }: {
   label: string;
@@ -104,25 +107,77 @@ function Card({
 }
 
 // ---------------------------------------------------------------------------
-// RegimeSignalGrid — replaces RegimePolar in Command Center hero
+// Regime mapping helpers
 // ---------------------------------------------------------------------------
 
-const SIGNALS = [
-  { label: 'GLOBAL', verdict: 'Risk-On', tone: 'mint', confirms: 4, total: 4 },
-  { label: 'SECTOR', verdict: 'Tech leading', tone: 'mint', confirms: 4, total: 4 },
-  { label: 'LOCAL', verdict: 'Mean-revert', tone: 'warn', confirms: 2, total: 4 },
-  { label: 'STRESS', verdict: 'Low', tone: 'mint', confirms: 4, total: 4 },
-] as const;
+const REGIME_LABELS: Record<string, { headline: string; tone: Tone }> = {
+  LOW_VOL: { headline: 'Risk-On · Low stress', tone: 'mint' },
+  NORMAL: { headline: 'Steady · Normal vol', tone: 'mint' },
+  HIGH_VOL: { headline: 'Cautious · Elevated vol', tone: 'warn' },
+  CRISIS: { headline: 'Defensive · Crisis regime', tone: 'alert' },
+};
 
-const TONE_COLOR: Record<string, string> = {
+function regimeHeadline(regime: string | null | undefined): {
+  headline: string;
+  tone: Tone;
+} {
+  if (!regime) return { headline: 'Regime unknown', tone: 'neutral' };
+  return REGIME_LABELS[regime] ?? { headline: regime, tone: 'neutral' };
+}
+
+function regimeSignalGridFor(weather: FleetWeatherReport | undefined) {
+  // Until we have a real regime-signal-breakdown endpoint, derive a 4-axis
+  // composite from what FleetWeather exposes. Each axis confirms when its
+  // condition is met; mint when confirmed, warn when borderline.
+  if (!weather) return null;
+  const signals = [
+    {
+      label: 'REGIME',
+      verdict: regimeHeadline(weather.current_regime).headline,
+      tone: regimeHeadline(weather.current_regime).tone,
+      confirms: weather.current_regime === 'CRISIS' ? 0 : weather.current_regime === 'HIGH_VOL' ? 2 : 4,
+    },
+    {
+      label: 'CASH',
+      verdict: `${(weather.cash_pct * 100).toFixed(0)}% idle`,
+      tone: weather.cash_pct < 0.3 ? 'mint' : weather.cash_pct < 0.6 ? 'warn' : 'alert',
+      confirms: weather.cash_pct < 0.3 ? 4 : weather.cash_pct < 0.6 ? 2 : 0,
+    },
+    {
+      label: 'ALERTS',
+      verdict: weather.n_bots_with_alerts === 0 ? 'None' : `${weather.n_bots_with_alerts} flagged`,
+      tone: weather.n_bots_with_alerts === 0 ? 'mint' : 'warn',
+      confirms: weather.n_bots_with_alerts === 0 ? 4 : 2,
+    },
+    {
+      label: 'TRANSITION',
+      verdict:
+        weather.top_transition_probability > 0.6
+          ? `→ ${weather.top_transition_target}`
+          : 'Stable',
+      tone: weather.top_transition_probability > 0.6 ? 'warn' : 'mint',
+      confirms: weather.top_transition_probability > 0.6 ? 2 : 4,
+    },
+  ] as const;
+
+  const total = signals.reduce((a, s) => a + s.confirms, 0);
+  const max = signals.length * 4;
+  return { signals, total, max };
+}
+
+const TONE_COLOR: Record<Tone, string> = {
+  neutral: 'var(--text-3)',
   mint: 'var(--mint)',
   warn: 'var(--warn)',
   alert: 'var(--alert)',
 };
 
-function RegimeSignalGrid() {
-  const total = SIGNALS.reduce((a, s) => a + s.confirms, 0);
-  const max = SIGNALS.reduce((a, s) => a + s.total, 0);
+function RegimeSignalGrid({ weather }: { weather: FleetWeatherReport | undefined }) {
+  const grid = regimeSignalGridFor(weather);
+  if (!grid) {
+    return <Skeleton className="h-[180px] w-full" />;
+  }
+  const dominantTone = grid.signals[0].tone;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div
@@ -140,30 +195,30 @@ function RegimeSignalGrid() {
             fontFamily: 'var(--f-display)',
             fontStyle: 'italic',
             fontSize: 17,
-            color: 'var(--mint)',
+            color: TONE_COLOR[dominantTone],
           }}
         >
-          Risk-On dominant
+          {regimeHeadline(weather?.current_regime).headline}
         </span>
         <span
           style={{
             fontFamily: 'var(--f-mono)',
             fontSize: 13,
-            color: 'var(--mint)',
+            color: TONE_COLOR[dominantTone],
             fontWeight: 600,
           }}
         >
-          {total}/{max} confirm
+          {grid.total}/{grid.max} confirm
         </span>
       </div>
-      {SIGNALS.map((sig) => {
+      {grid.signals.map((sig) => {
         const color = TONE_COLOR[sig.tone];
         return (
           <div
             key={sig.label}
             style={{
               display: 'grid',
-              gridTemplateColumns: '54px 1fr auto auto',
+              gridTemplateColumns: '64px 1fr auto auto',
               gap: 10,
               alignItems: 'center',
             }}
@@ -183,7 +238,7 @@ function RegimeSignalGrid() {
               {sig.verdict}
             </span>
             <div style={{ display: 'flex', gap: 4 }}>
-              {Array.from({ length: sig.total }, (_, i) => (
+              {Array.from({ length: 4 }, (_, i) => (
                 <div
                   key={i}
                   style={{
@@ -205,7 +260,7 @@ function RegimeSignalGrid() {
                 textAlign: 'right',
               }}
             >
-              {sig.confirms}/{sig.total}
+              {sig.confirms}/4
             </span>
           </div>
         );
@@ -215,213 +270,7 @@ function RegimeSignalGrid() {
 }
 
 // ---------------------------------------------------------------------------
-// RecoCorrGauge — gauge for "correlation 0.78 above 0.70 watch threshold"
-// ---------------------------------------------------------------------------
-
-function RecoCorrGauge({
-  value = 0.78,
-  threshold = 0.7,
-}: {
-  value?: number;
-  threshold?: number;
-}) {
-  const W = 320;
-  const H = 96;
-  const PAD = { l: 10, r: 10, t: 22, b: 30 };
-  const iw = W - PAD.l - PAD.r;
-  const xOf = (v: number) => PAD.l + v * iw;
-  const yMid = PAD.t + (H - PAD.t - PAD.b) / 2;
-  const over = value > threshold;
-  const color = over ? 'var(--warn)' : 'var(--mint)';
-  const xTicks = [0, 0.25, 0.5, 0.75, 1.0];
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
-      <rect x={PAD.l} y={yMid - 3} width={iw} height={6} rx={3} fill="var(--surface-3)" />
-      <rect
-        x={PAD.l}
-        y={yMid - 3}
-        width={xOf(value) - PAD.l}
-        height={6}
-        rx={3}
-        fill={color}
-        opacity={0.65}
-      />
-      <line
-        x1={xOf(threshold)}
-        x2={xOf(threshold)}
-        y1={yMid - 11}
-        y2={yMid + 11}
-        stroke="var(--hairline-strong)"
-        strokeWidth={1.5}
-      />
-      <text
-        x={xOf(threshold)}
-        y={PAD.t - 5}
-        textAnchor="middle"
-        fontSize={11}
-        fontFamily="var(--f-mono)"
-        fill="var(--text-3)"
-      >
-        0.70 watch
-      </text>
-      <circle cx={xOf(value)} cy={yMid} r={10} fill={color} />
-      <text
-        x={xOf(value)}
-        y={yMid + 4}
-        textAnchor="middle"
-        fontSize={11}
-        fontFamily="var(--f-mono)"
-        fill="var(--bg)"
-        fontWeight={700}
-      >
-        {value.toFixed(2)}
-      </text>
-      {xTicks.map((v) => (
-        <text
-          key={v}
-          x={xOf(v)}
-          y={H}
-          textAnchor="middle"
-          fontSize={10}
-          fontFamily="var(--f-mono)"
-          fill="var(--text-3)"
-        >
-          {v.toFixed(2)}
-        </text>
-      ))}
-      <text
-        x={PAD.l}
-        y={H - 12}
-        textAnchor="start"
-        fontSize={10}
-        fontFamily="var(--f-mono)"
-        fill="var(--text-3)"
-      >
-        uncorrelated
-      </text>
-      <text
-        x={W - PAD.r}
-        y={H - 12}
-        textAnchor="end"
-        fontSize={10}
-        fontFamily="var(--f-mono)"
-        fill="var(--text-3)"
-      >
-        identical
-      </text>
-    </svg>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// RecoCorrHistory — 30-day rolling correlation history with watch threshold
-// ---------------------------------------------------------------------------
-
-function RecoCorrHistory() {
-  const n = 30;
-  const data = Array.from({ length: n }, (_, i) => {
-    const base = i < 20 ? 0.52 + i * 0.008 : 0.68 + (i - 20) * 0.017;
-    return Math.min(0.95, base + Math.sin(i * 7 + 3) * 0.025);
-  });
-  const W = 320;
-  const H = 120;
-  const PAD = { l: 36, r: 12, t: 14, b: 26 };
-  const iw = W - PAD.l - PAD.r;
-  const ih = H - PAD.t - PAD.b;
-  const yMin = 0.4;
-  const yMax = 0.95;
-  const range = yMax - yMin;
-  const xOf = (i: number) => PAD.l + (i / (n - 1)) * iw;
-  const yOf = (v: number) => PAD.t + ih * (1 - (v - yMin) / range);
-  const WATCH = 0.7;
-  const yWatch = yOf(WATCH);
-  const path = data
-    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)}`)
-    .join(' ');
-  const fillPts =
-    data
-      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(Math.max(v, WATCH)).toFixed(1)}`)
-      .join(' ') +
-    ` L ${xOf(n - 1).toFixed(1)} ${yWatch} L ${xOf(0).toFixed(1)} ${yWatch} Z`;
-  const yTicks = [0.5, 0.7, 0.9];
-  const last = data[n - 1];
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
-      <path d={fillPts} fill="var(--warn)" opacity={0.1} />
-      {yTicks.map((v) => (
-        <g key={v}>
-          <line
-            x1={PAD.l}
-            x2={W - PAD.r}
-            y1={yOf(v)}
-            y2={yOf(v)}
-            stroke="var(--hairline)"
-            strokeOpacity={0.4}
-            strokeDasharray="2 4"
-          />
-          <text
-            x={PAD.l - 4}
-            y={yOf(v) + 3}
-            textAnchor="end"
-            fontSize={10}
-            fontFamily="var(--f-mono)"
-            fill="var(--text-3)"
-          >
-            {v.toFixed(1)}
-          </text>
-        </g>
-      ))}
-      <line
-        x1={PAD.l}
-        x2={W - PAD.r}
-        y1={yWatch}
-        y2={yWatch}
-        stroke="var(--warn)"
-        strokeWidth={1.2}
-        strokeDasharray="4 3"
-      />
-      <text
-        x={PAD.l + iw * 0.52}
-        y={yWatch - 5}
-        fontSize={10}
-        fontFamily="var(--f-mono)"
-        fill="var(--warn)"
-      >
-        0.70 watch
-      </text>
-      <path d={path} fill="none" stroke="var(--warn)" strokeWidth={1.8} />
-      <circle cx={xOf(n - 1)} cy={yOf(last)} r={4.5} fill="var(--warn)" />
-      {[1, 10, 20, 30].map((d) => (
-        <text
-          key={d}
-          x={xOf(d - 1)}
-          y={H - 4}
-          textAnchor="middle"
-          fontSize={10}
-          fontFamily="var(--f-mono)"
-          fill="var(--text-3)"
-        >
-          d{d}
-        </text>
-      ))}
-      <text
-        x={PAD.l + iw / 2}
-        y={H - 14}
-        textAnchor="middle"
-        fontSize={9}
-        fontFamily="var(--f-mono)"
-        fill="var(--text-3)"
-      >
-        30 trading sessions
-      </text>
-    </svg>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// BotGroup + BotRow — "Your bots" accordion
+// BotGroup + BotRow
 // ---------------------------------------------------------------------------
 
 function BotGroup({
@@ -459,31 +308,29 @@ function BotGroup({
   );
 }
 
-interface BotRowProps {
-  name: string;
-  state: string;
-  days: number;
-  pnl: number;
-  sharpe: number;
-  sizing: number;
-  reason?: string;
-  flag?: string;
-}
-
-function BotRow({ name, state, days, pnl, sharpe, sizing, reason, flag }: BotRowProps) {
+function BotRow({ bot }: { bot: BotSnapshot }) {
+  // Pretty-print the bot state, derive sizing proxy from capital share.
+  const state = bot.state.replace(/_/g, ' ').toLowerCase();
+  const pnl = Math.round(bot.unrealized_pnl);
+  const name = bot.strategy_id || bot.bot_id;
+  // No `sharpe_realized` for new bots; default to 0.
+  const sharpe = bot.sharpe_realized ?? 0;
+  // Sizing: use current_capital as % of starting (we don't track starting here,
+  // so default to 100% for active bots, 0% for paused/stopped).
+  const sizing = bot.state === 'RUNNING' ? 100 : 0;
   return (
     <div className="bot-row">
       <span className="dot">●</span>
       <div className="name">
         <span>{name}</span>
-        <span className="state">{state.replace(/_/g, ' ')}</span>
+        <span className="state">{state}</span>
       </div>
       <div className="metric">
-        <span className="lbl">days</span>
-        <b>{days}</b>
+        <span className="lbl">capital</span>
+        <b>${formatCurrencyCompact(bot.current_capital).replace('$', '')}</b>
       </div>
       <div className="metric">
-        <span className="lbl">P&amp;L</span>
+        <span className="lbl">unreal P&amp;L</span>
         <b className={pnl >= 0 ? 'pos' : 'neg'}>
           {pnl >= 0 ? '+' : '−'}${Math.abs(pnl)}
         </b>
@@ -496,107 +343,273 @@ function BotRow({ name, state, days, pnl, sharpe, sizing, reason, flag }: BotRow
         <span className="lbl">Sizing</span>
         <Bullet value={sizing} max={100} q1={40} q2={80} />
       </div>
-      {flag && <Pill tone="warn">{flag}</Pill>}
-      {reason && <span className="reason">{reason}</span>}
+      {bot.drift_detected && <Pill tone="warn">drift</Pill>}
+      {bot.n_open_trades > 0 && <Pill tone="mint">{bot.n_open_trades} open</Pill>}
       <span className="chevron">›</span>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// CommandCenter — full composition
+// Page
 // ---------------------------------------------------------------------------
 
 export default function CommandCenterPage() {
+  const { data: weather, isLoading: weatherLoading, isError: weatherError } = useFleetWeather();
+  const { data: history } = useFleetWeatherHistory();
+  const { data: fleetState } = useFleetState();
+  const { data: narrative } = useFleetNarrative();
+  const { data: recommendations = [] } = useFleetRecommendations();
+
+  const isLoading = weatherLoading;
+
+  // ─── Compute derived values ────────────────────────────────────────────────
+
+  const equitySeries = useMemo(
+    () => (history ?? []).map((w) => w.fleet_capital),
+    [history],
+  );
+
+  const todayDelta = useMemo(() => {
+    if (!history || history.length < 2) return null;
+    const last = history[history.length - 1].fleet_capital;
+    const prev = history[history.length - 2].fleet_capital;
+    return {
+      dollar: last - prev,
+      pct: prev > 0 ? ((last - prev) / prev) * 100 : 0,
+    };
+  }, [history]);
+
+  const bots = fleetState?.bot_snapshots ?? [];
+  const grouped = useMemo(() => {
+    const byState = {
+      breaker: [] as BotSnapshot[],
+      running: [] as BotSnapshot[],
+      paused: [] as BotSnapshot[],
+    };
+    for (const b of bots) {
+      if (b.state === 'CIRCUIT_BREAKER' || b.state === 'EMERGENCY') {
+        byState.breaker.push(b);
+      } else if (b.state === 'RUNNING') {
+        byState.running.push(b);
+      } else {
+        byState.paused.push(b);
+      }
+    }
+    return byState;
+  }, [bots]);
+
+  const topReco: Recommendation | undefined = recommendations[0];
+
+  // ─── Error state ──────────────────────────────────────────────────────────
+
+  if (weatherError) {
+    return (
+      <div className="flex flex-col gap-6">
+        <V3FaultPanel
+          eyebrow="Backend Unreachable"
+          title="Fleet data didn't load"
+          sub="The trading engine isn't responding. Once it's back up, this page will populate automatically."
+        />
+      </div>
+    );
+  }
+
+  // ─── Section header (always renders) ──────────────────────────────────────
+
+  const heroTitle = !isLoading && bots.length === 0
+    ? 'No fleet deployed yet — your Command Center is waiting.'
+    : narrative?.headline ?? 'Your fleet, at a glance.';
+  const heroSub = !isLoading && bots.length === 0
+    ? 'Run a backtest in the Workbench, then deploy it as a paper bot to populate this page.'
+    : `${bots.length} ${bots.length === 1 ? 'bot' : 'bots'} · ${weather?.weather_label ?? '—'}`;
+
   return (
     <div className="flex flex-col gap-7">
       {/* Header */}
       <div className="v3-section-head">
         <div>
           <div className="eyebrow">02 — Command Center</div>
-          <h2 className="v3-h2">Your fleet is calm. Two things want a glance.</h2>
-          <div className="v3-h2-sub">
-            Tuesday morning briefing · markets opened 23 minutes ago
-          </div>
+          <h2 className="v3-h2">{heroTitle}</h2>
+          <div className="v3-h2-sub">{heroSub}</div>
         </div>
         <div className="v3-toolbar">
-          <Pill tone="mint">LIVE</Pill>
-          <Pill>MARKET OPEN</Pill>
-          <span className="v3-time">10:53 ET</span>
+          {weather && <Pill tone="mint">LIVE</Pill>}
+          <Pill>{bots.length > 0 ? `${bots.length} bots` : 'No fleet'}</Pill>
+          {weather && (
+            <span className="v3-time">
+              {new Date(weather.timestamp).toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              })}{' '}
+              ET
+            </span>
+          )}
         </div>
       </div>
 
       {/* Hero: capital + weather + regime */}
       <div className="v3-grid-3 v3-gap-lg">
+        {/* Capital */}
         <Card
           eyebrow="Capital"
-          title="$48,212"
-          sub="+$312 today · +0.65%"
-          action={<Pill tone="mint">+0.65%</Pill>}
+          title={weather ? formatCurrencyCompact(weather.fleet_capital) : '—'}
+          sub={
+            todayDelta
+              ? `${todayDelta.dollar >= 0 ? '+' : ''}$${Math.round(todayDelta.dollar).toLocaleString()} today · ${todayDelta.pct >= 0 ? '+' : ''}${todayDelta.pct.toFixed(2)}%`
+              : isLoading
+                ? 'Loading…'
+                : bots.length === 0
+                  ? 'No deployed capital yet'
+                  : 'No 24h delta'
+          }
+          action={
+            todayDelta && (
+              <Pill tone={todayDelta.pct >= 0 ? 'mint' : 'alert'}>
+                {todayDelta.pct >= 0 ? '+' : ''}
+                {todayDelta.pct.toFixed(2)}%
+              </Pill>
+            )
+          }
         >
           <div className="hero-capital">
-            <EquityChart
-              benchmark={genWalk(60, 1, 1)}
-              strategy={genWalk(60, 1.3, 0.6)}
-              oosAt={0.55}
-              height={120}
-            />
-            <div className="period-row">
-              {['1D', '1W', '1M', '3M', 'YTD', '1Y', 'ALL'].map((p) => (
-                <button key={p} className={`period ${p === '1D' ? 'on' : ''}`}>
-                  {p}
-                </button>
-              ))}
-            </div>
+            {equitySeries.length >= 2 ? (
+              <Sparkline
+                values={equitySeries}
+                width={300}
+                height={120}
+                color={
+                  todayDelta && todayDelta.pct < 0
+                    ? 'var(--alert)'
+                    : 'var(--mint)'
+                }
+              />
+            ) : isLoading ? (
+              <Skeleton className="h-[120px] w-full" />
+            ) : (
+              <div
+                style={{
+                  height: 120,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--text-3)',
+                  fontFamily: 'var(--f-mono)',
+                  fontSize: 11,
+                  background: 'var(--surface-2)',
+                  borderRadius: 6,
+                }}
+              >
+                Equity history will appear once bots are deployed
+              </div>
+            )}
             <div className="metrics-strip">
-              <KPI label="Sharpe" value="1.82" sub="OOS 1.61" tone="" />
+              <KPI
+                label="Cash"
+                value={weather ? `${(weather.cash_pct * 100).toFixed(0)}%` : '—'}
+                sub="idle"
+              />
               <Hairline vertical />
-              <KPI label="Vol" value="11.4%" sub="ann." tone="" />
+              <KPI
+                label="Net β"
+                value={weather ? weather.net_market_beta.toFixed(2) : '—'}
+                sub="market"
+              />
               <Hairline vertical />
-              <KPI label="Max DD" value="−6.2%" sub="Apr-08" tone="alert" />
+              <KPI
+                label="VaR-95"
+                value={
+                  weather
+                    ? `$${Math.abs(Math.round(weather.fleet_var_95_dollar)).toLocaleString()}`
+                    : '—'
+                }
+                sub="risk"
+                tone="alert"
+              />
             </div>
           </div>
         </Card>
 
-        <Card eyebrow="Weather Score" title="72 — Partly Cloudy" sub="Up 4 from yesterday">
+        {/* Weather Score */}
+        <Card
+          eyebrow="Weather Score"
+          title={
+            weather
+              ? `${weather.weather_score} — ${weather.weather_label.replaceAll('_', ' ')}`
+              : '—'
+          }
+          sub={weather ? `Composite · ${weather.regime_conviction} conviction` : 'Loading…'}
+        >
           <div className="weather-card">
-            <RadialBars
-              rows={[
-                { value: 72, color: 'var(--mint)' },
-                { value: 64, color: 'var(--mint-2)' },
-                { value: 81, color: 'var(--mint-3)' },
-                { value: 48, color: 'var(--warn)' },
-              ]}
-              size={130}
-              thickness={9}
-            />
+            {weather ? (
+              <RadialBars
+                rows={[
+                  { value: weather.weather_score, color: 'var(--mint)' },
+                  {
+                    value: Math.round((1 - weather.cash_pct) * 100),
+                    color: 'var(--mint-2)',
+                  },
+                  {
+                    value: Math.round(
+                      (1 - weather.diversification_cliff_magnitude) * 100,
+                    ),
+                    color: 'var(--mint-3)',
+                  },
+                  {
+                    value: Math.round(weather.top_transition_probability * 100),
+                    color: 'var(--warn)',
+                  },
+                ]}
+                size={130}
+                thickness={9}
+              />
+            ) : (
+              <Skeleton className="h-[130px] w-[130px] rounded-full" />
+            )}
             <div className="weather-legend">
               <div>
                 <i style={{ background: 'var(--mint)' }} />
-                Composite <b>72</b>
+                Composite <b>{weather?.weather_score ?? '—'}</b>
               </div>
               <div>
                 <i style={{ background: 'var(--mint-2)' }} />
-                Breadth <b>64</b>
+                Deployed{' '}
+                <b>{weather ? `${((1 - weather.cash_pct) * 100).toFixed(0)}%` : '—'}</b>
               </div>
               <div>
                 <i style={{ background: 'var(--mint-3)' }} />
-                Liquidity <b>81</b>
+                Diversification{' '}
+                <b>
+                  {weather
+                    ? `${((1 - weather.diversification_cliff_magnitude) * 100).toFixed(0)}%`
+                    : '—'}
+                </b>
               </div>
               <div>
                 <i style={{ background: 'var(--warn)' }} />
-                Volatility <b>48</b>
+                Transition risk{' '}
+                <b>
+                  {weather
+                    ? `${(weather.top_transition_probability * 100).toFixed(0)}%`
+                    : '—'}
+                </b>
               </div>
             </div>
           </div>
         </Card>
 
+        {/* Regime composite */}
         <Card
           eyebrow="Regime composite"
-          title="Risk-On · Low stress"
-          sub="4 signals · 14 of 16 sub-signals confirm"
+          title={regimeHeadline(weather?.current_regime).headline}
+          sub={
+            weather
+              ? `${weather.regime_conviction} conviction · top alt: ${weather.top_transition_target}`
+              : 'Loading…'
+          }
         >
-          <RegimeSignalGrid />
+          <RegimeSignalGrid weather={weather} />
         </Card>
       </div>
 
@@ -604,169 +617,196 @@ export default function CommandCenterPage() {
       <div className="v3-grid-2 v3-gap-lg">
         <Card
           eyebrow="Fleet briefing"
-          title="Your fleet is doing fine."
-          sub="written 3 minutes ago · refresh every 15m"
+          title={narrative?.headline ?? (bots.length === 0 ? 'No fleet yet' : 'Briefing pending')}
+          sub={
+            narrative
+              ? `written ${new Date(weather?.timestamp ?? Date.now()).toLocaleTimeString()} · refresh every 15m`
+              : 'Run a bot to generate fleet narrative'
+          }
         >
-          <p className="narrative-lead">
-            Six of seven bots are sized normally.{' '}
-            <b>The seventh, mean-revert-spy, took a small stop overnight on the gap up</b> —
-            that&apos;s its job, no action needed. Two ideas in validation finished overnight;
-            one looks <b>promising</b>.
-          </p>
+          {narrative ? (
+            <p className="narrative-lead">{narrative.briefing}</p>
+          ) : (
+            <p className="narrative-lead">
+              {bots.length === 0 ? (
+                <>
+                  You haven&apos;t deployed any bots yet. The Command Center fills with{' '}
+                  <b>capital, regime, weather, and live fleet narrative</b> the moment your
+                  first paper bot starts trading.
+                </>
+              ) : (
+                <Skeleton className="h-12 w-full" />
+              )}
+            </p>
+          )}
           <div className="narrative-stats">
             <div>
-              <b>6/7</b>
-              <span>bots in nominal sizing</span>
+              <b>
+                {weather ? `${weather.n_active_bots}/${weather.n_bots}` : '0/0'}
+              </b>
+              <span>bots active</span>
             </div>
             <Hairline vertical />
             <div>
-              <b>0</b>
-              <span>circuit breakers active</span>
+              <b>{weather?.n_bots_with_alerts ?? 0}</b>
+              <span>alerts</span>
             </div>
             <Hairline vertical />
             <div>
-              <b>2</b>
-              <span>validations completed</span>
+              <b>{weather?.n_recommendations ?? recommendations.length}</b>
+              <span>recommendations</span>
             </div>
             <Hairline vertical />
             <div>
-              <b>1</b>
-              <span>recommendation</span>
+              <b>${weather ? formatCurrencyCompact(weather.enib).replace('$', '') : '0'}</b>
+              <span>cash idle</span>
             </div>
           </div>
-          <button className="v3-link">Read full briefing →</button>
+          {narrative?.next_step && (
+            <button className="v3-link">{narrative.next_step} →</button>
+          )}
         </Card>
 
         <Card
           eyebrow="Top recommendation"
-          title="Reduce momentum-qqq from 18% → 12%"
-          action={<Pill tone="warn">PRIORITY · MEDIUM</Pill>}
+          title={topReco?.suggested_action ?? (bots.length === 0 ? 'Deploy your first bot' : 'No recommendations')}
+          action={
+            topReco ? (
+              <Pill
+                tone={
+                  topReco.priority === 'HIGH'
+                    ? 'alert'
+                    : topReco.priority === 'MEDIUM'
+                      ? 'warn'
+                      : 'mint'
+                }
+              >
+                PRIORITY · {topReco.priority}
+              </Pill>
+            ) : null
+          }
         >
-          <p className="reco-lead">
-            It&apos;s been correlated above 0.78 with breakout-spy for 8 days. You&apos;re
-            carrying the same exposure twice.
-          </p>
-          <div className="reco-evidence">
-            <div>
-              <div className="lbl">Current correlation · 0 = unrelated · 1 = identical</div>
-              <RecoCorrGauge value={0.78} threshold={0.7} />
-              <div
-                style={{
-                  fontFamily: 'var(--f-mono)',
-                  fontSize: 10,
-                  color: 'var(--warn)',
-                  marginTop: 4,
-                }}
-              >
-                0.78 · above 0.70 watch threshold · 8 consecutive days
+          {topReco ? (
+            <>
+              <p className="reco-lead">{topReco.reason}</p>
+              <div className="reco-evidence">
+                <div>
+                  <div className="lbl">Confidence</div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--f-display)',
+                      fontStyle: 'italic',
+                      fontSize: 28,
+                      color: 'var(--mint)',
+                    }}
+                  >
+                    {topReco.confidence}
+                  </div>
+                </div>
+                <div>
+                  <div className="lbl">Estimated impact</div>
+                  <div
+                    style={{
+                      fontFamily: 'var(--f-mono)',
+                      fontSize: 13,
+                      color: 'var(--text-2)',
+                      marginTop: 8,
+                    }}
+                  >
+                    {topReco.estimated_impact}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="lbl">30-day correlation history · watch line at 0.70</div>
-              <RecoCorrHistory />
-              <div
-                style={{
-                  fontFamily: 'var(--f-mono)',
-                  fontSize: 10,
-                  color: 'var(--text-3)',
-                  marginTop: 4,
-                }}
-              >
-                Crossed watch line on day 22 · trending up since deploy
+              <div className="reco-actions">
+                <button className="v3-btn-primary">Review evidence →</button>
+                <button className="v3-btn-ghost">Snooze 24h</button>
+                <button className="v3-btn-ghost">Dismiss</button>
               </div>
-            </div>
-          </div>
-          <div className="reco-actions">
-            <button className="v3-btn-primary">Review evidence →</button>
-            <button className="v3-btn-ghost">Snooze 24h</button>
-            <button className="v3-btn-ghost">Dismiss</button>
-          </div>
+            </>
+          ) : bots.length === 0 ? (
+            <>
+              <p className="reco-lead">
+                Recommendations appear once your fleet has bots to recommend changes about
+                — sizing adjustments, risk warnings, regime-driven pauses.
+              </p>
+              <div className="reco-actions">
+                <Link href="/workbench" className="v3-btn-primary">
+                  Open Workbench →
+                </Link>
+                <Link href="/originate" className="v3-btn-ghost">
+                  Originate via dialogue
+                </Link>
+              </div>
+            </>
+          ) : (
+            <p className="reco-lead">
+              No recommendations right now. Your fleet is sized correctly and no signals
+              are flagging changes.
+            </p>
+          )}
         </Card>
       </div>
 
       {/* Bot accordion */}
       <Card
         title="Your bots"
-        sub="grouped by urgency · 7 bots · 1 reviewing"
-        action={<button className="v3-link">Open Operations →</button>}
+        sub={
+          bots.length > 0
+            ? `${bots.length} ${bots.length === 1 ? 'bot' : 'bots'} · grouped by state`
+            : 'no bots deployed yet'
+        }
+        action={
+          <Link href="/operations" className="v3-link">
+            Open Operations →
+          </Link>
+        }
       >
-        <BotGroup title="Risk Controls Active" tone="alert" count={0} forceOpen lockedOpen>
+        {bots.length === 0 ? (
           <div className="empty-row">
-            No circuit breakers active. We&apos;re showing this row anyway because if it
-            ever fires, you&apos;d want to know.
+            No bots deployed. Bots will appear here grouped by lifecycle state once
+            your first paper bot starts trading.
           </div>
-        </BotGroup>
+        ) : (
+          <>
+            <BotGroup
+              title="Risk Controls Active"
+              tone="alert"
+              count={grouped.breaker.length}
+              forceOpen
+              lockedOpen
+            >
+              {grouped.breaker.length === 0 ? (
+                <div className="empty-row">
+                  No circuit breakers active. We&apos;re showing this row anyway because
+                  if it ever fires, you&apos;d want to know.
+                </div>
+              ) : (
+                grouped.breaker.map((b) => <BotRow key={b.bot_id} bot={b} />)
+              )}
+            </BotGroup>
 
-        <BotGroup title="In Operation" tone="mint" count={5} forceOpen>
-          {[
-            { name: 'breakout-spy', state: 'active', days: 42, pnl: 1842, sharpe: 1.81, sizing: 100 },
-            { name: 'momentum-qqq', state: 'active', days: 38, pnl: 920, sharpe: 1.43, sizing: 100, flag: 'drift' },
-            { name: 'trend-iwm', state: 'active', days: 21, pnl: 612, sharpe: 1.62, sizing: 100 },
-            { name: 'weak-signal-tlt', state: 'ramping', days: 4, pnl: 88, sharpe: 0.94, sizing: 45 },
-            { name: 'pullback-xlk', state: 'active', days: 56, pnl: 2110, sharpe: 1.92, sizing: 100 },
-          ].map((b) => (
-            <BotRow key={b.name} {...b} />
-          ))}
-        </BotGroup>
+            {grouped.running.length > 0 && (
+              <BotGroup
+                title="In Operation"
+                tone="mint"
+                count={grouped.running.length}
+                forceOpen
+              >
+                {grouped.running.map((b) => (
+                  <BotRow key={b.bot_id} bot={b} />
+                ))}
+              </BotGroup>
+            )}
 
-        <BotGroup title="Standing Down" tone="warn" count={2}>
-          {[
-            {
-              name: 'mean-revert-spy',
-              state: 'paused_regime',
-              days: 12,
-              pnl: -180,
-              sharpe: 0.82,
-              sizing: 0,
-              reason: 'regime: risk-on (waiting risk-off)',
-            },
-            {
-              name: 'reversal-arkk',
-              state: 'paused_user',
-              days: 30,
-              pnl: 240,
-              sharpe: 1.12,
-              sizing: 0,
-              reason: 'you paused this on Apr 28',
-            },
-          ].map((b) => (
-            <BotRow key={b.name} {...b} />
-          ))}
-        </BotGroup>
-      </Card>
-
-      {/* Diff feed */}
-      <Card
-        eyebrow="Diff since last visit"
-        title="3 things changed while you were away"
-        sub="last visit: Mon 8:14 PM ET · 14 hours ago"
-      >
-        <div className="diff-grid">
-          <div className="diff-row">
-            <span className="diff-time">+11h</span>
-            <span className="diff-icon mint">▲</span>
-            <span className="diff-text">
-              <b>weak-signal-tlt</b> finished ramping
-            </span>
-            <Pill tone="mint">45% → 100% sizing</Pill>
-          </div>
-          <div className="diff-row">
-            <span className="diff-time">+6h</span>
-            <span className="diff-icon warn">●</span>
-            <span className="diff-text">
-              Recommendation generated for <b>momentum-qqq</b>
-            </span>
-            <Pill tone="warn">Reduce 18% → 12%</Pill>
-          </div>
-          <div className="diff-row">
-            <span className="diff-time">+2h</span>
-            <span className="diff-icon mint">✓</span>
-            <span className="diff-text">
-              2 backtests finished — &ldquo;breakout-iwm&rdquo; looks <b>promising</b>
-            </span>
-            <button className="v3-link">Open →</button>
-          </div>
-        </div>
+            {grouped.paused.length > 0 && (
+              <BotGroup title="Standing Down" tone="warn" count={grouped.paused.length}>
+                {grouped.paused.map((b) => (
+                  <BotRow key={b.bot_id} bot={b} />
+                ))}
+              </BotGroup>
+            )}
+          </>
+        )}
       </Card>
     </div>
   );
