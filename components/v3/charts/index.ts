@@ -10,6 +10,7 @@
  */
 
 export { Sparkline } from './Sparkline';
+export { LineSeries } from './LineSeries';
 export { EquityChart } from './EquityChart';
 export { Waterfall } from './Waterfall';
 export { Bullet } from './Bullet';
