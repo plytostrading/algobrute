@@ -8,6 +8,7 @@ import TradeSimulationTab from '@/components/workbench/build/TradeSimulationTab'
 import DeployTab from '@/components/workbench/deploy/DeployTab';
 import DiscoverTab from '@/components/workbench/discover/DiscoverTab';
 import BacktestJobQueue from '@/components/workbench/BacktestJobQueue';
+import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
 import { useBacktestBackground } from '@/hooks/useBacktestBackground';
 
 export default function WorkbenchPage() {
@@ -23,10 +24,11 @@ export default function WorkbenchPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-lg font-semibold">Strategy Workbench</h2>
-        <p className="text-sm text-text-2">Discover, build, test, and deploy trading strategies</p>
-      </div>
+      <V3SectionHeader
+        eyebrow="Build & Test"
+        title="Strategy Workbench"
+        sub="Discover, build, test, and deploy trading strategies"
+      />
 
       <BacktestJobQueue />
 

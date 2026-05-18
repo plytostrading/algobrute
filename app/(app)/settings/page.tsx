@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import type { UserProfile, AlpacaConnectionStatus, AlpacaMode } from '@/types/api';
+import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
 
 // ---------------------------------------------------------------------------
 // Fetchers
@@ -494,10 +495,11 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-lg font-semibold">Settings</h2>
-        <p className="text-sm text-text-2">Configure your risk profile and platform preferences</p>
-      </div>
+      <V3SectionHeader
+        eyebrow="Account"
+        title="Settings"
+        sub="Configure your risk profile and platform preferences"
+      />
 
       {isError && (
         <p className="text-sm text-alert">Failed to load profile. Please refresh.</p>

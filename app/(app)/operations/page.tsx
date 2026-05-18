@@ -15,6 +15,7 @@ import { useFleetWeather } from '@/hooks/useFleetWeather';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
 import { useFleetCorrelation } from '@/hooks/useFleetCorrelation';
 import type { BotSnapshot } from '@/types/api';
+import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
 
 // ---------------------------------------------------------------------------
 // Sort helpers
@@ -84,11 +85,11 @@ export default function OperationsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Page heading */}
-      <div>
-        <h2 className="text-lg font-semibold">Operations</h2>
-        <p className="text-sm text-text-2">Monitor and manage your live trading fleet</p>
-      </div>
+      <V3SectionHeader
+        eyebrow="Live Fleet"
+        title="Operations"
+        sub="Monitor and manage your live trading fleet"
+      />
 
       {/* Fleet weather context banner */}
       {weatherLoading && <Skeleton className="h-14 w-full rounded-lg" />}

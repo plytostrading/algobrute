@@ -19,6 +19,7 @@ import AttributionTab from '@/components/insights/AttributionTab';
 import BacktestAnalysisTab from '@/components/insights/BacktestAnalysisTab';
 import { useBacktestList } from '@/hooks/useBacktestWorkflow';
 import { getBacktestDisplayLabel, formatBacktestComputeTime } from '@/lib/backtestDisplay';
+import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
 
 export default function InsightsPage() {
   const router = useRouter();
@@ -74,46 +75,46 @@ export default function InsightsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-        <h2 className="text-lg font-semibold">Insights</h2>
-          <p className="text-sm text-text-2">Trade journal, analytics, performance attribution, and backtest analysis</p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Label htmlFor="job-select" className="text-sm whitespace-nowrap">Backtest</Label>
-          <Select value={selectedJobId ?? ''} onValueChange={handleJobChange}>
-            <SelectTrigger
-              id="job-select"
-              className="w-[260px] font-mono-data text-xs"
-              disabled={backtestsLoading || completedJobs.length === 0}
-            >
-              <SelectValue placeholder="Select a completed backtest" />
-            </SelectTrigger>
-            <SelectContent>
-              {backtestsLoading ? (
-                <SelectItem value="__loading" disabled className="text-xs">
-                  Loading completed backtests...
-                </SelectItem>
-              ) : completedJobs.length === 0 ? (
-                <SelectItem value="__none" disabled className="text-xs">
-                  No completed backtests available
-                </SelectItem>
-              ) : (
-                completedJobs.map((j) => (
-                  <SelectItem key={j.job_id} value={j.job_id} className="font-mono-data text-xs">
-                    {getBacktestDisplayLabel(j)}
-                    {j.sharpe_ratio != null ? ` · SR ${j.sharpe_ratio.toFixed(2)}` : ''}
-                    {formatBacktestComputeTime(j.compute_wall_seconds)
-                      ? ` · ${formatBacktestComputeTime(j.compute_wall_seconds)}`
-                      : ''}
+      <V3SectionHeader
+        eyebrow="Performance"
+        title="Insights"
+        sub="Trade journal, analytics, performance attribution, and backtest analysis"
+        right={
+          <>
+            <Label htmlFor="job-select" className="text-sm whitespace-nowrap">Backtest</Label>
+            <Select value={selectedJobId ?? ''} onValueChange={handleJobChange}>
+              <SelectTrigger
+                id="job-select"
+                className="w-[260px] font-mono-data text-xs"
+                disabled={backtestsLoading || completedJobs.length === 0}
+              >
+                <SelectValue placeholder="Select a completed backtest" />
+              </SelectTrigger>
+              <SelectContent>
+                {backtestsLoading ? (
+                  <SelectItem value="__loading" disabled className="text-xs">
+                    Loading completed backtests...
                   </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+                ) : completedJobs.length === 0 ? (
+                  <SelectItem value="__none" disabled className="text-xs">
+                    No completed backtests available
+                  </SelectItem>
+                ) : (
+                  completedJobs.map((j) => (
+                    <SelectItem key={j.job_id} value={j.job_id} className="font-mono-data text-xs">
+                      {getBacktestDisplayLabel(j)}
+                      {j.sharpe_ratio != null ? ` · SR ${j.sharpe_ratio.toFixed(2)}` : ''}
+                      {formatBacktestComputeTime(j.compute_wall_seconds)
+                        ? ` · ${formatBacktestComputeTime(j.compute_wall_seconds)}`
+                        : ''}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </>
+        }
+      />
 
       {!backtestsLoading && completedJobs.length === 0 && (
         <p className="text-xs text-text-2">
