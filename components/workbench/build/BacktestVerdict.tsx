@@ -31,7 +31,7 @@ const verdictConfig: Record<
     label: 'Strategy Not Recommended',
     borderColor: 'border-l-destructive',
     textColor: 'text-destructive',
-    badgeClass: 'bg-destructive/10 text-destructive border-destructive/30',
+    badgeClass: 'bg-alert/10 text-destructive border-destructive/30',
   },
 };
 

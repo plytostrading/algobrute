@@ -13,7 +13,7 @@ import type { RecommendationPriority } from '@/types/api';
 type SeverityKey = 'high' | 'medium' | 'low';
 
 const severityConfig: Record<SeverityKey, { icon: typeof AlertTriangle; color: string; bgColor: string; badgeVariant: 'default' | 'secondary' | 'destructive' }> = {
-  high:   { icon: AlertCircle,  color: 'text-destructive', bgColor: 'bg-destructive/5 border-destructive/20', badgeVariant: 'destructive' },
+  high:   { icon: AlertCircle,  color: 'text-destructive', bgColor: 'bg-alert/5 border-destructive/20', badgeVariant: 'destructive' },
   medium: { icon: AlertTriangle, color: 'text-warning',    bgColor: 'bg-warning/5 border-warning/20',         badgeVariant: 'secondary'   },
   low:    { icon: Info,          color: 'text-info',        bgColor: 'bg-info/5 border-info/20',               badgeVariant: 'default'     },
 };

@@ -56,7 +56,7 @@ export default function BotListRow({
     <div
       className={cn(
         'rounded-lg border transition-colors',
-        isCircuitBreaker && 'border-l-[3px] border-l-destructive bg-destructive/5',
+        isCircuitBreaker && 'border-l-[3px] border-l-destructive bg-alert/5',
       )}
     >
       {/* Row header — click to expand / collapse */}

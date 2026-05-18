@@ -177,7 +177,7 @@ export default function ShadowSizerSummaryCard() {
           <SummarySkeleton />
         ) : summaryQuery.isError ? (
           <div className="space-y-3">
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
+            <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
               <p className="text-sm text-destructive">
                 Failed to load shadow-sizer summary.
               </p>

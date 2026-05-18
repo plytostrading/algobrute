@@ -167,7 +167,7 @@ function PassportSection({
         risk rules, and deployment approval decision.
       </p>
       {isError && (
-        <div className="mb-3 flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="mb-3 flex items-center gap-2 rounded-md bg-alert/10 px-3 py-2 text-xs text-destructive">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           {errorMessage ?? 'Passport generation failed. Please try again.'}
         </div>
@@ -395,7 +395,7 @@ export default function DeployTab({ selectedStrategyId, activeJobId }: DeployTab
             </div>
           )}
           {deployBot.isError && (
-            <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="flex items-center gap-2 rounded-md bg-alert/10 px-3 py-2 text-sm text-destructive">
               <AlertCircle className="h-4 w-4" />
               {deployBot.error?.message ?? 'Deployment failed. Please try again.'}
             </div>

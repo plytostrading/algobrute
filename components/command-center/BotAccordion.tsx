@@ -41,7 +41,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
             Always expanded — never collapsible. An alert that is hidden
             defeats its purpose. Only rendered when circuit_breaker bots exist. */}
         {circuitBreakerBots.length > 0 && (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 mb-3">
+          <div className="rounded-lg border border-destructive/40 bg-alert/5 p-3 mb-3">
             <p className="text-sm font-semibold text-destructive leading-none mb-0.5">
               Risk Controls Active
             </p>

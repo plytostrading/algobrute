@@ -274,14 +274,14 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {selectedRun?.error_message && selectedRun.status === 'failed' ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">{selectedRun.error_message}</p>
           </div>
         ) : null}
 
         {runsQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">
               {runsQuery.error instanceof Error
@@ -324,7 +324,7 @@ export default function ValidationSimulationCard({
         </div>
 
         {overviewQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">
               {overviewQuery.error instanceof Error
@@ -344,7 +344,7 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {timelineQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">
               {timelineQuery.error instanceof Error
@@ -355,7 +355,7 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {tradesQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">
               {tradesQuery.error instanceof Error
@@ -366,7 +366,7 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {comparisonQuery.isError && selectedRun?.status === 'complete' ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
             <p className="text-xs text-destructive">
               {comparisonQuery.error instanceof Error

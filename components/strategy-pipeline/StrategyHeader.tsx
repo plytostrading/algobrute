@@ -91,7 +91,7 @@ export function deriveCurrentStageChip(view: StrategyLifecycleView): CurrentStag
   if (view.deep_job_status === 'failed') {
     return {
       label: 'Deep validation failed',
-      className: 'bg-destructive/15 text-destructive border-destructive/30',
+      className: 'bg-alert/15 text-destructive border-destructive/30',
     };
   }
   if (

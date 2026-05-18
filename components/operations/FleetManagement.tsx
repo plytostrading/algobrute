@@ -250,7 +250,7 @@ export default function FleetManagement() {
                     <div className={`mb-4 rounded-lg px-4 py-2.5 text-center text-xs font-semibold ${
                       monitoringReport.alerts.length === 0
                         ? 'bg-success/10 text-success border border-success/20'
-                        : 'bg-destructive/10 text-destructive border border-destructive/20'
+                        : 'bg-alert/10 text-destructive border border-destructive/20'
                     }`}>
                       {monitoringReport.alerts.length === 0
                         ? '✓ No active alerts — bot within expected bounds'
@@ -276,7 +276,7 @@ export default function FleetManagement() {
                         const pct = Math.min((meter.current / meter.limit) * 100, 100);
                         const indicatorClass =
                           pct > 75
-                            ? '[&>[data-slot=progress-indicator]]:bg-destructive'
+                            ? '[&>[data-slot=progress-indicator]]:bg-alert'
                             : pct > 50
                               ? '[&>[data-slot=progress-indicator]]:bg-warning'
                               : '[&>[data-slot=progress-indicator]]:bg-success';
@@ -296,7 +296,7 @@ export default function FleetManagement() {
 
                     {/* Alert list */}
                     {monitoringReport.alerts.length > 0 && (
-                      <div className="rounded-lg bg-destructive/5 border border-destructive/20 p-3 mb-4">
+                      <div className="rounded-lg bg-alert/5 border border-destructive/20 p-3 mb-4">
                         <p className="text-xs font-semibold text-destructive mb-1">Active Alerts</p>
                         <ul className="space-y-1">
                           {monitoringReport.alerts.map((alert, i) => (
@@ -386,7 +386,7 @@ export default function FleetManagement() {
                       <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction
-                          className="bg-destructive text-white hover:bg-destructive/90"
+                          className="bg-alert text-white hover:bg-alert/90"
                           onClick={() => retireBot.mutate(selectedBot.bot_id, {
                             onSuccess: () => {
                               toast.success('Bot retired');

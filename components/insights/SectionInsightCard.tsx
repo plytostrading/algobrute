@@ -44,7 +44,7 @@ const SENTIMENT_STYLES: Record<string, { border: string; badge: string; badgeTex
   },
   warning: {
     border: 'border-l-[3px] border-l-destructive',
-    badge: 'bg-destructive/10',
+    badge: 'bg-alert/10',
     badgeText: 'text-destructive',
   },
 };

@@ -47,8 +47,8 @@ export const WEATHER_COLORS: Record<string, ColorPair> = {
   clear_skies:   { text: 'text-success',     bg: 'bg-success/10'     },
   partly_cloudy: { text: 'text-info',        bg: 'bg-info/10'        },
   overcast:      { text: 'text-warning',     bg: 'bg-warning/10'     },
-  stormy:        { text: 'text-destructive', bg: 'bg-destructive/10' },
-  severe:        { text: 'text-destructive', bg: 'bg-destructive/10' },
+  stormy:        { text: 'text-destructive', bg: 'bg-alert/10' },
+  severe:        { text: 'text-destructive', bg: 'bg-alert/10' },
 };
 
 export function getWeatherColors(label: string): ColorPair {

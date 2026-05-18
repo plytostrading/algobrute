@@ -297,7 +297,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
-                              className="bg-destructive text-bg hover:bg-destructive/90"
+                              className="bg-alert text-bg hover:bg-alert/90"
                               onClick={() => {
                                 retireBot.mutate(bot.bot_id, {
                                   onSuccess: onClose,

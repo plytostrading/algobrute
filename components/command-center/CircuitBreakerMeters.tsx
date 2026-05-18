@@ -66,7 +66,7 @@ function utilizationTextClass(u: number): string {
 
 /** Progress bar class based on utilization */
 function progressClass(u: number): string {
-  if (u >= 1.0) return '[&>[data-slot=progress-indicator]]:bg-destructive';
+  if (u >= 1.0) return '[&>[data-slot=progress-indicator]]:bg-alert';
   if (u >= 0.8) return '[&>[data-slot=progress-indicator]]:bg-orange-500';
   if (u >= 0.5) return '[&>[data-slot=progress-indicator]]:bg-warning';
   return '[&>[data-slot=progress-indicator]]:bg-success';
@@ -161,7 +161,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
   );
 
   return (
-    <div className={`rounded-lg border p-3 ${bot.is_tripped ? 'border-destructive/50 bg-destructive/5' : bot.any_breaker_at_risk ? 'border-orange-500/30 bg-orange-500/5' : ''}`}>
+    <div className={`rounded-lg border p-3 ${bot.is_tripped ? 'border-destructive/50 bg-alert/5' : bot.any_breaker_at_risk ? 'border-orange-500/30 bg-orange-500/5' : ''}`}>
       <div className="flex items-center justify-between mb-2.5">
         <div className="flex items-center gap-2">
           {bot.is_tripped ? (

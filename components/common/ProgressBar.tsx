@@ -10,7 +10,7 @@ interface ProgressBarProps {
 const colorMap = {
   success: 'bg-success',
   warning: 'bg-warning',
-  destructive: 'bg-destructive',
+  destructive: 'bg-alert',
   primary: 'bg-mint',
   info: 'bg-info',
 };

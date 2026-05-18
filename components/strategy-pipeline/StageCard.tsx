@@ -81,7 +81,7 @@ function statusStyle(status: StageStatus): StatusStyle {
         iconClass: 'text-destructive',
         borderClass: 'border-l-4 border-l-destructive',
         pillVariant: 'outline',
-        pillClass: 'bg-destructive/15 text-destructive border-destructive/30',
+        pillClass: 'bg-alert/15 text-destructive border-destructive/30',
         defaultLabel: 'Failed',
       };
     case 'skipped':

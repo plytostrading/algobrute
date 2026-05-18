@@ -51,7 +51,7 @@ export default function PortfolioImpact() {
                       <div className="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
-                            isHighRisk ? 'bg-destructive' : 'bg-mint'
+                            isHighRisk ? 'bg-alert' : 'bg-mint'
                           }`}
                           style={{ width: `${barWidth}%` }}
                         />

@@ -169,7 +169,7 @@ export default function RiskDashboard() {
                 </div>
                 {(() => {
                   const pct = Math.min((drawdownPct / drawdownTolerance) * 100, 100);
-                  const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+                  const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
                   return <Progress value={pct} className={`h-2 ${indicatorClass}`} />;
                 })()}
               </div>
@@ -184,7 +184,7 @@ export default function RiskDashboard() {
         <div className="grid gap-4 md:grid-cols-3">
           {budgetItems.map((item, i) => {
             const pct = Math.min((item.current / item.limit) * 100, 100);
-            const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+            const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
             return (
               <Card key={i}>
                 <CardContent className="pt-4">

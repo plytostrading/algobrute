@@ -22,7 +22,7 @@ const weatherColors: Record<RiskWeatherCondition, { text: string; bg: string }> 
   clear: { text: 'text-success', bg: 'bg-success/10' },
   fair: { text: 'text-info', bg: 'bg-info/10' },
   cloudy: { text: 'text-warning', bg: 'bg-warning/10' },
-  stormy: { text: 'text-destructive', bg: 'bg-destructive/10' },
+  stormy: { text: 'text-destructive', bg: 'bg-alert/10' },
 };
 
 interface RiskSummaryProps {
@@ -99,7 +99,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
           <div className="space-y-4">
             {risk.budget.items.map((item) => {
               const pct = Math.min((item.current / item.limit) * 100, 100);
-              const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+              const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
               return (
                 <div key={item.label}>
                   <div className="flex items-center justify-between mb-1.5">

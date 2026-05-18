@@ -54,7 +54,7 @@ function verdictStyle(verdict: string): VerdictStyle {
     case 'NOT_RECOMMENDED':
       return {
         label: 'Not recommended',
-        className: 'bg-destructive/15 text-destructive border-destructive/30',
+        className: 'bg-alert/15 text-destructive border-destructive/30',
       };
     case 'INCONCLUSIVE':
     default:

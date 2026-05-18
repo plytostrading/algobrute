@@ -176,7 +176,7 @@ function Gauge({ score, label, title }: GaugeProps) {
 
 function divergenceBannerClass(label: string): string {
   if (label === 'Significant Divergence') {
-    return 'bg-destructive/10 border-destructive/30 text-destructive';
+    return 'bg-alert/10 border-destructive/30 text-destructive';
   }
   if (label === 'Moderate Divergence') {
     return 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400';

@@ -121,7 +121,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Fails the class-conditional quality bar in the tested window.',
         Icon: XCircle,
         badgeClassName:
-          'bg-destructive/15 text-destructive border-destructive/30',
+          'bg-alert/15 text-destructive border-destructive/30',
         borderClassName: 'border-l-destructive',
       };
     case 'INCONCLUSIVE':
@@ -573,7 +573,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
          *  that isn't 409 — those land in their own affordance below). */}
         {ctaState.kind === 'error' && (
           <div
-            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs flex items-start justify-between gap-2"
+            className="rounded-md border border-destructive/30 bg-alert/5 px-3 py-2 text-xs flex items-start justify-between gap-2"
             data-testid="screen3-cta-error"
             role="alert"
           >

@@ -125,7 +125,7 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
     case 'MIXED_SIGNALS':
       return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300';
     case 'NOT_RECOMMENDED':
-      return 'bg-destructive/15 text-destructive border-destructive/30';
+      return 'bg-alert/15 text-destructive border-destructive/30';
     case 'INCONCLUSIVE':
     default:
       return 'bg-surface-2 text-text-2 border-border';

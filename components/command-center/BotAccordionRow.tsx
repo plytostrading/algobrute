@@ -34,7 +34,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
         'flex items-center gap-3 rounded-lg border cursor-pointer select-none',
         'px-3 py-2.5 transition-colors hover:bg-surface-2/50',
         isCircuitBreaker
-          ? 'border-l-[3px] border-l-destructive bg-destructive/5 hover:bg-destructive/10'
+          ? 'border-l-[3px] border-l-destructive bg-alert/5 hover:bg-alert/10'
           : '',
       ]
         .filter(Boolean)

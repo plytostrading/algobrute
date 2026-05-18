@@ -70,7 +70,7 @@ export default function AutonomySettingsCard() {
           <AutonomySkeleton />
         ) : policyQuery.isError ? (
           <div className="space-y-3">
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
+            <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
               <p className="text-sm text-destructive">
                 Failed to load autonomy preferences.
               </p>
@@ -118,7 +118,7 @@ export default function AutonomySettingsCard() {
             </div>
 
             {updateMutation.isError && (
-              <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
+              <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
                 <p className="text-sm text-destructive">
                   Failed to save autonomy preferences.
                 </p>

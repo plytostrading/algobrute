@@ -55,7 +55,7 @@ function StatCell({ label, value, cls = '' }: { label: string; value: string; cl
 function ReliabilityBar({ score }: { score: number }) {
   const pct = Math.round(score * 100);
   const color =
-    pct >= 70 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-destructive';
+    pct >= 70 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-alert';
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 flex-1 rounded-full bg-surface-2">
@@ -310,7 +310,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
 
           {/* Reliability hard failures */}
           {passport && passport.reliability_hard_failures.length > 0 && (
-            <div className="space-y-1 rounded-md bg-destructive/5 px-3 py-2">
+            <div className="space-y-1 rounded-md bg-alert/5 px-3 py-2">
               {passport.reliability_hard_failures.map((f) => (
                 <p key={f} className="text-[10px] text-destructive">✕ {f}</p>
               ))}
