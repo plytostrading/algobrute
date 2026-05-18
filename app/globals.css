@@ -267,6 +267,47 @@
 }
 
 /* ================================================================
+   v3 number + label primitives (opt-in classes for stat displays)
+   ================================================================ */
+
+.v3-value {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.v3-value.lg { font-size: 40px; }
+.v3-value.sm { font-size: 20px; }
+.v3-value.mint { color: var(--mint); }
+.v3-value.warn { color: var(--warn); }
+.v3-value.alert { color: var(--alert); }
+
+.v3-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v3-stat-label {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.v3-stat-delta {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.v3-stat-delta.up { color: var(--mint); }
+.v3-stat-delta.down { color: var(--alert); }
+
+/* ================================================================
    v3 app shell — grid layout with fixed sidebar
    ================================================================ */
 
