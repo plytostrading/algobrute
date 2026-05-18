@@ -2208,3 +2208,217 @@
   background: var(--mint);
   color: var(--bg);
 }
+
+/* ===================================================================
+   Distribution chapter — anatomy-of-a-trade story arc (2026-05-18)
+   =================================================================== */
+
+.ir-portrait-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ir-portrait-svg {
+  display: block;
+  width: 100%;
+  height: 240px;
+}
+.ir-portrait-empty {
+  height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 6px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.ir-portrait-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.ir-portrait-tile {
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ir-portrait-tile .lbl {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.ir-portrait-tile .val {
+  font-family: var(--f-display);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text);
+}
+.ir-portrait-tile .val.pos { color: var(--mint); }
+.ir-portrait-tile .val.neg { color: var(--alert); }
+.ir-portrait-tile .hint {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.ir-portrait-narrative {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+  margin: 0;
+  padding: 10px 14px;
+  background: color-mix(in oklch, var(--mint) 6%, transparent);
+  border-left: 2px solid var(--mint);
+  border-radius: 0 4px 4px 0;
+}
+
+/* Wins vs losses split */
+.ir-winloss {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ir-winloss-panels {
+  display: grid;
+  grid-template-columns: 1fr 64px 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+.ir-winloss-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ir-winloss-label {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+.ir-winloss-divider {
+  border-left: 1px dashed var(--hairline-strong);
+  border-right: 1px dashed var(--hairline-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
+}
+.ir-winloss-divider-label {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.ir-winloss-divider-payoff {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--mint);
+  text-align: center;
+}
+.ir-winloss-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+.ir-winloss-stat {
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ir-winloss-stat .lbl {
+  font-family: var(--f-mono);
+  font-size: 9px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ir-winloss-stat .val {
+  font-family: var(--f-display);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text);
+}
+.ir-winloss-stat .val.pos { color: var(--mint); }
+.ir-winloss-stat .val.neg { color: var(--alert); }
+.ir-winloss-stat .val.warn { color: var(--warn); }
+
+/* Edge concentration — Pareto */
+.ir-pareto {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ir-pareto-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background: color-mix(in oklch, var(--mint) 6%, transparent);
+  border-left: 2px solid var(--mint);
+  border-radius: 0 4px 4px 0;
+}
+.ir-pareto-headline {
+  font-family: var(--f-display);
+  font-size: 15px;
+  color: var(--text);
+}
+.ir-pareto-detail {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+/* Monte Carlo significance + banded placeholder */
+.mc-banded-placeholder {
+  height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border-radius: 6px;
+  color: var(--text-3);
+  font-family: var(--f-mono);
+  font-size: 11px;
+}
+.mc-significance {
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+}
+.mc-significance.pass {
+  background: color-mix(in oklch, var(--mint) 10%, transparent);
+  color: var(--mint);
+}
+.mc-significance.fail {
+  background: color-mix(in oklch, var(--warn) 10%, transparent);
+  color: var(--warn);
+}

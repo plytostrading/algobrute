@@ -355,7 +355,7 @@ export default function InsightsPage() {
       case 'reliability':
         return <ReliabilityChapter jobId={selectedJobId} />;
       case 'regimes':
-        return <RegimesChapter jobId={selectedJobId} />;
+        return <RegimesChapter jobId={selectedJobId} backtest={selected} />;
       case 'distribution':
         return <DistributionChapter jobId={selectedJobId} />;
       case 'trades':

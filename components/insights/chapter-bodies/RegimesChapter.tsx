@@ -18,7 +18,13 @@
 import { useMemo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBacktestTrades } from '@/hooks/useBacktestWorkflow';
-import type { TradeRecord, Regime } from '@/types/api';
+import { useReferencePrice } from '@/hooks/useFleetJourney';
+import { ReferencePriceChart } from '@/components/fleet-journey/ReferencePriceChart';
+import type {
+  BacktestJobSummary,
+  TradeRecord,
+  Regime,
+} from '@/types/api';
 
 const REGIME_META: Record<
   string,
@@ -45,10 +51,30 @@ function regimeKey(r: Regime | string | null | undefined): string {
 
 interface RegimesChapterProps {
   jobId: string | null;
+  backtest: BacktestJobSummary | null;
 }
 
-export function RegimesChapter({ jobId }: RegimesChapterProps) {
+export function RegimesChapter({ jobId, backtest }: RegimesChapterProps) {
   const { data: trades = [], isLoading } = useBacktestTrades(jobId, !!jobId);
+
+  // Window for the price chart spans the backtest's full date range,
+  // clamped to a reasonable upper bound to keep the query responsive.
+  const windowDays = useMemo(() => {
+    if (!backtest) return 365;
+    const start = new Date(backtest.start_date).getTime();
+    const end = new Date(backtest.end_date).getTime();
+    const days = Math.max(30, Math.floor((end - start) / (24 * 3600 * 1000)));
+    return Math.min(days, 365 * 10);
+  }, [backtest]);
+
+  // Reference price + regime overlays for the backtest's own ticker.
+  // ReferencePriceChart's internal TickerPicker lets the user swap to
+  // SPY (always added) or any other ticker passed via fleetTickers.
+  const refPrice = useReferencePrice(
+    backtest?.ticker ?? null,
+    windowDays,
+    !!backtest?.ticker,
+  );
 
   const byRegime = useMemo(() => {
     const groups = new Map<string, TradeRecord[]>();
@@ -138,6 +164,19 @@ export function RegimesChapter({ jobId }: RegimesChapterProps) {
           <h2 className="ir-h2">Where the edge actually lives</h2>
         </div>
       </div>
+
+      {/* Market-context chart — price colored by THIS TICKER'S OWN regime,
+          with macro/sector regime ribbons stacked above. Picker switches
+          among the backtest's ticker and SPY (and any future fleet
+          tickers). Same component the Fleet Journey page uses, so the
+          regime story reads consistently across surfaces. */}
+      {backtest?.ticker ? (
+        <ReferencePriceChart
+          data={refPrice.data ?? null}
+          fleetTickers={[backtest.ticker]}
+          windowDays={windowDays}
+        />
+      ) : null}
 
       <div
         className="v3-card"

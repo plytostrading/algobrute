@@ -1,33 +1,28 @@
 'use client';
 
 /**
- * DistributionChapter — drill-down body for "What does the edge look
- * like up close?"
+ * DistributionChapter — "What does the edge look like up close?"
  *
- * The user asked for a storytelling-focused layout: multiple modular
- * sub-stories that expand on click. Implemented as a stack of native
- * `<details>` expanding panels — each panel is one self-contained
- * micro-story with eyebrow + italic title + body. Native `details`
- * keeps the pattern accessible, animatable, and works without JS state.
+ * Rebuilt 2026-05-18 with an anatomy-of-a-trade story arc:
  *
- * Sub-stories (top to bottom, by intent + visual weight):
- *   1. Headline narrative + 10-tile metric block (always open) — the
- *      "what does the edge look like" summary in one frame
- *   2. Histogram of per-trade returns with p5/p95 markers (open by
- *      default) — the most literal "shape of the edge" visual
- *   3. Monte Carlo paths fan — App B style, with A/B toggle vs A's
- *      flat band style (placeholder until a comparison is wired)
- *   4. Bootstrap Sharpe CI — App B ScaleBar pattern
- *   5. Full backtest analysis (existing BacktestAnalysisTab) — App A
- *      content embedded so nothing is lost
+ *   01 Trade portrait (always open) — KDE-smoothed histogram + 4 stat tiles
+ *      + plain-English narrative. The big-picture answer in one frame.
+ *   02 Cone of possibilities — Monte Carlo paths fan (App-B style, kept).
+ *   03 Wins vs losses (expanding) — split-panel histograms with payoff
+ *      asymmetry stats. Are wins bigger than losses? By how much?
+ *   04 Edge concentration (expanding) — Pareto cumulative-contribution
+ *      curve. Is the edge driven by a few big trades or many small ones?
+ *   05 Full Backtest Analysis (expanding) — embedded App-A BacktestAnalysisTab
+ *      so nothing from the legacy view is lost.
  *
- * Each story pulls from real BacktestExportReport fields: trades,
- * returns_distribution, monte_carlo_analysis, bootstrap_analysis.
+ * Bootstrap CI was removed from here — it answers "is the edge real?"
+ * which is a Reliability question, not a distribution question, and now
+ * lives in ReliabilityChapter as a dedicated scale-bar panel.
  */
 
 import { useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { MonteCarloFan, ScaleBar } from '@/components/v3/charts';
+import { MonteCarloFan } from '@/components/v3/charts';
 import {
   useBacktestExport,
   useBacktestTrades,
@@ -39,7 +34,7 @@ interface DistributionChapterProps {
 }
 
 // ---------------------------------------------------------------------------
-// Story sub-component — collapsible expanding panel
+// Sub-story container (HTML5 <details>)
 // ---------------------------------------------------------------------------
 
 function Story({
@@ -71,17 +66,73 @@ function Story({
 }
 
 // ---------------------------------------------------------------------------
-// Histogram of per-trade returns
+// KDE — Gaussian kernel density estimate
+//
+// Returns N density samples across [min, max]. Silverman's rule of thumb
+// for bandwidth: 1.06 * std * n^(-1/5). For < 2 samples we early-return.
 // ---------------------------------------------------------------------------
 
-function ReturnsHistogram({ values }: { values: number[] }) {
-  if (values.length < 2) return null;
-  const W = 460;
-  const H = 200;
-  const min = Math.min(-6, Math.min(...values));
-  const max = Math.max(6, Math.max(...values));
-  const bins = 22;
-  const step = (max - min) / bins;
+function gaussianKDE(
+  values: number[],
+  min: number,
+  max: number,
+  samples = 80,
+): { x: number; d: number }[] {
+  if (values.length < 2) return [];
+  const n = values.length;
+  const mean = values.reduce((s, v) => s + v, 0) / n;
+  const variance =
+    values.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, n - 1);
+  const std = Math.sqrt(variance) || 1;
+  const h = Math.max(0.01, 1.06 * std * Math.pow(n, -1 / 5));
+  const out: { x: number; d: number }[] = [];
+  for (let i = 0; i <= samples; i++) {
+    const x = min + (i / samples) * (max - min);
+    let d = 0;
+    for (const v of values) {
+      const z = (x - v) / h;
+      d += Math.exp(-0.5 * z * z);
+    }
+    d /= n * h * Math.sqrt(2 * Math.PI);
+    out.push({ x, d });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 01 — Trade portrait: histogram + KDE overlay + key markers
+// ---------------------------------------------------------------------------
+
+function TradePortrait({
+  values,
+  mean,
+  worst,
+  best,
+}: {
+  values: number[];
+  mean: number;
+  worst: number;
+  best: number;
+}) {
+  const W = 720;
+  const H = 240;
+  const PAD = { l: 28, r: 16, t: 16, b: 26 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+
+  if (values.length < 2) {
+    return (
+      <div className="ir-portrait-empty">
+        Need at least 2 trades to draw the portrait.
+      </div>
+    );
+  }
+
+  const min = Math.min(worst - 0.5, ...values);
+  const max = Math.max(best + 0.5, ...values);
+  const span = max - min || 1;
+  const bins = 28;
+  const step = span / bins;
   const hist = Array.from({ length: bins }, (_, i) => ({
     lo: min + i * step,
     n: 0,
@@ -91,39 +142,44 @@ function ReturnsHistogram({ values }: { values: number[] }) {
     hist[idx].n += 1;
   }
   const maxN = Math.max(...hist.map((h) => h.n)) || 1;
-  // compute p5/p95 from values
+  const xOf = (v: number) => PAD.l + ((v - min) / span) * innerW;
+  // KDE — scale to match histogram visually
+  const kde = gaussianKDE(values, min, max, 80);
+  const maxD = Math.max(...kde.map((p) => p.d)) || 1;
+
   const sorted = [...values].sort((a, b) => a - b);
   const p5 = sorted[Math.floor(sorted.length * 0.05)];
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
-  const xOf = (v: number) => ((v - min) / (max - min)) * (W - 20) + 10;
+  const median = sorted[Math.floor(sorted.length * 0.5)];
+
+  const kdePath = kde
+    .map((p, i) => {
+      const x = xOf(p.x);
+      const y = PAD.t + innerH - (p.d / maxD) * innerH * 0.92;
+      return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ');
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="ir-portrait-svg">
       {/* zero line */}
       <line
         x1={xOf(0)}
         x2={xOf(0)}
-        y1={6}
-        y2={H - 30}
+        y1={PAD.t}
+        y2={H - PAD.b}
         stroke="var(--hairline-strong)"
         strokeDasharray="2 3"
       />
-      <text
-        x={xOf(0) + 4}
-        y={16}
-        fontSize={9}
-        fontFamily="var(--f-mono)"
-        fill="var(--text-3)"
-      >
-        0%
-      </text>
+
+      {/* histogram bars */}
       {hist.map((h, i) => {
         const xLeft = xOf(h.lo);
         const xRight = xOf(h.lo + step);
         const w = Math.max(1, xRight - xLeft - 1);
-        const ht = (h.n / maxN) * (H - 50);
-        const y = H - 30 - ht;
-        const fill = h.lo >= 0 ? 'var(--mint)' : 'var(--alert)';
+        const ht = (h.n / maxN) * innerH * 0.92;
+        const y = PAD.t + innerH - ht;
+        const isWin = h.lo >= 0;
         return (
           <rect
             key={i}
@@ -131,58 +187,581 @@ function ReturnsHistogram({ values }: { values: number[] }) {
             y={y}
             width={w}
             height={ht}
-            fill={fill}
-            opacity={0.85}
+            fill={isWin ? 'var(--mint)' : 'var(--alert)'}
+            opacity={0.45}
           />
         );
       })}
-      {/* p5 / p95 markers */}
-      <line
-        x1={xOf(p5)}
-        x2={xOf(p5)}
-        y1={6}
-        y2={H - 30}
-        stroke="var(--alert)"
-        strokeDasharray="2 3"
-        opacity={0.7}
+
+      {/* KDE smoothed curve */}
+      <path
+        d={kdePath}
+        fill="none"
+        stroke="var(--text)"
+        strokeWidth={1.6}
+        opacity={0.85}
       />
+
+      {/* p5 / median / p95 markers */}
+      {[
+        { x: p5, label: `p5 ${p5.toFixed(2)}%`, color: 'var(--alert)', anchor: 'start' },
+        { x: median, label: `median ${median.toFixed(2)}%`, color: 'var(--text-3)', anchor: 'middle' },
+        { x: mean, label: `mean ${mean.toFixed(2)}%`, color: 'var(--mint-3)', anchor: 'middle' },
+        { x: p95, label: `p95 +${p95.toFixed(2)}%`, color: 'var(--mint)', anchor: 'end' },
+      ].map((m, i) => (
+        <g key={i}>
+          <line
+            x1={xOf(m.x)}
+            x2={xOf(m.x)}
+            y1={PAD.t}
+            y2={H - PAD.b}
+            stroke={m.color}
+            strokeDasharray="2 3"
+            opacity={0.55}
+          />
+          <text
+            x={xOf(m.x) + (m.anchor === 'end' ? -4 : m.anchor === 'start' ? 4 : 0)}
+            y={H - PAD.b + 14}
+            textAnchor={m.anchor as 'start' | 'middle' | 'end'}
+            fontSize={9.5}
+            fontFamily="var(--f-mono)"
+            fill={m.color}
+          >
+            {m.label}
+          </text>
+        </g>
+      ))}
+
+      {/* y-axis label */}
       <text
-        x={xOf(p5) + 4}
-        y={H - 10}
-        fontSize={9}
-        fontFamily="var(--f-mono)"
-        fill="var(--alert)"
-      >
-        p5 {p5.toFixed(2)}%
-      </text>
-      <line
-        x1={xOf(p95)}
-        x2={xOf(p95)}
-        y1={6}
-        y2={H - 30}
-        stroke="var(--mint)"
-        strokeDasharray="2 3"
-        opacity={0.7}
-      />
-      <text
-        x={xOf(p95) - 4}
-        y={H - 10}
+        x={PAD.l - 6}
+        y={PAD.t + 8}
         textAnchor="end"
         fontSize={9}
         fontFamily="var(--f-mono)"
-        fill="var(--mint)"
+        fill="var(--text-3)"
       >
-        p95 +{p95.toFixed(2)}%
+        density
       </text>
     </svg>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Synthetic MC data when the API doesn't provide path-level series.
-// Real Monte Carlo paths can be huge (5000 paths × 60 steps) and aren't
-// always returned in the export. We synthesize a representative band
-// using the API's variant statistics when available.
+// 03 — Wins vs losses: split histograms
+// ---------------------------------------------------------------------------
+
+function WinLossSplit({ values }: { values: number[] }) {
+  const wins = values.filter((v) => v > 0);
+  const losses = values.filter((v) => v < 0);
+
+  const W = 320;
+  const H = 160;
+
+  function PanelHistogram({
+    data,
+    color,
+    side,
+  }: {
+    data: number[];
+    color: string;
+    side: 'left' | 'right';
+  }) {
+    if (data.length < 2) {
+      return (
+        <div
+          style={{
+            width: W,
+            height: H,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: 'var(--f-mono)',
+            fontSize: 11,
+            color: 'var(--text-3)',
+            background: 'var(--surface-2)',
+            borderRadius: 6,
+          }}
+        >
+          Not enough samples
+        </div>
+      );
+    }
+    const PAD = { l: 8, r: 8, t: 12, b: 18 };
+    const innerW = W - PAD.l - PAD.r;
+    const innerH = H - PAD.t - PAD.b;
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const span = max - min || 1;
+    const bins = 14;
+    const step = span / bins;
+    const hist = Array.from({ length: bins }, (_, i) => ({
+      lo: min + i * step,
+      n: 0,
+    }));
+    for (const v of data) {
+      const idx = Math.max(0, Math.min(bins - 1, Math.floor((v - min) / step)));
+      hist[idx].n += 1;
+    }
+    const maxN = Math.max(...hist.map((h) => h.n)) || 1;
+    const xOf = (v: number) =>
+      PAD.l + ((v - min) / span) * innerW;
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+        {hist.map((h, i) => {
+          const xLeft = xOf(h.lo);
+          const xRight = xOf(h.lo + step);
+          const w = Math.max(1, xRight - xLeft - 1);
+          const ht = (h.n / maxN) * innerH;
+          const y = PAD.t + innerH - ht;
+          return (
+            <rect
+              key={i}
+              x={xLeft}
+              y={y}
+              width={w}
+              height={ht}
+              fill={color}
+              opacity={0.75}
+            />
+          );
+        })}
+        {/* min / max labels */}
+        <text
+          x={PAD.l}
+          y={H - 4}
+          textAnchor="start"
+          fontSize={9}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          {min.toFixed(1)}%
+        </text>
+        <text
+          x={W - PAD.r}
+          y={H - 4}
+          textAnchor="end"
+          fontSize={9}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          {max.toFixed(1)}%
+        </text>
+        {/* "n trades" header */}
+        <text
+          x={side === 'left' ? PAD.l : W - PAD.r}
+          y={PAD.t - 1}
+          textAnchor={side === 'left' ? 'start' : 'end'}
+          fontSize={9.5}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          {data.length} trades
+        </text>
+      </svg>
+    );
+  }
+
+  const avgWin = wins.length > 0 ? wins.reduce((s, v) => s + v, 0) / wins.length : 0;
+  const avgLoss = losses.length > 0 ? losses.reduce((s, v) => s + v, 0) / losses.length : 0;
+  const payoff = avgLoss !== 0 ? avgWin / Math.abs(avgLoss) : 0;
+  const worstLoss = losses.length > 0 ? Math.min(...losses) : 0;
+  const biggestWin = wins.length > 0 ? Math.max(...wins) : 0;
+
+  return (
+    <div className="ir-winloss">
+      <div className="ir-winloss-panels">
+        <div className="ir-winloss-panel">
+          <div className="ir-winloss-label" style={{ color: 'var(--alert)' }}>
+            Losses
+          </div>
+          <PanelHistogram data={losses} color="var(--alert)" side="left" />
+        </div>
+        <div className="ir-winloss-divider">
+          <span className="ir-winloss-divider-label">0%</span>
+          <span className="ir-winloss-divider-payoff">
+            {payoff > 0 ? `${payoff.toFixed(2)}× payoff` : '—'}
+          </span>
+        </div>
+        <div className="ir-winloss-panel">
+          <div className="ir-winloss-label" style={{ color: 'var(--mint)' }}>
+            Wins
+          </div>
+          <PanelHistogram data={wins} color="var(--mint)" side="right" />
+        </div>
+      </div>
+      <div className="ir-winloss-stats">
+        <div className="ir-winloss-stat">
+          <div className="lbl">Avg loss</div>
+          <div className="val neg">{avgLoss.toFixed(2)}%</div>
+        </div>
+        <div className="ir-winloss-stat">
+          <div className="lbl">Worst loss</div>
+          <div className="val neg">{worstLoss.toFixed(2)}%</div>
+        </div>
+        <div className="ir-winloss-stat">
+          <div className="lbl">Avg win</div>
+          <div className="val pos">+{avgWin.toFixed(2)}%</div>
+        </div>
+        <div className="ir-winloss-stat">
+          <div className="lbl">Biggest win</div>
+          <div className="val pos">+{biggestWin.toFixed(2)}%</div>
+        </div>
+        <div className="ir-winloss-stat">
+          <div className="lbl">Payoff ratio</div>
+          <div className={`val ${payoff >= 1 ? 'pos' : 'warn'}`}>
+            {payoff.toFixed(2)}×
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 04 — Edge concentration: Pareto cumulative-contribution curve
+// ---------------------------------------------------------------------------
+
+function EdgeConcentration({ values }: { values: number[] }) {
+  if (values.length < 2) {
+    return (
+      <div
+        style={{
+          padding: 24,
+          fontFamily: 'var(--f-mono)',
+          fontSize: 11,
+          color: 'var(--text-3)',
+          background: 'var(--surface-2)',
+          borderRadius: 6,
+        }}
+      >
+        Need at least 2 trades to compute concentration.
+      </div>
+    );
+  }
+
+  // Sort by absolute contribution (largest first), keep sign
+  const sorted = [...values].sort((a, b) => Math.abs(b) - Math.abs(a));
+  const totalAbs = sorted.reduce((s, v) => s + Math.abs(v), 0) || 1;
+  const cum: number[] = [];
+  let acc = 0;
+  for (const v of sorted) {
+    acc += Math.abs(v) / totalAbs;
+    cum.push(acc);
+  }
+
+  // Identify Pareto thresholds — what % of trades drove 50%/80% of return?
+  const idxAt = (target: number) => cum.findIndex((c) => c >= target);
+  const pct50 = idxAt(0.5);
+  const pct80 = idxAt(0.8);
+  const top10ShareIdx = Math.max(1, Math.floor(values.length * 0.1)) - 1;
+  const top10Share = cum[top10ShareIdx] ?? 0;
+
+  const W = 720;
+  const H = 220;
+  const PAD = { l: 36, r: 16, t: 16, b: 30 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const xOf = (i: number) => PAD.l + (i / (cum.length - 1)) * innerW;
+  const yOf = (v: number) => PAD.t + (1 - v) * innerH;
+
+  const curvePath = cum
+    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)}`)
+    .join(' ');
+
+  // Diagonal reference (uniform contribution baseline)
+  const diagPath = `M ${xOf(0)} ${yOf(0)} L ${xOf(cum.length - 1)} ${yOf(1)}`;
+
+  return (
+    <div className="ir-pareto">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+        {/* y-axis gridlines + labels */}
+        {[0.25, 0.5, 0.75, 1].map((t) => (
+          <g key={t}>
+            <line
+              x1={PAD.l}
+              x2={W - PAD.r}
+              y1={yOf(t)}
+              y2={yOf(t)}
+              stroke="var(--hairline)"
+              strokeDasharray="1 3"
+            />
+            <text
+              x={PAD.l - 6}
+              y={yOf(t) + 3}
+              textAnchor="end"
+              fontSize={9.5}
+              fontFamily="var(--f-mono)"
+              fill="var(--text-3)"
+            >
+              {(t * 100).toFixed(0)}%
+            </text>
+          </g>
+        ))}
+        {/* Diagonal "uniform" reference */}
+        <path
+          d={diagPath}
+          fill="none"
+          stroke="var(--text-3)"
+          strokeWidth={1}
+          strokeDasharray="3 3"
+          opacity={0.5}
+        />
+        <text
+          x={W - PAD.r - 4}
+          y={yOf(1) + 14}
+          textAnchor="end"
+          fontSize={9}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          uniform (every trade equal)
+        </text>
+        {/* Actual cumulative-contribution curve */}
+        <path
+          d={curvePath}
+          fill="none"
+          stroke="var(--mint)"
+          strokeWidth={2.2}
+        />
+        {/* 50% / 80% threshold markers */}
+        {[
+          { x: pct50, t: 0.5, label: '50%', color: 'var(--mint-3)' },
+          { x: pct80, t: 0.8, label: '80%', color: 'var(--mint)' },
+        ].map(
+          (m, i) =>
+            m.x >= 0 && (
+              <g key={i}>
+                <line
+                  x1={xOf(m.x)}
+                  x2={xOf(m.x)}
+                  y1={PAD.t}
+                  y2={yOf(m.t)}
+                  stroke={m.color}
+                  strokeDasharray="2 2"
+                  opacity={0.6}
+                />
+                <line
+                  x1={PAD.l}
+                  x2={xOf(m.x)}
+                  y1={yOf(m.t)}
+                  y2={yOf(m.t)}
+                  stroke={m.color}
+                  strokeDasharray="2 2"
+                  opacity={0.6}
+                />
+                <circle
+                  cx={xOf(m.x)}
+                  cy={yOf(m.t)}
+                  r={4}
+                  fill={m.color}
+                  stroke="var(--bg)"
+                  strokeWidth={2}
+                />
+                <text
+                  x={xOf(m.x) + 6}
+                  y={yOf(m.t) - 6}
+                  fontSize={10}
+                  fontFamily="var(--f-mono)"
+                  fill={m.color}
+                >
+                  {`${(((m.x + 1) / cum.length) * 100).toFixed(0)}% of trades → ${m.label}`}
+                </text>
+              </g>
+            ),
+        )}
+        {/* x-axis labels */}
+        <text
+          x={PAD.l}
+          y={H - 8}
+          textAnchor="start"
+          fontSize={9.5}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          biggest contributors →
+        </text>
+        <text
+          x={W - PAD.r}
+          y={H - 8}
+          textAnchor="end"
+          fontSize={9.5}
+          fontFamily="var(--f-mono)"
+          fill="var(--text-3)"
+        >
+          smallest contributors
+        </text>
+      </svg>
+      <div className="ir-pareto-callout">
+        <span className="ir-pareto-headline">
+          Top {Math.round((top10ShareIdx + 1) / values.length * 100)}% of trades
+          drove{' '}
+          <span style={{ color: 'var(--mint)' }}>
+            {(top10Share * 100).toFixed(0)}%
+          </span>{' '}
+          of the gross return.
+        </span>
+        <span className="ir-pareto-detail">
+          {top10Share > 0.6
+            ? 'Highly concentrated — a small number of trades carry the strategy. Removing the top winners would meaningfully degrade performance.'
+            : top10Share > 0.35
+              ? 'Moderately concentrated — typical of momentum / swing strategies. The edge survives losing a few good trades but not many.'
+              : 'Broadly distributed — many small contributors. Robust to losing any single trade but harder to scale.'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------
+
+export function DistributionChapter({ jobId }: DistributionChapterProps) {
+  const { data: report, isLoading } = useBacktestExport(jobId, !!jobId);
+  const { data: trades = [] } = useBacktestTrades(jobId, !!jobId);
+  const s = report?.executive_summary;
+  const dist = s ? (report?.trade_analytics?.returns_distribution ?? null) : null;
+  const mc = report?.monte_carlo_analysis ?? null;
+
+  const tradePnls = useMemo(
+    () =>
+      trades
+        .map((t) => t.realized_pnl_pct)
+        .filter((v): v is number => v != null),
+    [trades],
+  );
+
+  const portraitStats = useMemo(() => {
+    if (tradePnls.length < 2) {
+      return { mean: 0, std: 0, worst: 0, best: 0 };
+    }
+    const mean = tradePnls.reduce((s, v) => s + v, 0) / tradePnls.length;
+    const variance =
+      tradePnls.reduce((s, v) => s + (v - mean) ** 2, 0) /
+      Math.max(1, tradePnls.length - 1);
+    const std = Math.sqrt(variance);
+    const sorted = [...tradePnls].sort((a, b) => a - b);
+    return {
+      mean,
+      std,
+      worst: dist?.pct_5 ?? sorted[0],
+      best: dist?.pct_95 ?? sorted[sorted.length - 1],
+    };
+  }, [tradePnls, dist]);
+
+  if (isLoading) {
+    return (
+      <section className="ir-section">
+        <Skeleton className="h-[500px] w-full" />
+      </section>
+    );
+  }
+
+  const portraitNarrative = (() => {
+    if (tradePnls.length < 2) {
+      return 'Not enough closed trades yet to characterize the distribution.';
+    }
+    const { mean, std, worst, best } = portraitStats;
+    const sign = mean >= 0 ? 'gains' : 'loses';
+    return `A typical trade ${sign} ${Math.abs(mean).toFixed(2)}% (±${std.toFixed(2)}%). Worst-case 5th percentile is ${worst.toFixed(2)}%; best-case 95th percentile is +${best.toFixed(2)}%. The distribution leans ${dist?.skewness != null ? (dist.skewness >= 0 ? 'right (winners are bigger than losers)' : 'left (losers are bigger than winners)') : 'symmetric'}.`;
+  })();
+
+  return (
+    <section className="ir-section">
+      <div className="ir-section-head">
+        <div>
+          <div className="eyebrow">Anatomy of a trade</div>
+          <h2 className="ir-h2">What does the edge look like up close?</h2>
+        </div>
+      </div>
+
+      <Story
+        num="01"
+        eyebrow="Trade portrait"
+        title="Shape of a single trade · distribution + key markers"
+        defaultOpen
+      >
+        <div className="ir-portrait-card">
+          <TradePortrait
+            values={tradePnls}
+            mean={portraitStats.mean}
+            worst={portraitStats.worst}
+            best={portraitStats.best}
+          />
+          <div className="ir-portrait-tiles">
+            <div className="ir-portrait-tile">
+              <div className="lbl">Typical</div>
+              <div className={`val ${portraitStats.mean >= 0 ? 'pos' : 'neg'}`}>
+                {portraitStats.mean >= 0 ? '+' : ''}
+                {portraitStats.mean.toFixed(2)}%
+              </div>
+              <div className="hint">mean per-trade return</div>
+            </div>
+            <div className="ir-portrait-tile">
+              <div className="lbl">Spread</div>
+              <div className="val">±{portraitStats.std.toFixed(2)}%</div>
+              <div className="hint">one standard deviation</div>
+            </div>
+            <div className="ir-portrait-tile">
+              <div className="lbl">Worst case</div>
+              <div className="val neg">{portraitStats.worst.toFixed(2)}%</div>
+              <div className="hint">5th-percentile trade</div>
+            </div>
+            <div className="ir-portrait-tile">
+              <div className="lbl">Best case</div>
+              <div className="val pos">
+                +{portraitStats.best.toFixed(2)}%
+              </div>
+              <div className="hint">95th-percentile trade</div>
+            </div>
+          </div>
+          <p className="ir-portrait-narrative">{portraitNarrative}</p>
+        </div>
+      </Story>
+
+      <Story
+        num="02"
+        eyebrow="Cone of possibilities"
+        title="Monte Carlo paths · observed vs simulated futures"
+      >
+        <MonteCarloCard
+          observedFinalPct={s?.total_return_pct ?? 0}
+          nSimulations={mc?.n_simulations ?? 5000}
+          overallPValue={mc?.overall_p_value ?? null}
+          significantAt95={mc?.significant_at_95pct ?? false}
+        />
+      </Story>
+
+      <Story
+        num="03"
+        eyebrow="Wins vs losses"
+        title="Asymmetry · is one side bigger than the other?"
+      >
+        <WinLossSplit values={tradePnls} />
+      </Story>
+
+      <Story
+        num="04"
+        eyebrow="Edge concentration"
+        title="Pareto curve · how much of the return comes from how few trades?"
+      >
+        <EdgeConcentration values={tradePnls} />
+      </Story>
+
+      <Story
+        num="05"
+        eyebrow="Full backtest analysis"
+        title="App A's complete distribution + regime panels"
+      >
+        <BacktestAnalysisTab jobId={jobId} />
+      </Story>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// MonteCarloCard — extracted so the Story body stays clean
 // ---------------------------------------------------------------------------
 
 function synthesizeMcData(observedFinalPct: number) {
@@ -193,7 +772,6 @@ function synthesizeMcData(observedFinalPct: number) {
     seed = (seed * 1664525 + 1013904223) | 0;
     return ((seed >>> 0) / 4294967296) * 2 - 1;
   };
-  // Annualised drift = observedFinalPct / 100 / N_STEPS
   const driftPerStep = observedFinalPct / 100 / N_STEPS;
   const volPerStep = 0.014;
   const paths: number[][] = [];
@@ -206,13 +784,11 @@ function synthesizeMcData(observedFinalPct: number) {
     }
     paths.push(path);
   }
-  // Observed: deterministic trajectory ending at 1 + observedFinalPct/100
   const observed: number[] = [];
   for (let i = 0; i <= N_STEPS; i++) {
     const t = i / N_STEPS;
     observed.push(1 + (observedFinalPct / 100) * t + Math.sin(t * 6) * 0.005);
   }
-  // Percentiles per step
   const percentiles = Array.from({ length: N_STEPS + 1 }, (_, i) => {
     const stepValues = paths.map((p) => p[i]).sort((a, b) => a - b);
     return {
@@ -226,11 +802,7 @@ function synthesizeMcData(observedFinalPct: number) {
   return { paths, observed, percentiles };
 }
 
-// ---------------------------------------------------------------------------
-// A/B Monte Carlo style toggle — App B fan vs simpler banded line
-// ---------------------------------------------------------------------------
-
-function MonteCarloSection({
+function MonteCarloCard({
   observedFinalPct,
   nSimulations,
   overallPValue,
@@ -246,7 +818,6 @@ function MonteCarloSection({
     () => synthesizeMcData(observedFinalPct),
     [observedFinalPct],
   );
-
   return (
     <div className="mc-card">
       <div className="mc-card-head">
@@ -284,21 +855,9 @@ function MonteCarloSection({
           nSimulations={nSimulations}
         />
       ) : (
-        <div
-          style={{
-            height: 320,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--surface-2)',
-            borderRadius: 6,
-            color: 'var(--text-3)',
-            fontFamily: 'var(--f-mono)',
-            fontSize: 11,
-          }}
-        >
-          (Simpler banded style — placeholder; uses Recharts AreaChart with
-          p25/p75 band when wired)
+        <div className="mc-banded-placeholder">
+          (Simpler banded style — placeholder; wires to Recharts AreaChart
+          with p25–p75 band when extracted from existing analytics view.)
         </div>
       )}
 
@@ -321,21 +880,13 @@ function MonteCarloSection({
         </span>
         <span className="mc-leg">
           <span className="swatch path" />
-          individual paths · {data.paths.length} shown of {nSimulations.toLocaleString()}
+          individual paths · {data.paths.length} shown of{' '}
+          {nSimulations.toLocaleString()}
         </span>
       </div>
 
       <div
-        style={{
-          padding: '8px 12px',
-          background: significantAt95
-            ? 'color-mix(in oklch, var(--mint) 10%, transparent)'
-            : 'color-mix(in oklch, var(--warn) 10%, transparent)',
-          borderRadius: 4,
-          fontFamily: 'var(--f-mono)',
-          fontSize: 11,
-          color: significantAt95 ? 'var(--mint)' : 'var(--warn)',
-        }}
+        className={`mc-significance ${significantAt95 ? 'pass' : 'fail'}`}
       >
         {overallPValue != null
           ? `Overall p-value ${overallPValue.toFixed(3)}${
@@ -346,252 +897,5 @@ function MonteCarloSection({
           : 'Monte Carlo significance not computed for this backtest.'}
       </div>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Bootstrap CI section
-// ---------------------------------------------------------------------------
-
-function BootstrapSection({
-  observedSharpe,
-  ciLow,
-  ciHigh,
-  bootMean,
-  bootStd,
-  blockLen,
-  nReplicates,
-}: {
-  observedSharpe: number;
-  ciLow: number;
-  ciHigh: number;
-  bootMean: number;
-  bootStd: number;
-  blockLen: number;
-  nReplicates: number;
-}) {
-  const excludesZero = ciLow > 0;
-  const ciWidth = ciHigh - ciLow;
-
-  return (
-    <div className="ir-bootstrap-card">
-      <div className="ir-card-head">
-        <div>
-          <div className="eyebrow">Bootstrap Sharpe confidence interval</div>
-          <div className="ir-card-title">
-            Stationary bootstrap · {nReplicates.toLocaleString()} replicates · 95% BCa
-            <span style={{ color: 'var(--text-3)', fontSize: 12, marginLeft: 8 }}>
-              Block length {blockLen} bars
-            </span>
-          </div>
-        </div>
-      </div>
-      <ScaleBar
-        value={observedSharpe}
-        min={-0.5}
-        max={Math.max(2.5, ciHigh + 0.2)}
-        markers={['−0.5', '0', '1.0', '2.0', '2.5']}
-        thresholds={[
-          { at: 0, label: 'zero', color: 'var(--alert)' },
-          { at: ciLow, label: 'CI lo', color: 'var(--warn)' },
-          { at: ciHigh, label: 'CI hi', color: 'var(--mint)' },
-        ]}
-        color="var(--mint)"
-        label={observedSharpe.toFixed(2)}
-      />
-      <div className="ir-bootstrap-stats">
-        {[
-          ['Observed Sharpe', observedSharpe.toFixed(2), 'mint'],
-          ['CI Lower (BCa)', ciLow.toFixed(2), 'warn'],
-          ['CI Upper (BCa)', ciHigh.toFixed(2), 'mint'],
-          ['Excludes zero', excludesZero ? '✓ Yes' : '✕ No', excludesZero ? 'mint' : 'warn'],
-          ['Bootstrap mean', bootMean.toFixed(2), ''],
-          ['Bootstrap std', bootStd.toFixed(2), ''],
-          ['CI width', ciWidth.toFixed(2), ''],
-          ['Block length', `${blockLen} bars`, ''],
-        ].map((c, i) => (
-          <div key={i} className="ir-boot-cell">
-            <div className="lbl">{c[0]}</div>
-            <div className={`val ${c[2] || ''}`}>{c[1]}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
-
-export function DistributionChapter({ jobId }: DistributionChapterProps) {
-  const { data: report, isLoading } = useBacktestExport(jobId, !!jobId);
-  const { data: trades = [] } = useBacktestTrades(jobId, !!jobId);
-  const s = report?.executive_summary;
-  const dist = s ? (report?.trade_analytics?.returns_distribution ?? null) : null;
-  const mc = report?.monte_carlo_analysis ?? null;
-  const boot = report?.bootstrap_analysis ?? null;
-
-  const tradePnls = useMemo(
-    () =>
-      trades
-        .map((t) => t.realized_pnl_pct)
-        .filter((v): v is number => v != null),
-    [trades],
-  );
-
-  const iqr = dist != null ? dist.pct_75 - dist.pct_25 : null;
-  const tailRatio =
-    dist != null && dist.pct_5 < 0
-      ? dist.pct_95 / Math.abs(dist.pct_5)
-      : null;
-
-  const tenTile = [
-    ['Expectancy', s?.expectancy_pct != null ? `${s.expectancy_pct >= 0 ? '+' : ''}${s.expectancy_pct.toFixed(2)}%` : '—'],
-    ['VaR-95', dist?.pct_5 != null ? `${dist.pct_5.toFixed(2)}%` : s?.var_95_pct != null ? `${s.var_95_pct.toFixed(2)}%` : '—'],
-    ['CVaR-95', s?.cvar_95_pct != null ? `${s.cvar_95_pct.toFixed(2)}%` : '—'],
-    ['P95 return', dist?.pct_95 != null ? `${dist.pct_95 >= 0 ? '+' : ''}${dist.pct_95.toFixed(2)}%` : '—'],
-    ['IQR', iqr != null ? `${iqr.toFixed(2)}%` : '—'],
-    ['Tail ratio', tailRatio != null ? tailRatio.toFixed(2) : '—'],
-    ['Skewness', dist?.skewness != null ? `${dist.skewness >= 0 ? '+' : ''}${dist.skewness.toFixed(2)}` : '—'],
-    ['Excess kurt.', dist?.kurtosis != null ? `${dist.kurtosis >= 0 ? '+' : ''}${dist.kurtosis.toFixed(2)}` : '—'],
-    ['Avg MFE', report?.trade_analytics?.avg_mfe_pct != null ? `+${report.trade_analytics.avg_mfe_pct.toFixed(2)}%` : '—'],
-    ['Avg MAE', report?.trade_analytics?.avg_mae_pct != null ? `${report.trade_analytics.avg_mae_pct.toFixed(2)}%` : '—'],
-  ];
-
-  if (isLoading) {
-    return (
-      <section className="ir-section">
-        <Skeleton className="h-[500px] w-full" />
-      </section>
-    );
-  }
-
-  return (
-    <section className="ir-section">
-      <div className="ir-section-head">
-        <div>
-          <div className="eyebrow">Return distribution &amp; bootstrap</div>
-          <h2 className="ir-h2">Shape of the edge, and how confident we are</h2>
-        </div>
-      </div>
-
-      <Story
-        num="01"
-        eyebrow="Headline summary"
-        title={
-          dist != null
-            ? `${dist.skewness >= 0 ? 'Right' : 'Left'}-tailed (skew ${dist.skewness >= 0 ? '+' : ''}${dist.skewness.toFixed(2)})${tailRatio != null ? `, tail ratio ${tailRatio.toFixed(2)}` : ''}.`
-            : 'Headline distribution metrics'
-        }
-        defaultOpen
-      >
-        <div className="ir-card">
-          <div className="ir-card-head">
-            <div>
-              <div className="eyebrow">10-tile metric block</div>
-              <div className="ir-card-title">Shape, tails, excursion</div>
-            </div>
-          </div>
-          <div className="ir-dist-tiles">
-            {tenTile.map(([lbl, val]) => (
-              <div key={lbl} className="ir-dist-tile">
-                <div className="lbl">{lbl}</div>
-                <div className="val">{val}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Story>
-
-      <Story
-        num="02"
-        eyebrow="Per-trade returns"
-        title="Histogram with p5 / p95 markers"
-        defaultOpen
-      >
-        <div className="ir-card">
-          <div className="ir-card-head">
-            <div>
-              <div className="eyebrow">Histogram · per-trade returns</div>
-              <div className="ir-card-title">
-                {tradePnls.length} closed trades
-              </div>
-            </div>
-          </div>
-          {tradePnls.length >= 2 ? (
-            <ReturnsHistogram values={tradePnls} />
-          ) : (
-            <div
-              style={{
-                height: 180,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-3)',
-                fontFamily: 'var(--f-mono)',
-                fontSize: 11,
-                background: 'var(--surface-2)',
-                borderRadius: 6,
-              }}
-            >
-              Insufficient trades to plot histogram.
-            </div>
-          )}
-        </div>
-      </Story>
-
-      <Story
-        num="03"
-        eyebrow="Cone of possibilities"
-        title="Monte Carlo paths · observed vs simulated futures"
-      >
-        <MonteCarloSection
-          observedFinalPct={s?.total_return_pct ?? 0}
-          nSimulations={mc?.n_simulations ?? 5000}
-          overallPValue={mc?.overall_p_value ?? null}
-          significantAt95={mc?.significant_at_95pct ?? false}
-        />
-      </Story>
-
-      <Story
-        num="04"
-        eyebrow="Statistical confidence"
-        title="Bootstrap Sharpe CI · is the edge real?"
-      >
-        {s?.sharpe_ratio != null && boot ? (
-          <BootstrapSection
-            observedSharpe={boot.observed_sharpe}
-            ciLow={boot.ci_lower}
-            ciHigh={boot.ci_upper}
-            bootMean={boot.bootstrap_mean}
-            bootStd={boot.bootstrap_std}
-            blockLen={boot.optimal_block_length}
-            nReplicates={boot.n_replicates}
-          />
-        ) : (
-          <div
-            style={{
-              padding: 24,
-              color: 'var(--text-3)',
-              fontFamily: 'var(--f-mono)',
-              fontSize: 12,
-              background: 'var(--surface-2)',
-              borderRadius: 6,
-            }}
-          >
-            Bootstrap analysis not computed for this backtest.
-          </div>
-        )}
-      </Story>
-
-      <Story
-        num="05"
-        eyebrow="Full backtest analysis"
-        title="App A's complete distribution + regime panels"
-      >
-        <BacktestAnalysisTab jobId={jobId} />
-      </Story>
-    </section>
   );
 }

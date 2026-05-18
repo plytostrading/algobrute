@@ -15,7 +15,7 @@
  */
 
 import { useMemo } from 'react';
-import { SkillRadar } from '@/components/v3/charts';
+import { SkillRadar, ScaleBar } from '@/components/v3/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useBacktestExport,
@@ -299,6 +299,119 @@ export function ReliabilityChapter({ jobId }: ReliabilityChapterProps) {
           </div>
         </div>
       </div>
+
+      {/* Bootstrap Sharpe CI — moved here from the Distribution chapter
+          because it answers "is the edge real?" not "what's the shape
+          of the edge?". Pairs with the BOOT_CI axis on the overall
+          radar above and gives the actual interval, not just a score. */}
+      {report?.bootstrap_analysis && s?.sharpe_ratio != null && (
+        <div className="ir-bootstrap-card">
+          <div className="ir-card-head">
+            <div>
+              <div className="eyebrow">Bootstrap Sharpe confidence</div>
+              <div className="ir-card-title">
+                95% CI · stationary bootstrap ·{' '}
+                {report.bootstrap_analysis.n_replicates.toLocaleString()}{' '}
+                replicates
+                <span
+                  style={{
+                    color: 'var(--text-3)',
+                    fontSize: 12,
+                    marginLeft: 8,
+                  }}
+                >
+                  block length {report.bootstrap_analysis.optimal_block_length}{' '}
+                  bars
+                </span>
+              </div>
+            </div>
+          </div>
+          <ScaleBar
+            value={report.bootstrap_analysis.observed_sharpe}
+            min={Math.min(-0.5, report.bootstrap_analysis.ci_lower - 0.2)}
+            max={Math.max(2.5, report.bootstrap_analysis.ci_upper + 0.2)}
+            markers={['−0.5', '0', '1.0', '2.0', '2.5']}
+            thresholds={[
+              { at: 0, label: 'zero', color: 'var(--alert)' },
+              {
+                at: report.bootstrap_analysis.ci_lower,
+                label: 'CI lo',
+                color: 'var(--warn)',
+              },
+              {
+                at: report.bootstrap_analysis.ci_upper,
+                label: 'CI hi',
+                color: 'var(--mint)',
+              },
+            ]}
+            color="var(--mint)"
+            label={report.bootstrap_analysis.observed_sharpe.toFixed(2)}
+          />
+          <div className="ir-bootstrap-stats">
+            {[
+              [
+                'Observed Sharpe',
+                report.bootstrap_analysis.observed_sharpe.toFixed(2),
+                'mint',
+              ],
+              [
+                'CI Lower (BCa)',
+                report.bootstrap_analysis.ci_lower.toFixed(2),
+                report.bootstrap_analysis.ci_lower > 0 ? 'mint' : 'warn',
+              ],
+              [
+                'CI Upper (BCa)',
+                report.bootstrap_analysis.ci_upper.toFixed(2),
+                'mint',
+              ],
+              [
+                'Excludes zero',
+                report.bootstrap_analysis.ci_excludes_zero ? '✓ Yes' : '✕ No',
+                report.bootstrap_analysis.ci_excludes_zero ? 'mint' : 'warn',
+              ],
+              [
+                'Bootstrap mean',
+                report.bootstrap_analysis.bootstrap_mean.toFixed(2),
+                '',
+              ],
+              [
+                'Bootstrap std',
+                report.bootstrap_analysis.bootstrap_std.toFixed(2),
+                '',
+              ],
+              [
+                'CI width',
+                report.bootstrap_analysis.ci_width.toFixed(2),
+                '',
+              ],
+              [
+                'Confidence',
+                `${(report.bootstrap_analysis.confidence_level * 100).toFixed(0)}%`,
+                '',
+              ],
+            ].map((c, i) => (
+              <div key={i} className="ir-boot-cell">
+                <div className="lbl">{c[0]}</div>
+                <div className={`val ${c[2] || ''}`}>{c[1]}</div>
+              </div>
+            ))}
+          </div>
+          <p
+            style={{
+              fontFamily: 'var(--f-display)',
+              fontStyle: 'italic',
+              fontSize: 13,
+              lineHeight: 1.5,
+              color: 'var(--text)',
+              margin: 0,
+            }}
+          >
+            {report.bootstrap_analysis.ci_excludes_zero
+              ? `The 95% CI for Sharpe excludes zero — at this sample size the edge is unlikely to be pure luck.`
+              : `The 95% CI for Sharpe includes zero — at this sample size the edge could be explained by chance. Larger out-of-sample evidence needed before live deployment.`}
+          </p>
+        </div>
+      )}
     </section>
   );
 }
