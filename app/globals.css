@@ -308,6 +308,135 @@
 .v3-stat-delta.down { color: var(--alert); }
 
 /* ================================================================
+   v3 chart primitives — small composable SVG charts (App B vocab)
+   ================================================================ */
+
+.num-lg {
+  font-family: var(--f-mono);
+  font-size: 22px;
+  color: var(--text);
+}
+
+.micro {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.dot-matrix {
+  display: grid;
+}
+.dot-matrix .dot {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--surface-3);
+  display: block;
+}
+.dot-matrix .dot.on { background: var(--mint); }
+.dot-matrix .dot.warn { background: var(--warn); }
+.dot-matrix .dot.alert { background: var(--alert); }
+.dot-matrix .dot.dim { background: var(--surface-3); }
+
+.picto-row { display: flex; gap: 3px; }
+.picto-row > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  display: block;
+}
+.picto-row > span.on { background: var(--mint); }
+.picto-row > span.warn { background: var(--warn); }
+.picto-row > span.alert { background: var(--alert); }
+
+.bullet {
+  position: relative;
+  height: 8px;
+  background: var(--surface-3);
+  border-radius: 999px;
+  overflow: hidden;
+  min-width: 80px;
+}
+.bullet .qual {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.18;
+}
+.bullet .qual.q1 { background: var(--alert); }
+.bullet .qual.q2 { background: var(--warn); }
+.bullet .qual.q3 { background: var(--mint); }
+.bullet .bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 999px;
+}
+.bullet .target {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--text);
+}
+
+.donut-wrap { position: relative; }
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.cal {
+  display: grid;
+  gap: 2px;
+  grid-auto-rows: 12px;
+}
+.cal .day {
+  width: 100%;
+  height: 12px;
+  background: var(--surface-3);
+  border-radius: 2px;
+}
+
+.swarm-dot { fill: var(--mint); fill-opacity: 0.75; }
+.swarm-dot.warn { fill: var(--warn); }
+.swarm-dot.alt { fill: var(--pink); }
+.swarm-dot.dim { fill: var(--text-3); fill-opacity: 0.5; }
+
+.horizon { display: block; }
+
+.grid-h line {
+  stroke: var(--hairline);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.waterfall-row {
+  display: grid;
+  grid-template-columns: 160px 1fr 80px;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+}
+.waterfall-row .label {
+  color: var(--text-2);
+  font-family: var(--f-mono);
+  font-size: 11px;
+}
+.waterfall-row .val {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+/* ================================================================
    v3 app shell — grid layout with fixed sidebar
    ================================================================ */
 
