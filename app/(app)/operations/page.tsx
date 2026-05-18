@@ -73,15 +73,16 @@ function Pill({
 
 type GroupKey = 'breaker' | 'paused' | 'running' | 'other';
 
+// BotState values are lowercase per types/api.ts: 'active' | 'paused_*' |
+// 'circuit_breaker' | 'ramping' | 'stopped'.
 const URGENCY: Record<string, GroupKey> = {
-  CIRCUIT_BREAKER: 'breaker',
-  EMERGENCY: 'breaker',
-  PAUSED_USER: 'paused',
-  PAUSED_REGIME: 'paused',
-  PAUSED_MONITORING: 'paused',
-  RUNNING: 'running',
-  RAMPING: 'running',
-  STOPPED: 'other',
+  circuit_breaker: 'breaker',
+  paused_user: 'paused',
+  paused_regime: 'paused',
+  paused_monitoring: 'paused',
+  active: 'running',
+  ramping: 'running',
+  stopped: 'other',
 };
 
 function groupBots(bots: BotSnapshot[]): Record<GroupKey, BotSnapshot[]> {
@@ -113,7 +114,7 @@ function BotRow({
   const pnl = Math.round(bot.unrealized_pnl);
   const name = bot.strategy_id || bot.bot_id;
   const sharpe = bot.sharpe_realized ?? 0;
-  const sizing = bot.state === 'RUNNING' ? 100 : 0;
+  const sizing = bot.state === 'active' ? 100 : bot.state === 'ramping' ? 50 : 0;
   return (
     <div
       className="bot-row"

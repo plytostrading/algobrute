@@ -316,7 +316,7 @@ function BotRow({ bot }: { bot: BotSnapshot }) {
   const sharpe = bot.sharpe_realized ?? 0;
   // Sizing: use current_capital as % of starting (we don't track starting here,
   // so default to 100% for active bots, 0% for paused/stopped).
-  const sizing = bot.state === 'RUNNING' ? 100 : 0;
+  const sizing = bot.state === 'active' ? 100 : bot.state === 'ramping' ? 50 : 0;
   return (
     <div className="bot-row">
       <span className="dot">●</span>
@@ -387,9 +387,9 @@ export default function CommandCenterPage() {
       paused: [] as BotSnapshot[],
     };
     for (const b of bots) {
-      if (b.state === 'CIRCUIT_BREAKER' || b.state === 'EMERGENCY') {
+      if (b.state === 'circuit_breaker') {
         byState.breaker.push(b);
-      } else if (b.state === 'RUNNING') {
+      } else if (b.state === 'active' || b.state === 'ramping') {
         byState.running.push(b);
       } else {
         byState.paused.push(b);
