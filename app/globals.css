@@ -589,3 +589,404 @@
   padding: 32px 40px 80px;
   max-width: 1280px;
 }
+
+/* ================================================================
+   v3 layout grids + atoms — used by Command Center, Validation,
+   Insights, and other v3 page rebuilds.
+   ================================================================ */
+
+.v3-grid-2 { display: grid; grid-template-columns: 1fr 1fr; }
+.v3-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.v3-grid-cols-3-1 { display: grid; grid-template-columns: 2.6fr 1fr; }
+.v3-gap-lg { gap: 20px; }
+.v3-stack { display: flex; flex-direction: column; gap: 16px; }
+
+.v3-hair.h {
+  height: 1px;
+  background: var(--hairline);
+  margin: 12px 0;
+}
+.v3-hair.v {
+  width: 1px;
+  align-self: stretch;
+  background: var(--hairline);
+  margin: 0 4px;
+}
+
+.v3-time {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.card-title {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.card-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 4px;
+}
+.v3-card-body.flush { padding: 0; }
+
+.v3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  line-height: 1;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.v3-pill.mono { font-family: var(--f-mono); }
+.v3-pill.mint { background: color-mix(in oklch, var(--mint) 18%, transparent); color: var(--mint); }
+.v3-pill.warn { background: color-mix(in oklch, var(--warn) 18%, transparent); color: var(--warn); }
+.v3-pill.alert { background: color-mix(in oklch, var(--alert) 22%, transparent); color: var(--alert); }
+.v3-pill.neutral { background: var(--surface-3); color: var(--text-2); }
+
+.v3-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.v3-kpi .lbl {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.v3-kpi .val {
+  font-family: var(--f-mono);
+  font-size: 16px;
+  color: var(--text);
+  font-weight: 500;
+}
+.v3-kpi .val.big {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 28px;
+}
+.v3-kpi .val.mint { color: var(--mint); }
+.v3-kpi .val.alert { color: var(--alert); }
+.v3-kpi .val.warn { color: var(--warn); }
+.v3-kpi .sub {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+}
+
+.v3-link {
+  background: transparent;
+  border: 0;
+  color: var(--mint);
+  font-family: var(--f-sans);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.v3-link:hover { text-decoration: underline; }
+.v3-back {
+  background: transparent;
+  border: 0;
+  color: var(--text-3);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+  margin-bottom: -16px;
+  text-align: left;
+}
+.v3-back:hover { color: var(--text); }
+
+/* ================================================================
+   Command Center specific composition classes
+   ================================================================ */
+
+.hero-capital {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.period-row { display: flex; gap: 4px; }
+.period {
+  background: var(--surface-2);
+  border: 0;
+  color: var(--text-3);
+  font-family: var(--f-mono);
+  font-size: 10px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.period.on {
+  background: var(--mint);
+  color: var(--bg);
+}
+.metrics-strip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 6px;
+}
+
+.weather-card { display: flex; align-items: center; gap: 20px; }
+.weather-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+}
+.weather-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+.weather-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.weather-legend b {
+  color: var(--text);
+  margin-left: auto;
+  padding-left: 18px;
+}
+
+.narrative-lead {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--text);
+  margin: 0 0 14px;
+  text-wrap: pretty;
+}
+.narrative-stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+.narrative-stats > div:not(.v3-hair) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.narrative-stats b {
+  font-family: var(--f-mono);
+  font-size: 16px;
+  color: var(--text);
+}
+.narrative-stats span {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.reco-lead {
+  font-family: var(--f-display);
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.4;
+  margin: 0 0 14px;
+}
+.reco-evidence {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 12px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  margin-bottom: 14px;
+}
+.reco-evidence .lbl {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.reco-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.v3-btn-primary {
+  background: var(--mint);
+  color: var(--bg);
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-family: var(--f-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.v3-btn-primary:hover {
+  background: color-mix(in oklch, var(--mint) 80%, white);
+}
+.v3-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-2);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-family: var(--f-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ================================================================
+   Bot accordion + bot row (Command Center "Your bots")
+   ================================================================ */
+
+.bot-group + .bot-group { margin-top: 8px; }
+.bot-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 10px 4px;
+  cursor: pointer;
+  color: var(--text);
+  text-align: left;
+}
+.bot-group-head .caret {
+  font-size: 10px;
+  color: var(--text-3);
+  transition: transform 0.2s;
+  display: inline-block;
+}
+.bot-group-head .caret.open { transform: rotate(90deg); }
+.bot-group-head .count {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+.bot-group-head .locked {
+  margin-left: auto;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.bot-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--hairline);
+  padding: 1px;
+  border-radius: 6px;
+  margin-top: 4px;
+}
+.empty-row {
+  padding: 14px 16px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-style: italic;
+  font-family: var(--f-display);
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+.bot-row {
+  display: grid;
+  grid-template-columns: 8px minmax(180px, 1.4fr) repeat(3, minmax(70px, 0.7fr)) minmax(140px, 1.1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.bot-row:hover { background: var(--surface-2); }
+.bot-row > .dot {
+  color: var(--mint);
+  font-size: 8px;
+}
+.bot-row .name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bot-row .name > :first-child { font-weight: 500; }
+.bot-row .name .state {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+.bot-row .metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bot-row .metric .lbl {
+  font-family: var(--f-mono);
+  font-size: 9.5px;
+  color: var(--text-3);
+}
+.bot-row .metric b {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+.bot-row .metric b.pos { color: var(--mint); }
+.bot-row .metric b.neg { color: var(--alert); }
+.bot-row .reason {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.bot-row .chevron {
+  color: var(--text-3);
+  font-size: 16px;
+}
+
+/* ================================================================
+   Diff feed (Command Center "what changed since last visit")
+   ================================================================ */
+
+.diff-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--hairline);
+  border-radius: 6px;
+  padding: 1px;
+}
+.diff-row {
+  display: grid;
+  grid-template-columns: 50px 18px 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+.diff-row .diff-time {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.diff-row .diff-icon { font-size: 12px; }
+.diff-row .diff-icon.mint { color: var(--mint); }
+.diff-row .diff-icon.warn { color: var(--warn); }
+.diff-row .diff-text { font-size: 13px; }

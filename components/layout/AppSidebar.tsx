@@ -37,12 +37,14 @@ interface NavItem {
 }
 
 const PRIMARY_NAV: NavItem[] = [
-  { num: '01', label: 'Command', path: '/' },
-  { num: '02', label: 'Operations', path: '/operations' },
-  { num: '03', label: 'Workbench', path: '/workbench' },
-  { num: '04', label: 'Insights', path: '/insights' },
-  { num: '05', label: 'Portfolio', path: '/portfolio' },
-  { num: '06', label: 'Settings', path: '/settings' },
+  { num: '01', label: 'Home', path: '/home' },
+  { num: '02', label: 'Command', path: '/' },
+  { num: '03', label: 'Operations', path: '/operations' },
+  { num: '04', label: 'Workbench', path: '/workbench' },
+  { num: '05', label: 'Validation', path: '/validation' },
+  { num: '06', label: 'Insights', path: '/insights' },
+  { num: '07', label: 'Portfolio', path: '/portfolio' },
+  { num: '08', label: 'Settings', path: '/settings' },
 ];
 
 // App A unique features — preserve in nav, no App B prototype equivalent.
