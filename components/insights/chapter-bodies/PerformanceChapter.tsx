@@ -25,7 +25,7 @@
  *        the trade's entry-regime, with regime bands behind.
  */
 
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useBacktestExport,
@@ -67,6 +67,20 @@ function regimeKey(r: Regime | string | null | undefined): string {
 function regimeColor(r: Regime | string | null | undefined): string {
   return REGIME_META[regimeKey(r)]?.color ?? 'var(--mint)';
 }
+
+// Plain-English descriptions for the hover tooltip — mirrors the
+// Market Context REGIME_DESCRIPTIONS pattern but covers the 4-state
+// IntEnum used by trade entries instead of the composite key.
+const REGIME_DESCRIPTIONS: Record<string, string> = {
+  LOW_VOL:
+    'Low-volatility regime — calm market with stable trends. Edge typically benign here.',
+  NORMAL:
+    'Normal volatility — typical market conditions. Most strategies are designed for this state.',
+  HIGH_VOL:
+    'Elevated volatility — choppy market, larger swings, often regime-transition territory.',
+  CRISIS:
+    'Crisis volatility — severe stress, abrupt moves, classical regime instability.',
+};
 
 // ---------------------------------------------------------------------------
 // 01 — KPI Ribbon
@@ -404,6 +418,13 @@ function fmtDateTick(iso: string): string {
 }
 
 function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+
   if (walk.length < 2) {
     return (
       <div className="ir-equity-card">
@@ -574,9 +595,38 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
         })}
       </div>
 
-      {/* ── Main chart ────────────────────────────────────────────────────── */}
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
-        {/* Regime band backgrounds */}
+      {/* ── Main chart (with hover crosshair + tooltip) ─────────────────── */}
+      <div className="ir-equity-chart-wrap" ref={wrapRef}>
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${W} ${H}`}
+        style={{ width: '100%', height: H }}
+        onMouseMove={(e) => {
+          const svg = svgRef.current;
+          const wrap = wrapRef.current;
+          if (!svg || !wrap) return;
+          const rect = svg.getBoundingClientRect();
+          const wrapRect = wrap.getBoundingClientRect();
+          const clientX = e.clientX - rect.left;
+          // Map rendered-pixel X to viewBox X coord, then to point index
+          const vbX = (clientX / rect.width) * W;
+          if (vbX < PAD.l || vbX > W - PAD.r) {
+            setHoverIdx(null);
+            return;
+          }
+          const idx = Math.round(((vbX - PAD.l) / innerW) * (pts.length - 1));
+          setHoverIdx(Math.max(0, Math.min(pts.length - 1, idx)));
+          setHoverPos({
+            x: e.clientX - wrapRect.left,
+            y: e.clientY - wrapRect.top,
+          });
+        }}
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        {/* Regime band backgrounds — Market Context style:
+            12% fill + dashed regime-coloured border at 25% stroke opacity.
+            Fill and stroke opacities are independent (vs single opacity attr)
+            so the dashed frame stays visible while the fill stays soft. */}
         {segs.map((s, i) => (
           <rect
             key={`band-${i}`}
@@ -585,7 +635,11 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
             width={xOf(s.end) - xOf(s.start)}
             height={innerH}
             fill={regimeColor(s.rg)}
-            opacity="0.12"
+            fillOpacity={0.12}
+            stroke={regimeColor(s.rg)}
+            strokeOpacity={0.25}
+            strokeWidth={1}
+            strokeDasharray="2 4"
           />
         ))}
         {/* Inline regime label at top-centre of each band (Market Context style) */}
@@ -683,7 +737,81 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
             {fmtDateTick(t.date)}
           </text>
         ))}
+
+        {/* Hover crosshair + highlight dot (Market Context tooltip parity) */}
+        {hoverIdx != null && (
+          <>
+            <line
+              x1={xOf(hoverIdx)}
+              x2={xOf(hoverIdx)}
+              y1={PAD.t}
+              y2={H - PAD.b}
+              stroke="var(--text-3)"
+              strokeWidth={1}
+              strokeDasharray="2 3"
+              opacity={0.55}
+              pointerEvents="none"
+            />
+            <circle
+              cx={xOf(hoverIdx)}
+              cy={yOf(pts[hoverIdx].e)}
+              r={5}
+              fill={regimeColor(pts[hoverIdx].rg)}
+              stroke="var(--bg)"
+              strokeWidth={2}
+              pointerEvents="none"
+            />
+          </>
+        )}
       </svg>
+
+      {/* Hover tooltip — mirrors Market Context's RegimeTooltipRow:
+          mono header (date + cumulative equity), regime dot + scope label,
+          regime name, italic description. */}
+      {hoverIdx != null && hoverPos && (
+        (() => {
+          const p = pts[hoverIdx];
+          const k = regimeKey(p.rg);
+          const meta = REGIME_META[k];
+          const desc = REGIME_DESCRIPTIONS[k] ?? '';
+          // Anchor tooltip away from cursor; flip to left side if too close to right edge.
+          const wrapWidth = wrapRef.current?.offsetWidth ?? 920;
+          const TIP_W = 260;
+          const leftOf =
+            hoverPos.x + 16 + TIP_W > wrapWidth
+              ? hoverPos.x - 16 - TIP_W
+              : hoverPos.x + 16;
+          return (
+            <div
+              className="ir-equity-tooltip"
+              style={{
+                left: Math.max(0, leftOf),
+                top: Math.max(0, hoverPos.y - 12),
+              }}
+            >
+              <div className="head">
+                <span className="date">{p.date || '—'}</span>
+                <span className={`eq ${p.e >= 0 ? 'pos' : 'neg'}`}>
+                  {p.e >= 0 ? '+' : ''}
+                  {p.e.toFixed(2)}%
+                </span>
+              </div>
+              <div className="body">
+                <span
+                  className="dot"
+                  style={{ background: meta?.color ?? 'var(--mint)' }}
+                />
+                <div className="info">
+                  <div className="scope">Regime · entry state</div>
+                  <div className="label">{meta?.name ?? k}</div>
+                  {desc && <div className="desc">{desc}</div>}
+                </div>
+              </div>
+            </div>
+          );
+        })()
+      )}
+      </div>
 
       {/* ── Rich regime legend (name · trades · days) ───────────────────── */}
       <div className="ir-equity-legend">
