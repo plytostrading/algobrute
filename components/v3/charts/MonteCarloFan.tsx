@@ -99,7 +99,16 @@ export function MonteCarloFan({
   const endpointY = yOf(observed[N_STEPS]);
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="mc-svg">
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="mc-svg"
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${width} / ${height}`,
+        display: 'block',
+      }}
+    >
       {yTicks.map((t, i) => (
         <g key={`y${i}`}>
           <line

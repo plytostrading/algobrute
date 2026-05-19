@@ -161,7 +161,16 @@ function TradePortrait({
     .join(' ');
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="ir-portrait-svg">
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="ir-portrait-svg"
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${W} / ${H}`,
+        display: 'block',
+      }}
+    >
       {/* zero line */}
       <line
         x1={xOf(0)}
@@ -307,7 +316,15 @@ function WinLossSplit({ values }: { values: number[] }) {
     const xOf = (v: number) =>
       PAD.l + ((v - min) / span) * innerW;
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        style={{
+          width: '100%',
+          height: 'auto',
+          aspectRatio: `${W} / ${H}`,
+          display: 'block',
+        }}
+      >
         {hist.map((h, i) => {
           const xLeft = xOf(h.lo);
           const xRight = xOf(h.lo + step);
@@ -474,7 +491,15 @@ function EdgeConcentration({ values }: { values: number[] }) {
 
   return (
     <div className="ir-pareto">
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        style={{
+          width: '100%',
+          height: 'auto',
+          aspectRatio: `${W} / ${H}`,
+          display: 'block',
+        }}
+      >
         {/* y-axis gridlines + labels */}
         {[0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
