@@ -26,7 +26,6 @@
  */
 
 import { useMemo } from 'react';
-import { Beeswarm } from '@/components/v3/charts';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   useBacktestExport,
@@ -144,6 +143,153 @@ function MonthlyReturnsBar({ monthly }: { monthly: MonthlyPoint[] }) {
               </text>
             )}
           </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// SortedPnLWaterfall — every trade as a thin bar, sorted ascending by
+// realised %, with zero baseline and p5/p50/p95 markers. Replaces the
+// beeswarm: cleaner at small size, scales to any trade count, no overlap.
+// ---------------------------------------------------------------------------
+
+function SortedPnLWaterfall({ values }: { values: number[] }) {
+  if (values.length < 2) {
+    return (
+      <div
+        style={{
+          height: 160,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--text-3)',
+          fontFamily: 'var(--f-mono)',
+          fontSize: 11,
+        }}
+      >
+        Not enough trades.
+      </div>
+    );
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const W = 480;
+  const H = 160;
+  const PAD = { l: 8, r: 8, t: 8, b: 26 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const min = Math.min(0, ...sorted);
+  const max = Math.max(0, ...sorted);
+  const range = max - min || 1;
+  // Width per bar leaves a 1px gap when possible
+  const barW = Math.max(0.6, innerW / sorted.length - 0.6);
+  const xOf = (i: number) =>
+    PAD.l + (i + 0.5) * (innerW / sorted.length);
+  const yOf = (v: number) =>
+    PAD.t + (1 - (v - min) / range) * innerH;
+
+  const p5 = sorted[Math.floor(sorted.length * 0.05)];
+  const p50 = sorted[Math.floor(sorted.length * 0.5)];
+  const p95 = sorted[Math.floor(sorted.length * 0.95)];
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+      {/* horizontal gridlines */}
+      {[0, 0.25, 0.5, 0.75, 1].map((t, i) => (
+        <line
+          key={`grid-${i}`}
+          x1={PAD.l}
+          x2={W - PAD.r}
+          y1={PAD.t + t * innerH}
+          y2={PAD.t + t * innerH}
+          stroke="var(--hairline)"
+          strokeWidth="0.5"
+          strokeDasharray="1 3"
+        />
+      ))}
+
+      {/* zero baseline (always rendered — heavier than gridlines) */}
+      <line
+        x1={PAD.l}
+        x2={W - PAD.r}
+        y1={yOf(0)}
+        y2={yOf(0)}
+        stroke="var(--hairline-strong)"
+        strokeWidth="0.9"
+      />
+
+      {/* one bar per trade, sorted ascending */}
+      {sorted.map((v, i) => {
+        const x = xOf(i);
+        const y = v >= 0 ? yOf(v) : yOf(0);
+        const h = Math.abs(yOf(v) - yOf(0));
+        return (
+          <rect
+            key={i}
+            x={x - barW / 2}
+            y={y}
+            width={barW}
+            height={h}
+            fill={v >= 0 ? 'var(--mint)' : 'var(--alert)'}
+            opacity={0.85}
+          />
+        );
+      })}
+
+      {/* min / max labels at extremes */}
+      <text
+        x={PAD.l}
+        y={H - 14}
+        textAnchor="start"
+        fontSize={9.5}
+        fontFamily="var(--f-mono)"
+        fill="var(--alert)"
+      >
+        {sorted[0].toFixed(1)}%
+      </text>
+      <text
+        x={W - PAD.r}
+        y={H - 14}
+        textAnchor="end"
+        fontSize={9.5}
+        fontFamily="var(--f-mono)"
+        fill="var(--mint)"
+      >
+        +{sorted[sorted.length - 1].toFixed(1)}%
+      </text>
+
+      {/* rank-axis label */}
+      <text
+        x={W / 2}
+        y={H - 2}
+        textAnchor="middle"
+        fontSize={9}
+        fontFamily="var(--f-mono)"
+        fill="var(--text-3)"
+      >
+        {sorted.length} trades · sorted worst → best
+      </text>
+
+      {/* p5 / median / p95 inline markers (small ticks above zero line) */}
+      {[
+        { v: p5, color: 'var(--alert)' },
+        { v: p50, color: 'var(--text-3)' },
+        { v: p95, color: 'var(--mint)' },
+      ].map((m, i) => {
+        // find rank position of this marker
+        const rank = sorted.findIndex((x) => x >= m.v);
+        if (rank < 0) return null;
+        return (
+          <line
+            key={`mark-${i}`}
+            x1={xOf(rank)}
+            x2={xOf(rank)}
+            y1={PAD.t}
+            y2={PAD.t + 6}
+            stroke={m.color}
+            strokeWidth="1.5"
+          />
         );
       })}
     </svg>
@@ -617,35 +763,16 @@ export function PerformanceChapter({ jobId }: PerformanceChapterProps) {
               <div>
                 <div className="eyebrow">Realised P&amp;L profile</div>
                 <div className="ir-card-title">
-                  Win / loss bee-swarm by trade
+                  Trades ranked by P&amp;L · worst to best
                 </div>
               </div>
             </div>
-            {tradePnls.length >= 2 ? (
-              <Beeswarm
-                values={tradePnls}
-                width={460}
-                height={160}
-                color="mint"
-              />
-            ) : (
-              <div
-                style={{
-                  height: 160,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--text-3)',
-                  fontFamily: 'var(--f-mono)',
-                  fontSize: 11,
-                }}
-              >
-                Not enough trades for beeswarm.
-              </div>
-            )}
+            <SortedPnLWaterfall values={tradePnls} />
             <div className="ir-mini-legend">
-              <span className="dot mint" />
-              Closed trades · {tradePnls.length}
+              <span className="dot alert" />
+              losses {tradePnls.filter((v) => v < 0).length}
+              <span className="dot mint" style={{ marginLeft: 10 }} />
+              wins {tradePnls.filter((v) => v >= 0).length}
               <span
                 style={{
                   marginLeft: 'auto',
@@ -654,8 +781,7 @@ export function PerformanceChapter({ jobId }: PerformanceChapterProps) {
                   fontSize: 10,
                 }}
               >
-                wins {tradePnls.filter((v) => v > 0).length} · losses{' '}
-                {tradePnls.filter((v) => v <= 0).length}
+                ticks above zero: p5 / median / p95
               </span>
             </div>
           </div>
