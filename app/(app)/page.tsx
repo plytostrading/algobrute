@@ -27,7 +27,7 @@ import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetNarrative } from '@/hooks/useFleetNarrative';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
 import { formatCurrencyCompact } from '@/utils/formatters';
-import type { BotSnapshot, FleetWeatherReport, Recommendation } from '@/types/api';
+import type { BotSnapshot, FleetWeatherReport, Recommendation, Regime } from '@/types/api';
 
 // ---------------------------------------------------------------------------
 // Atoms — Pill, KPI, Hairline, Card (App B vocabulary)
@@ -116,12 +116,30 @@ const REGIME_LABELS: Record<string, { headline: string; tone: Tone }> = {
   CRISIS: { headline: 'Defensive · Crisis regime', tone: 'alert' },
 };
 
-function regimeHeadline(regime: string | null | undefined): {
+/**
+ * Maps Regime IntEnum (0=LOW_VOL, 1=NORMAL, 2=ELEVATED_VOL/HIGH_VOL, 3=CRISIS)
+ * to the string keys used by REGIME_LABELS. Mirrors the REGIME_FROM_INT helper
+ * in PerformanceChapter / RegimesChapter / TradesChapter.
+ */
+const REGIME_FROM_INT: Record<number, string> = {
+  0: 'LOW_VOL',
+  1: 'NORMAL',
+  2: 'HIGH_VOL',
+  3: 'CRISIS',
+};
+
+function regimeKey(r: Regime | null | undefined): string | null {
+  if (r == null) return null;
+  return REGIME_FROM_INT[r] ?? null;
+}
+
+function regimeHeadline(regime: Regime | null | undefined): {
   headline: string;
   tone: Tone;
 } {
-  if (!regime) return { headline: 'Regime unknown', tone: 'neutral' };
-  return REGIME_LABELS[regime] ?? { headline: regime, tone: 'neutral' };
+  const key = regimeKey(regime);
+  if (!key) return { headline: 'Regime unknown', tone: 'neutral' };
+  return REGIME_LABELS[key] ?? { headline: key, tone: 'neutral' };
 }
 
 function regimeSignalGridFor(weather: FleetWeatherReport | undefined) {
@@ -134,7 +152,7 @@ function regimeSignalGridFor(weather: FleetWeatherReport | undefined) {
       label: 'REGIME',
       verdict: regimeHeadline(weather.current_regime).headline,
       tone: regimeHeadline(weather.current_regime).tone,
-      confirms: weather.current_regime === 'CRISIS' ? 0 : weather.current_regime === 'HIGH_VOL' ? 2 : 4,
+      confirms: regimeKey(weather.current_regime) === 'CRISIS' ? 0 : regimeKey(weather.current_regime) === 'HIGH_VOL' ? 2 : 4,
     },
     {
       label: 'CASH',
@@ -669,9 +687,9 @@ export default function CommandCenterPage() {
             topReco ? (
               <Pill
                 tone={
-                  topReco.priority === 'HIGH'
+                  topReco.priority === 'high'
                     ? 'alert'
-                    : topReco.priority === 'MEDIUM'
+                    : topReco.priority === 'medium'
                       ? 'warn'
                       : 'mint'
                 }
