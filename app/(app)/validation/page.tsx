@@ -24,7 +24,14 @@
  * useRunValidationSimulation().
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import { Label } from '@/components/ui/label';
 import {
@@ -324,10 +331,12 @@ function ReplaySvg({
   data,
   scrubber,
   onJump,
+  daySummaries,
 }: {
   data: ReplayData;
   scrubber: number;
   onJump: (day: number) => void;
+  daySummaries?: ValidationSimulationDaySummary[];
 }) {
   const W = 800;
   const H = 280;
@@ -335,10 +344,24 @@ function ReplaySvg({
   const iw = W - PAD.l - PAD.r;
   const ih = H - PAD.t - PAD.b;
 
+  const svgRef = useRef<SVGSVGElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+
+  const svgStyle: CSSProperties = {
+    width: '100%',
+    height: 'auto',
+    aspectRatio: `${W} / ${H}`,
+    display: 'block',
+  };
+
   const { prices, trades, transitions, hasDiscovery, holdoutDays } = data;
   if (prices.length === 0) {
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="vr-svg">
+      <svg viewBox={`0 0 ${W} ${H}`} className="vr-svg" style={svgStyle}>
         <text
           x={W / 2}
           y={H / 2}
@@ -399,8 +422,62 @@ function ReplaySvg({
     onJump(Math.max(0, Math.min(holdoutDays - 1, day)));
   };
 
+  // Map a mouse event on the SVG to the nearest holdout-day index. Returns
+  // null when the cursor is outside the holdout plot region.
+  const indexFromEvent = (
+    e: React.MouseEvent<SVGSVGElement>,
+  ): number | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width === 0) return null;
+    const vbX = ((e.clientX - rect.left) / rect.width) * W;
+    if (vbX < xHoldoutStart || vbX > xEnd) return null;
+    const ratio = (vbX - xHoldoutStart) / Math.max(xEnd - xHoldoutStart, 1);
+    const idx = Math.round(ratio * (holdoutDays - 1));
+    return Math.max(0, Math.min(holdoutDays - 1, idx));
+  };
+
+  const hoverPoint =
+    hoverIdx != null ? (prices[discoveryLen + hoverIdx] ?? null) : null;
+  const hoverSummary =
+    hoverIdx != null && daySummaries ? (daySummaries[hoverIdx] ?? null) : null;
+  const hoverRegimeColor =
+    hoverPoint?.regime === 'Normal'
+      ? 'var(--mint)'
+      : hoverPoint?.regime === 'Elev'
+        ? 'var(--warn)'
+        : hoverPoint?.regime === 'Crisis'
+          ? 'var(--alert)'
+          : 'var(--mint)';
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="vr-svg">
+    <div className="vr-chart-wrap" ref={wrapRef}>
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${W} ${H}`}
+        className="vr-svg"
+        style={svgStyle}
+        onMouseMove={(e) => {
+          const wrap = wrapRef.current;
+          if (!wrap) return;
+          const idx = indexFromEvent(e);
+          if (idx == null) {
+            setHoverIdx(null);
+            return;
+          }
+          const wrapRect = wrap.getBoundingClientRect();
+          setHoverIdx(idx);
+          setHoverPos({
+            x: e.clientX - wrapRect.left,
+            y: e.clientY - wrapRect.top,
+          });
+        }}
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          setHoverPos(null);
+        }}
+      >
       {/* Holdout divider — only meaningful when discovery is present */}
       {hasDiscovery && (
         <>
@@ -503,7 +580,9 @@ function ReplaySvg({
       />
       <circle cx={scrubberX} cy={yOf(scrubberPrice)} r={5} className="scrubber-dot" />
 
-      {/* Click target — covers the holdout region */}
+      {/* Click target — covers the holdout region. Hover events live on the
+          parent SVG so that the crosshair tracks the cursor across the full
+          chart area; the rect only handles click-to-jump. */}
       <rect
         x={xHoldoutStart}
         y={0}
@@ -513,7 +592,78 @@ function ReplaySvg({
         onClick={handleClick}
         style={{ cursor: 'pointer' }}
       />
+
+      {/* Hover crosshair + highlight dot — drawn last so they sit above the
+          rest of the chart layers. pointerEvents="none" keeps the click
+          target underneath active. */}
+      {hoverIdx != null && hoverPoint && (
+        <>
+          <line
+            x1={xOf(discoveryLen + hoverIdx)}
+            x2={xOf(discoveryLen + hoverIdx)}
+            y1={PAD.t}
+            y2={H - PAD.b}
+            stroke="var(--text-3)"
+            strokeWidth={1}
+            strokeDasharray="2 3"
+            opacity={0.55}
+            pointerEvents="none"
+          />
+          <circle
+            cx={xOf(discoveryLen + hoverIdx)}
+            cy={yOf(hoverPoint.price)}
+            r={5}
+            fill={hoverRegimeColor}
+            stroke="var(--bg)"
+            strokeWidth={2}
+            pointerEvents="none"
+          />
+        </>
+      )}
     </svg>
+
+    {/* Hover tooltip — anchored near the cursor, flips to the left when it
+        would overflow the wrap's right edge. */}
+    {hoverIdx != null && hoverPos && hoverPoint && (() => {
+      const wrapWidth = wrapRef.current?.offsetWidth ?? W;
+      const TIP_W = 240;
+      const leftOf =
+        hoverPos.x + 16 + TIP_W > wrapWidth
+          ? hoverPos.x - 16 - TIP_W
+          : hoverPos.x + 16;
+      const pnl = hoverSummary?.portfolio_value ?? null;
+      const dateLabel = hoverSummary?.trade_date ?? `Day +${hoverIdx}`;
+      return (
+        <div
+          className="vr-tooltip"
+          style={{
+            left: Math.max(0, leftOf),
+            top: Math.max(0, hoverPos.y - 12),
+          }}
+        >
+          <div className="head">
+            <span className="date">{dateLabel}</span>
+            <span className="val">${hoverPoint.price.toFixed(2)}</span>
+          </div>
+          <div className="body">
+            <span
+              className="dot"
+              style={{ background: hoverRegimeColor }}
+            />
+            <div className="info">
+              <div className="scope">Regime</div>
+              <div className="label">{hoverPoint.regime}</div>
+              {pnl != null && (
+                <div className="desc">
+                  Portfolio ${Math.round(pnl).toLocaleString()}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+    </div>
   );
 }
 
@@ -1489,6 +1639,9 @@ export default function ValidationPage() {
                 setPlaying(false);
                 setDay(d);
               }}
+              daySummaries={
+                usingRealData ? timelineQuery.data!.day_summaries : undefined
+              }
             />
             <div className="vr-scrubber-row">
               <div className="vr-play-controls">
