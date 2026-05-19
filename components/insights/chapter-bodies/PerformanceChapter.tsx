@@ -120,7 +120,15 @@ function MonthlyReturnsBar({ monthly }: { monthly: MonthlyPoint[] }) {
   if (monthly.length === 0) return null;
   const maxAbs = Math.max(...monthly.map((m) => Math.abs(m.ret))) || 1;
   return (
-    <svg viewBox="0 0 480 160" style={{ width: '100%', height: 160 }}>
+    <svg
+      viewBox="0 0 480 160"
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: '480 / 160',
+        display: 'block',
+      }}
+    >
       <line
         x1="0"
         x2="480"
@@ -210,7 +218,15 @@ function SortedPnLWaterfall({ values }: { values: number[] }) {
   const p95 = sorted[Math.floor(sorted.length * 0.95)];
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${W} / ${H}`,
+        display: 'block',
+      }}
+    >
       {/* horizontal gridlines */}
       {[0, 0.25, 0.5, 0.75, 1].map((t, i) => (
         <line
@@ -323,7 +339,15 @@ function CumulativeReturnsLine({ monthly }: { monthly: MonthlyPoint[] }) {
   const minCum = Math.min(0, ...cum);
   const range = maxCum - minCum || 1;
   return (
-    <svg viewBox="0 0 480 160" style={{ width: '100%', height: 160 }}>
+    <svg
+      viewBox="0 0 480 160"
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: '480 / 160',
+        display: 'block',
+      }}
+    >
       <line
         x1="0"
         x2="480"
