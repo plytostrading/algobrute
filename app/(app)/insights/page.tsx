@@ -7,9 +7,9 @@
  * from the user's selected backtest. Each card derives its values from
  * BacktestExportReport.executive_summary + useBacktestTrades.
  *
- * Selecting a chapter (rail or cover click) drills into the existing
- * tab content (JournalTab, AnalyticsTab, AttributionTab,
- * BacktestAnalysisTab) for the same backtest.
+ * Selecting a chapter (rail or cover click) drills into the v3 chapter
+ * body (PerformanceChapter, ReliabilityChapter, RegimesChapter,
+ * DistributionChapter, TradesChapter) for the same backtest.
  *
  * The user has a backtest dropdown in the hero — defaults to first
  * completed backtest. No-backtest and backend-down states use v3 fault
@@ -37,11 +37,11 @@ import {
   useBacktestTrades,
 } from '@/hooks/useBacktestWorkflow';
 import { getBacktestDisplayLabel } from '@/lib/backtestDisplay';
-import JournalTab from '@/components/insights/JournalTab';
 import { PerformanceChapter } from '@/components/insights/chapter-bodies/PerformanceChapter';
 import { ReliabilityChapter } from '@/components/insights/chapter-bodies/ReliabilityChapter';
 import { RegimesChapter } from '@/components/insights/chapter-bodies/RegimesChapter';
 import { DistributionChapter } from '@/components/insights/chapter-bodies/DistributionChapter';
+import { TradesChapter } from '@/components/insights/chapter-bodies/TradesChapter';
 
 // ---------------------------------------------------------------------------
 // Chapter metadata + sentiment derivation from real backtest stats
@@ -359,7 +359,7 @@ export default function InsightsPage() {
       case 'distribution':
         return <DistributionChapter jobId={selectedJobId} />;
       case 'trades':
-        return <JournalTab jobId={selectedJobId} />;
+        return <TradesChapter jobId={selectedJobId} />;
     }
   })();
   const cur = chapter ? CHAPTER_META.find((m) => m.id === chapter) ?? null : null;
