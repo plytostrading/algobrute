@@ -615,7 +615,16 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
       <svg
         ref={svgRef}
         viewBox={`0 0 ${W} ${H}`}
-        style={{ width: '100%', height: H }}
+        // width: 100% + aspect-ratio = SVG element matches viewBox
+        // aspect, so default preserveAspectRatio (xMidYMid meet) fills
+        // the element box with NO letterboxing AND no stretch-distortion.
+        // height auto-computes from width × (H / W).
+        style={{
+          width: '100%',
+          height: 'auto',
+          aspectRatio: `${W} / ${H}`,
+          display: 'block',
+        }}
         onMouseMove={(e) => {
           const svg = svgRef.current;
           const wrap = wrapRef.current;
