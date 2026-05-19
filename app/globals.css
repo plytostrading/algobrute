@@ -2536,16 +2536,15 @@
 
 /* Regime ribbon strip above the equity chart — solid colored blocks
    proportional to days, with inline regime labels. Mirrors the
-   Market Context RegimeRibbon pattern. Sized to 90% width to align
-   visually with the chart below. */
+   Market Context RegimeRibbon pattern. */
 .ir-equity-ribbon {
   display: flex;
-  width: 90%;
+  width: 100%;
   height: 22px;
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--hairline);
-  margin: 0 auto 6px;
+  margin-bottom: 6px;
 }
 .ir-equity-ribbon-seg {
   height: 100%;
@@ -2604,12 +2603,10 @@
 
 /* Chart wrap is the positioned parent for the hover tooltip. The
    tooltip is absolutely-positioned over the SVG so it follows the
-   cursor without disturbing layout. Sized to 90% width to align with
-   the ribbon above and leave whitespace gutters in the card. */
+   cursor without disturbing layout. */
 .ir-equity-chart-wrap {
   position: relative;
-  width: 90%;
-  margin: 0 auto;
+  width: 100%;
 }
 
 /* Hover tooltip — Market Context parity (date + equity header,
