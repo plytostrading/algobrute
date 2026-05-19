@@ -520,9 +520,12 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
   );
 
   // ─── Chart geometry ──────────────────────────────────────────────────────
+  // PAD.l = 60 reserves room for the rotated Y-axis title at x≈16 plus
+  // the tick labels at x=PAD.l-8. PAD.b = 48 reserves room for the date
+  // tick row + the X-axis title below it.
   const W = 920;
-  const H = 240;
-  const PAD = { l: 44, r: 16, t: 22, b: 30 };
+  const H = 260;
+  const PAD = { l: 60, r: 16, t: 22, b: 48 };
   const innerW = W - PAD.l - PAD.r;
   const innerH = H - PAD.t - PAD.b;
   const minE = Math.min(0, ...pts.map((p) => p.e)) * 1.05 - 0.5;
@@ -723,12 +726,13 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
             />
           );
         })}
-        {/* X-axis labels (5 ticks formatted "MMM YY") */}
+        {/* X-axis tick labels (5 ticks formatted "MMM YY"), positioned
+            just below the chart bottom edge */}
         {xTicks.map((t, i) => (
           <text
             key={`xlab-${i}`}
             x={t.x}
-            y={H - 10}
+            y={H - PAD.b + 14}
             textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
             fontSize={9.5}
             fontFamily="var(--f-mono)"
@@ -737,6 +741,38 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
             {fmtDateTick(t.date)}
           </text>
         ))}
+
+        {/* Y-axis title — rotated -90° on the left margin. Centered
+            vertically against the plot area; uppercase mono eyebrow
+            styling for visual parity with the chapter's other labels. */}
+        <text
+          x={16}
+          y={PAD.t + innerH / 2}
+          textAnchor="middle"
+          fontSize={10}
+          fontFamily="var(--f-mono)"
+          fontWeight={600}
+          fill="var(--text-2)"
+          letterSpacing="0.08em"
+          transform={`rotate(-90 16 ${PAD.t + innerH / 2})`}
+        >
+          CUMULATIVE P&amp;L (%)
+        </text>
+
+        {/* X-axis title — horizontal, centered against the plot area,
+            sits below the date tick row */}
+        <text
+          x={PAD.l + innerW / 2}
+          y={H - 8}
+          textAnchor="middle"
+          fontSize={10}
+          fontFamily="var(--f-mono)"
+          fontWeight={600}
+          fill="var(--text-2)"
+          letterSpacing="0.08em"
+        >
+          TRADE EXIT DATE
+        </text>
 
         {/* Hover crosshair + highlight dot (Market Context tooltip parity) */}
         {hoverIdx != null && (
