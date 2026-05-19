@@ -520,14 +520,20 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
   );
 
   // ─── Chart geometry ──────────────────────────────────────────────────────
-  // Tightened padding 2026-05-18: rotated Y-axis title sits at x=8 so
-  // PAD.l only needs ~46px (tick labels at x=PAD.l-6). X-axis title
-  // tucked just below the date ticks so PAD.b can stay at 34.
+  // Plot-area-maximised 2026-05-19: Y-axis title + tick labels live INSIDE
+  // the plot area, overlaid on the soft regime tints, so PAD.l can drop
+  // to ~10px. PAD.r is just hairline breathing room. Height bumped 20%
+  // per user request (240 → 288). Ribbon below is aligned to the plot's
+  // exact horizontal extent via PAD-derived percentage margins.
   const W = 920;
-  const H = 240;
-  const PAD = { l: 46, r: 14, t: 14, b: 34 };
+  const H = 288;
+  const PAD = { l: 10, r: 6, t: 22, b: 32 };
   const innerW = W - PAD.l - PAD.r;
   const innerH = H - PAD.t - PAD.b;
+  // Plot-area-edge percentages used to align the regime ribbon strip to
+  // the chart below — same horizontal extent, same x-axis.
+  const plotLeftPct = (PAD.l / W) * 100;
+  const plotRightPct = (PAD.r / W) * 100;
   const minE = Math.min(0, ...pts.map((p) => p.e)) * 1.05 - 0.5;
   const maxE = Math.max(0, ...pts.map((p) => p.e)) * 1.05 + 0.5;
   const range = maxE - minE || 1;
@@ -574,7 +580,13 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
       </div>
 
       {/* ── Regime ribbon strip — solid colored blocks proportional to days ── */}
-      <div className="ir-equity-ribbon">
+      <div
+        className="ir-equity-ribbon"
+        style={{
+          marginLeft: `${plotLeftPct}%`,
+          marginRight: `${plotRightPct}%`,
+        }}
+      >
         {segs.map((s, i) => {
           const segMs =
             new Date(s.endDate).getTime() - new Date(s.startDate).getTime();
@@ -682,16 +694,23 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
             strokeDasharray="3 3"
           />
         ))}
-        {/* Y-axis labels (5 ticks) */}
+        {/* Y-axis tick labels — overlaid INSIDE the plot area at the
+            left edge so the plot can fill the SVG's full horizontal
+            extent without claiming left-padding. Mono, --text-3, with
+            a thin bg-coloured stroke as a 'paint-order' halo so the
+            text stays legible over the soft regime band fills. */}
         {yTicks.map((t, i) => (
           <text
             key={`ylab-${i}`}
-            x={PAD.l - 8}
+            x={PAD.l + 4}
             y={t.y + 3}
-            textAnchor="end"
+            textAnchor="start"
             fontSize={9.5}
             fontFamily="var(--f-mono)"
             fill="var(--text-3)"
+            stroke="var(--surface)"
+            strokeWidth={3}
+            paintOrder="stroke fill"
           >
             {t.label >= 0 ? '+' : ''}
             {t.label.toFixed(1)}%
@@ -742,19 +761,18 @@ function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
           </text>
         ))}
 
-        {/* Y-axis title — rotated -90°, hugs the left edge so it
-            doesn't claim much PAD.l real-estate. Smaller font (9px)
-            for a quieter, less-padded look. */}
+        {/* Y-axis title — horizontal annotation inside the SVG's top
+            margin (above the plot's first gridline). Anchored to the
+            left, so the plot below it can run edge-to-edge. */}
         <text
-          x={9}
-          y={PAD.t + innerH / 2}
-          textAnchor="middle"
+          x={PAD.l + 4}
+          y={PAD.t - 8}
+          textAnchor="start"
           fontSize={9}
           fontFamily="var(--f-mono)"
           fontWeight={600}
           fill="var(--text-2)"
           letterSpacing="0.08em"
-          transform={`rotate(-90 9 ${PAD.t + innerH / 2})`}
         >
           CUMULATIVE P&amp;L (%)
         </text>

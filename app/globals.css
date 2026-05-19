@@ -2508,7 +2508,7 @@
   background: var(--surface);
   border: 1px solid var(--hairline);
   border-radius: 6px;
-  padding: 12px 14px;
+  padding: 12px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2535,11 +2535,13 @@
 }
 
 /* Regime ribbon strip above the equity chart — solid colored blocks
-   proportional to days, with inline regime labels. Mirrors the
-   Market Context RegimeRibbon pattern. */
+   proportional to days, with inline regime labels. Width: auto so
+   the inline marginLeft/marginRight props (derived from the chart's
+   PAD.l / PAD.r as percentages) make the ribbon's horizontal extent
+   match the plot area below exactly. */
 .ir-equity-ribbon {
   display: flex;
-  width: 100%;
+  width: auto;
   height: 22px;
   border-radius: 4px;
   overflow: hidden;
