@@ -353,14 +353,18 @@ export default function RegimeTimelineChart({
               />
             )}
 
-            {/* Regime background bands */}
+            {/* Regime background bands — pattern-3 framed bands (Market-Context style) */}
             {bands.map((b, i) => (
               <ReferenceArea
                 key={i}
                 x1={b.x1}
                 x2={b.x2}
                 fill={REGIME_FILLS[b.regime]}
-                fillOpacity={0.35}
+                fillOpacity={0.12}
+                stroke={REGIME_FILLS[b.regime]}
+                strokeOpacity={0.25}
+                strokeDasharray="2 4"
+                strokeWidth={1}
               />
             ))}
 
