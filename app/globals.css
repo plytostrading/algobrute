@@ -2422,3 +2422,114 @@
   background: color-mix(in oklch, var(--warn) 10%, transparent);
   color: var(--warn);
 }
+
+/* ===================================================================
+   Performance chapter — KPI ribbon + returns triple + regime equity
+   (2026-05-18 Wave AC)
+   =================================================================== */
+
+.ir-kpi-ribbon {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 8px;
+}
+@media (max-width: 1280px) {
+  .ir-kpi-ribbon { grid-template-columns: repeat(5, 1fr); }
+}
+.ir-kpi-cell {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ir-kpi-lbl {
+  font-family: var(--f-mono);
+  font-size: 9px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.ir-kpi-val {
+  font-family: var(--f-display);
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.1;
+}
+.ir-kpi-val.mint  { color: var(--mint); }
+.ir-kpi-val.alert { color: var(--alert); }
+
+.ir-returns-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 1200px) {
+  .ir-returns-row { grid-template-columns: 1fr; }
+}
+
+.ir-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.ir-refs span::before {
+  content: "▪ ";
+  color: var(--mint);
+  margin-right: 4px;
+}
+
+.ir-mini-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 0;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-2);
+}
+.ir-mini-legend .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ir-mini-legend .dot.mint  { background: var(--mint); }
+.ir-mini-legend .dot.alert { background: var(--alert); }
+
+.ir-equity-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ir-regime-legend {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-family: var(--f-mono);
+  font-size: 10px;
+  color: var(--text-2);
+}
+.ir-regime-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ir-regime-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}

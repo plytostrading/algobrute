@@ -38,7 +38,7 @@ import {
 } from '@/hooks/useBacktestWorkflow';
 import { getBacktestDisplayLabel } from '@/lib/backtestDisplay';
 import JournalTab from '@/components/insights/JournalTab';
-import AnalyticsTab from '@/components/insights/AnalyticsTab';
+import { PerformanceChapter } from '@/components/insights/chapter-bodies/PerformanceChapter';
 import { ReliabilityChapter } from '@/components/insights/chapter-bodies/ReliabilityChapter';
 import { RegimesChapter } from '@/components/insights/chapter-bodies/RegimesChapter';
 import { DistributionChapter } from '@/components/insights/chapter-bodies/DistributionChapter';
@@ -351,7 +351,7 @@ export default function InsightsPage() {
     if (!chapter) return null;
     switch (chapter) {
       case 'performance':
-        return <AnalyticsTab jobId={selectedJobId} />;
+        return <PerformanceChapter jobId={selectedJobId} />;
       case 'reliability':
         return <ReliabilityChapter jobId={selectedJobId} />;
       case 'regimes':
