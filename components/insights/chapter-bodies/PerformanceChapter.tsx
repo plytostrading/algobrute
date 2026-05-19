@@ -357,71 +357,178 @@ function CumulativeReturnsLine({ monthly }: { monthly: MonthlyPoint[] }) {
 
 // ---------------------------------------------------------------------------
 // 03 — Regime-segmented equity curve
+//
+// Visual style matched to the Fleet Journey Market Context chart so the
+// regime story reads consistently across surfaces:
+//
+//   ┌─ Card head + legend (regime colour swatches) ────────────────┐
+//   ├─ Regime ribbon strip (solid colored blocks, inline labels) ──┤
+//   ├─ Main chart ─────────────────────────────────────────────────┤
+//   │  • Dashed hairline Y gridlines (5 lines at 0/25/50/75/100%)  │
+//   │  • Regime band backgrounds at 12% opacity                    │
+//   │  • Inline regime label (mono, bold) at top-centre of band    │
+//   │  • Equity polyline split into per-regime coloured segments   │
+//   │  • Date X-axis (start/25%/50%/75%/end), % Y-axis             │
+//   └─ Rich legend (regime · trades · days) ──────────────────────-┘
+//
+// Three resolutions of the same regime story — ribbon, band, legend —
+// each readable at a different zoom level of the user's eye-scan.
 // ---------------------------------------------------------------------------
 
-function RegimeEquityChart({
-  walk,
-}: {
-  walk: Array<{ pnl: number; regime: Regime | string | null }>;
-}) {
+type RegimeWalkPoint = { date: string; pnl: number; regime: Regime | string | null };
+
+function regimeShortLabel(r: Regime | string | null | undefined): string {
+  const k = regimeKey(r);
+  switch (k) {
+    case 'LOW_VOL':
+      return 'LOW VOL';
+    case 'NORMAL':
+      return 'NORMAL';
+    case 'HIGH_VOL':
+      return 'ELEV';
+    case 'CRISIS':
+      return 'CRISIS';
+    default:
+      return k;
+  }
+}
+
+function fmtDateTick(iso: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 7);
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    year: '2-digit',
+  });
+}
+
+function RegimeEquityChart({ walk }: { walk: RegimeWalkPoint[] }) {
   if (walk.length < 2) {
     return (
-      <div
-        style={{
-          height: 240,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'var(--surface-2)',
-          borderRadius: 6,
-          color: 'var(--text-3)',
-          fontFamily: 'var(--f-mono)',
-          fontSize: 11,
-        }}
-      >
-        Need at least 2 trades to draw the regime-segmented equity curve.
+      <div className="ir-equity-card">
+        <div
+          style={{
+            height: 240,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--surface-2)',
+            borderRadius: 6,
+            color: 'var(--text-3)',
+            fontFamily: 'var(--f-mono)',
+            fontSize: 11,
+          }}
+        >
+          Need at least 2 trades to draw the regime-segmented equity curve.
+        </div>
       </div>
     );
   }
 
-  // Build cumulative equity series + per-point regime label
+  // ─── Build cumulative equity walk with dates ─────────────────────────────
   let acc = 0;
   const pts = walk.map((w) => {
     acc += w.pnl;
-    return { e: acc, rg: w.regime };
+    return { date: w.date, e: acc, rg: w.regime };
   });
-  // Anchor at 0 so the first segment starts at the origin
-  pts.unshift({ e: 0, rg: pts[0].rg });
+  // Anchor at 0 so the first segment starts at the origin (one bar before
+  // the first trade — uses the first trade's regime for visual continuity)
+  pts.unshift({ date: walk[0].date, e: 0, rg: walk[0].regime });
 
-  const W = 920;
-  const H = 240;
-  const PAD = { l: 36, r: 12, t: 16, b: 24 };
-  const minE = Math.min(...pts.map((p) => p.e)) * 1.05 - 0.5;
-  const maxE = Math.max(...pts.map((p) => p.e)) * 1.05 + 0.5;
-  const range = maxE - minE || 1;
-  const xOf = (i: number) =>
-    PAD.l + (i / (pts.length - 1)) * (W - PAD.l - PAD.r);
-  const yOf = (e: number) =>
-    PAD.t + (1 - (e - minE) / range) * (H - PAD.t - PAD.b);
-
-  // Build regime-keyed segments
-  type Seg = { rg: Regime | string | null; start: number; end: number };
+  // ─── Build regime-keyed segments ─────────────────────────────────────────
+  type Seg = {
+    rg: Regime | string | null;
+    start: number;
+    end: number;
+    /** Inclusive date span — used for the ribbon strip + inline labels */
+    startDate: string;
+    endDate: string;
+  };
   const segs: Seg[] = [];
-  let cur: Seg = { rg: pts[0].rg, start: 0, end: 0 };
+  let cur: Seg = {
+    rg: pts[0].rg,
+    start: 0,
+    end: 0,
+    startDate: pts[0].date,
+    endDate: pts[0].date,
+  };
   for (let i = 1; i < pts.length; i++) {
     if (regimeKey(pts[i].rg) !== regimeKey(cur.rg)) {
       cur.end = i;
+      cur.endDate = pts[i].date;
       segs.push({ ...cur });
-      cur = { rg: pts[i].rg, start: i, end: i };
+      cur = {
+        rg: pts[i].rg,
+        start: i,
+        end: i,
+        startDate: pts[i].date,
+        endDate: pts[i].date,
+      };
     }
   }
   cur.end = pts.length - 1;
+  cur.endDate = pts[pts.length - 1].date;
   segs.push(cur);
 
-  // Regime usage counts (for legend)
-  const usedRegimes = Array.from(
-    new Set(segs.map((s) => regimeKey(s.rg))),
+  // ─── Per-regime totals for the legend ────────────────────────────────────
+  type Tally = { k: string; name: string; color: string; trades: number; days: number };
+  const tallyMap = new Map<string, Tally>();
+  for (const s of segs) {
+    const k = regimeKey(s.rg);
+    const tradesInSeg = Math.max(0, s.end - s.start);
+    const dms =
+      new Date(s.endDate).getTime() - new Date(s.startDate).getTime();
+    const days = Math.max(
+      1,
+      Math.floor(dms / (24 * 3600 * 1000)) + 1,
+    );
+    const t = tallyMap.get(k) ?? {
+      k,
+      name: REGIME_META[k]?.name ?? k,
+      color: REGIME_META[k]?.color ?? 'var(--mint)',
+      trades: 0,
+      days: 0,
+    };
+    t.trades += tradesInSeg;
+    t.days += days;
+    tallyMap.set(k, t);
+  }
+  const tallies = Array.from(tallyMap.values()).sort(
+    (a, b) => b.trades - a.trades,
   );
+
+  // ─── Chart geometry ──────────────────────────────────────────────────────
+  const W = 920;
+  const H = 240;
+  const PAD = { l: 44, r: 16, t: 22, b: 30 };
+  const innerW = W - PAD.l - PAD.r;
+  const innerH = H - PAD.t - PAD.b;
+  const minE = Math.min(0, ...pts.map((p) => p.e)) * 1.05 - 0.5;
+  const maxE = Math.max(0, ...pts.map((p) => p.e)) * 1.05 + 0.5;
+  const range = maxE - minE || 1;
+  const xOf = (i: number) =>
+    PAD.l + (i / (pts.length - 1)) * innerW;
+  const yOf = (e: number) =>
+    PAD.t + (1 - (e - minE) / range) * innerH;
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+    const v = minE + t * range;
+    return { y: PAD.t + (1 - t) * innerH, label: v };
+  });
+
+  const xTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+    const idx = Math.min(
+      pts.length - 1,
+      Math.floor(t * (pts.length - 1)),
+    );
+    return { x: PAD.l + t * innerW, date: pts[idx].date };
+  });
+
+  // Total span (in ms) for ribbon proportional sizing
+  const totalSpanMs =
+    new Date(pts[pts.length - 1].date).getTime() -
+      new Date(pts[0].date).getTime() || 1;
 
   return (
     <div className="ir-equity-card">
@@ -432,16 +539,43 @@ function RegimeEquityChart({
             Strategy P&amp;L coloured by the regime at each trade entry
           </div>
           <div className="ir-regime-legend">
-            {usedRegimes.map((k) => (
-              <span key={k}>
-                <i style={{ background: REGIME_META[k]?.color ?? 'var(--mint)' }} />
-                {REGIME_META[k]?.name ?? k}
+            {tallies.map((t) => (
+              <span key={t.k}>
+                <i style={{ background: t.color }} />
+                {t.name}
               </span>
             ))}
           </div>
         </div>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 240 }}>
+
+      {/* ── Regime ribbon strip — solid colored blocks proportional to days ── */}
+      <div className="ir-equity-ribbon">
+        {segs.map((s, i) => {
+          const segMs =
+            new Date(s.endDate).getTime() - new Date(s.startDate).getTime();
+          const pct = (Math.max(1, segMs) / totalSpanMs) * 100;
+          const k = regimeKey(s.rg);
+          const longLabel = REGIME_META[k]?.name ?? k;
+          const shortLabel = regimeShortLabel(s.rg);
+          return (
+            <div
+              key={`rib-${i}`}
+              className="ir-equity-ribbon-seg"
+              style={{
+                width: `${Math.max(0.5, pct)}%`,
+                background: regimeColor(s.rg),
+              }}
+              title={`${longLabel} · ${s.startDate} → ${s.endDate}`}
+            >
+              {pct > 10 ? longLabel : pct > 4 ? shortLabel : ''}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Main chart ────────────────────────────────────────────────────── */}
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
         {/* Regime band backgrounds */}
         {segs.map((s, i) => (
           <rect
@@ -449,24 +583,64 @@ function RegimeEquityChart({
             x={xOf(s.start)}
             y={PAD.t}
             width={xOf(s.end) - xOf(s.start)}
-            height={H - PAD.t - PAD.b}
+            height={innerH}
             fill={regimeColor(s.rg)}
-            opacity="0.10"
+            opacity="0.12"
           />
         ))}
-        {/* Y gridlines */}
-        {[0, 0.25, 0.5, 0.75, 1].map((t, i) => (
+        {/* Inline regime label at top-centre of each band (Market Context style) */}
+        {segs.map((s, i) => {
+          const xStart = xOf(s.start);
+          const xEnd = xOf(s.end);
+          const bw = xEnd - xStart;
+          if (bw < 30) return null;
+          return (
+            <text
+              key={`bandlabel-${i}`}
+              x={(xStart + xEnd) / 2}
+              y={PAD.t + 11}
+              textAnchor="middle"
+              fontSize={10}
+              fontFamily="var(--f-mono)"
+              fontWeight={600}
+              fill={regimeColor(s.rg)}
+              opacity={0.85}
+            >
+              {bw > 80
+                ? REGIME_META[regimeKey(s.rg)]?.name ?? regimeKey(s.rg)
+                : regimeShortLabel(s.rg)}
+            </text>
+          );
+        })}
+        {/* Y gridlines (dashed, Recharts-style) */}
+        {yTicks.map((t, i) => (
           <line
             key={`grid-${i}`}
             x1={PAD.l}
             x2={W - PAD.r}
-            y1={PAD.t + t * (H - PAD.t - PAD.b)}
-            y2={PAD.t + t * (H - PAD.t - PAD.b)}
+            y1={t.y}
+            y2={t.y}
             stroke="var(--hairline)"
-            strokeDasharray="1 3"
+            strokeWidth="0.5"
+            strokeDasharray="3 3"
           />
         ))}
-        {/* Zero line if zero is in range */}
+        {/* Y-axis labels (5 ticks) */}
+        {yTicks.map((t, i) => (
+          <text
+            key={`ylab-${i}`}
+            x={PAD.l - 8}
+            y={t.y + 3}
+            textAnchor="end"
+            fontSize={9.5}
+            fontFamily="var(--f-mono)"
+            fill="var(--text-3)"
+          >
+            {t.label >= 0 ? '+' : ''}
+            {t.label.toFixed(1)}%
+          </text>
+        ))}
+        {/* Zero line when zero is in range */}
         {minE <= 0 && maxE >= 0 && (
           <line
             x1={PAD.l}
@@ -474,11 +648,10 @@ function RegimeEquityChart({
             y1={yOf(0)}
             y2={yOf(0)}
             stroke="var(--hairline-strong)"
-            strokeWidth="0.8"
-            strokeDasharray="2 4"
+            strokeWidth="0.9"
           />
         )}
-        {/* Equity polyline split per segment, coloured by regime */}
+        {/* Equity polyline split per regime, coloured by regime */}
         {segs.map((s, i) => {
           const segPts: string[] = [];
           for (let j = s.start; j <= s.end; j++) {
@@ -490,33 +663,41 @@ function RegimeEquityChart({
               points={segPts.join(' ')}
               fill="none"
               stroke={regimeColor(s.rg)}
-              strokeWidth="2"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+              strokeLinecap="round"
             />
           );
         })}
-        {/* Y-axis labels (min/max) */}
-        <text
-          x={PAD.l - 6}
-          y={PAD.t + 4}
-          textAnchor="end"
-          fontSize={9.5}
-          fontFamily="var(--f-mono)"
-          fill="var(--text-3)"
-        >
-          {maxE >= 0 ? '+' : ''}
-          {maxE.toFixed(1)}%
-        </text>
-        <text
-          x={PAD.l - 6}
-          y={H - PAD.b}
-          textAnchor="end"
-          fontSize={9.5}
-          fontFamily="var(--f-mono)"
-          fill="var(--text-3)"
-        >
-          {minE.toFixed(1)}%
-        </text>
+        {/* X-axis labels (5 ticks formatted "MMM YY") */}
+        {xTicks.map((t, i) => (
+          <text
+            key={`xlab-${i}`}
+            x={t.x}
+            y={H - 10}
+            textAnchor={i === 0 ? 'start' : i === xTicks.length - 1 ? 'end' : 'middle'}
+            fontSize={9.5}
+            fontFamily="var(--f-mono)"
+            fill="var(--text-3)"
+          >
+            {fmtDateTick(t.date)}
+          </text>
+        ))}
       </svg>
+
+      {/* ── Rich regime legend (name · trades · days) ───────────────────── */}
+      <div className="ir-equity-legend">
+        <span className="lbl">Regimes observed</span>
+        {tallies.map((t) => (
+          <span key={t.k} className="ir-equity-legend-item">
+            <i style={{ background: t.color }} />
+            <span className="name">{t.name}</span>
+            <span className="qty">
+              {t.trades}t · {t.days}d
+            </span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -641,6 +822,7 @@ export function PerformanceChapter({ jobId }: PerformanceChapterProps) {
   const equityWalk = useMemo(
     () =>
       sortedTrades.map((t) => ({
+        date: t.exit_date ?? t.entry_date ?? '',
         pnl: t.realized_pnl_pct ?? 0,
         regime: t.entry_regime,
       })),
