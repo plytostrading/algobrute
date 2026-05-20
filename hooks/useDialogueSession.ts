@@ -375,6 +375,11 @@ export function useDialogueSession(): UseDialogueSessionReturn {
   /** Tracks the id of the most-recent agent message so per-agent
    *  payload events can attach to it without creating a phantom row. */
   const lastAgentMessageIdRef = useRef<string | null>(null);
+  /** A2 dedupe — tracks the text of the most recent agent message so
+   *  the ``turn_complete`` handler can detect the engine's intentional
+   *  "agent_response + turn_complete both carry the final text"
+   *  pattern and avoid rendering it twice. */
+  const lastAgentMessageTextRef = useRef<string | null>(null);
 
   const appendMessage = useCallback(
     (msg: Omit<DialogueMessage, 'id' | 'createdAt'>) => {
@@ -385,6 +390,7 @@ export function useDialogueSession(): UseDialogueSessionReturn {
       ]);
       if (msg.role === 'agent') {
         lastAgentMessageIdRef.current = id;
+        lastAgentMessageTextRef.current = msg.text;
       }
       return id;
     },
@@ -552,6 +558,7 @@ export function useDialogueSession(): UseDialogueSessionReturn {
             },
           ]);
           lastAgentMessageIdRef.current = msgId;
+          lastAgentMessageTextRef.current = evt.text;
           if (tagged) foldPayloadIntoBacktest(tagged);
           break;
         }
@@ -562,7 +569,18 @@ export function useDialogueSession(): UseDialogueSessionReturn {
             ? tagPayload(evt.structured_payload)
             : null;
 
-          if (evt.output_text) {
+          // A2 dedupe: the engine intentionally emits both
+          // ``agent_response`` (per-agent text) AND ``turn_complete``
+          // (synthesized ``output_text``).  For single-agent turns
+          // those two strings are identical; rendering both produces
+          // the duplicate-message symptom.  When ``output_text``
+          // matches the last agent message's text, treat
+          // ``turn_complete`` as a finalisation signal — attach the
+          // payload (if any) to the existing message rather than
+          // creating a new row.  Genuinely-different ``output_text``
+          // (multi-agent synthesis that differs from any single
+          // agent's contribution) still renders as a fresh message.
+          if (evt.output_text && evt.output_text !== lastAgentMessageTextRef.current) {
             const msgId = makeMessageId();
             setMessages((prev) => [
               ...prev,
@@ -575,8 +593,11 @@ export function useDialogueSession(): UseDialogueSessionReturn {
               },
             ]);
             lastAgentMessageIdRef.current = msgId;
+            lastAgentMessageTextRef.current = evt.output_text;
           } else if (tagged) {
-            // No text but a payload — render the card on its own.
+            // Either ``output_text`` was empty OR it matched the last
+            // agent message — attach the payload to the existing
+            // message instead of creating a duplicate row.
             attachPayloadToLastAgent(tagged);
           }
           if (tagged) foldPayloadIntoBacktest(tagged);
