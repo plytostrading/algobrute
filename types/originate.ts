@@ -365,13 +365,9 @@ export interface PhaseAdvanceOffer {
 // answers the entry survey.
 // ---------------------------------------------------------------------------
 
-export type HoldingPeriod = 'intraday' | 'swing' | 'position' | 'long_term';
+export type HoldingPeriod = 'intraday' | 'swing' | 'positional' | 'long_term';
 
-export type PositionSizingPolicy =
-  | 'fixed_pct'
-  | 'kelly'
-  | 'volatility_target'
-  | 'equal_weight';
+export type PositionSizingPolicy = 'fixed_pct' | 'kelly' | 'vol_targeted';
 
 export type RiskTolerance = 'conservative' | 'moderate' | 'aggressive';
 

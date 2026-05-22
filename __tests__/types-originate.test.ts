@@ -24,7 +24,7 @@ describe('types/originate Slice C.2 additions', () => {
   });
 
   it('HoldingPeriod accepts the 4 enum-equivalent string literals', () => {
-    const values: HoldingPeriod[] = ['intraday', 'swing', 'position', 'long_term'];
+    const values: HoldingPeriod[] = ['intraday', 'swing', 'positional', 'long_term'];
     expect(values).toHaveLength(4);
   });
 
@@ -48,14 +48,13 @@ describe('types/originate Slice C.2 additions', () => {
     expect(values).toHaveLength(3);
   });
 
-  it('PositionSizingPolicy accepts the 4 enum-equivalent literals', () => {
+  it('PositionSizingPolicy accepts the 3 enum-equivalent literals', () => {
     const values: PositionSizingPolicy[] = [
       'fixed_pct',
       'kelly',
-      'volatility_target',
-      'equal_weight',
+      'vol_targeted',
     ];
-    expect(values).toHaveLength(4);
+    expect(values).toHaveLength(3);
   });
 
   it('RiskTolerance accepts the 3 levels', () => {
