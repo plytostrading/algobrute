@@ -34,13 +34,19 @@ import PhaseAdvanceCard from '@/components/originate/PhaseAdvanceCard';
 // button; pending attachment is held in this component and forwarded
 // on next send.
 import AttachmentButton from '@/components/originate/AttachmentButton';
+// Slice C.2 v2 Task 5.3 — per-agent pipeline progress checklist
+// (Backstage view of the 5 pipeline stages) and collapsible
+// extended-thinking trace.  Both self-hide when their backing data is
+// null, so they're rendered unconditionally for agent rows.
+import { BChecklist } from '@/components/originate/BChecklist';
+import { DReasoning } from '@/components/originate/DReasoning';
 import type {
   ConnectionState,
   DialogueAttachmentPayload,
   DialogueMessage,
   UseDialogueSessionReturn,
 } from '@/hooks/useDialogueSession';
-import type { InvestorType } from '@/types/originate';
+import type { AgentProgress, InvestorType } from '@/types/originate';
 
 /** Wave Q.2.B (B4) — humanise the post-send attachment size for the
  *  user-message badge.  Mirrors the byte-counter inside
@@ -78,17 +84,35 @@ interface MessageRowProps {
   /** Wave Q.2.B (B3) — buffered override from
    *  ``useDialogueSession.investorTypeOverride``. */
   investorTypeOverride?: InvestorType | null;
+  /** Slice C.2 v2 Task 5.3 — per-agent pipeline progress keyed by
+   *  ``agent_id``.  When the row's ``message.agentId`` matches a key
+   *  here, the ``BChecklist`` affordance is rendered alongside the
+   *  text bubble.  ``null`` / missing entries cause ``BChecklist`` to
+   *  self-hide so user / system rows and pre-progress agent rows
+   *  remain visually unchanged. */
+  agentProgress?: Record<string, AgentProgress>;
 }
 
 function MessageRow({
   message,
   onOverrideInvestorType,
   investorTypeOverride,
+  agentProgress,
 }: MessageRowProps) {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
+  const isAgent = message.role === 'agent';
   const payloads = message.structured_payloads ?? [];
   const hasText = message.text.trim().length > 0;
+  // Slice C.2 v2 Task 5.3 — only agent rows expose the BChecklist /
+  // DReasoning affordances.  ``BChecklist`` requires both an agentId
+  // (so we can key into ``agentProgress``) and an actual progress
+  // record; ``DReasoning`` self-hides on null reasoning so it's safe
+  // to render unconditionally on agent rows.
+  const progress: AgentProgress | null =
+    isAgent && message.agentId && agentProgress
+      ? (agentProgress[message.agentId] ?? null)
+      : null;
 
   // Agent rows with structured payloads render full-width (so the cards
   // breathe), even though the text bubble stays capped at 80%.  User
@@ -155,6 +179,24 @@ function MessageRow({
           ))}
         </div>
       )}
+
+      {/* Slice C.2 v2 Task 5.3 — backstage pipeline-step checklist.
+          Rendered only when the agent row has a matching
+          ``agentProgress`` entry.  ``BChecklist`` itself returns null
+          on a null prop, but we gate on ``progress`` here too so the
+          surrounding flex layout doesn't reserve an empty slot for
+          rows that never get progress events (user, system, or
+          pre-progress agent rows). */}
+      {isAgent && progress !== null && (
+        <BChecklist progress={progress} />
+      )}
+
+      {/* Slice C.2 v2 Task 5.3 — collapsible extended-thinking trace.
+          ``DReasoning`` self-hides when ``reasoning`` is null, so we
+          render it unconditionally on agent rows. */}
+      {isAgent && (
+        <DReasoning reasoning={message.reasoning ?? null} />
+      )}
     </div>
   );
 }
@@ -171,6 +213,9 @@ export default function OriginateChat({ session }: OriginateChatProps) {
     // Wave Q.2.B (B3) — InvestorType override surface.
     investorTypeOverride,
     setInvestorTypeOverride,
+    // Slice C.2 v2 Task 5.3 — per-agent pipeline progress for
+    // ``BChecklist`` rendering inside each agent ``MessageRow``.
+    agentProgress,
   } = session;
 
   const [input, setInput] = useState('');
@@ -255,6 +300,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
                 message={m}
                 onOverrideInvestorType={setInvestorTypeOverride}
                 investorTypeOverride={investorTypeOverride}
+                agentProgress={agentProgress}
               />
             ))}
           </div>
