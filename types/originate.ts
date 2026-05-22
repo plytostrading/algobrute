@@ -355,3 +355,55 @@ export interface PhaseAdvanceOffer {
   /** UUID strings of underlying ``phase_advance_proposal`` records. */
   decision_ids: string[];
 }
+
+// ---------------------------------------------------------------------------
+// Slice C.2 — PreConditioningBundle (matches engine PreConditioningBundle)
+//
+// Mirrors the engine's pre-conditioning bundle that captures user-stated
+// constraints before the dialogue begins.  All fields are individually
+// nullable so the renderer can show progressive completion as the user
+// answers the entry survey.
+// ---------------------------------------------------------------------------
+
+export type HoldingPeriod = 'intraday' | 'swing' | 'position' | 'long_term';
+
+export type PositionSizingPolicy =
+  | 'fixed_pct'
+  | 'kelly'
+  | 'volatility_target'
+  | 'equal_weight';
+
+export type RiskTolerance = 'conservative' | 'moderate' | 'aggressive';
+
+export interface PreConditioningBundle {
+  tickers: string[];
+  holding_period: HoldingPeriod | null;
+  strategy_class_hint: string | null;
+  position_sizing: PositionSizingPolicy | null;
+  position_size_pct: number | null;
+  risk_tolerance: RiskTolerance | null;
+}
+
+// ---------------------------------------------------------------------------
+// Slice C.2 — AgentProgress (B-checklist state)
+//
+// Per-turn pipeline progress surfaced to the B-checklist UI.  The engine
+// emits per-step status transitions; the frontend aggregates them into a
+// single AgentProgress record keyed by ``turnId``.  ``duration_ms`` is
+// populated when the final step (``commit_turn``) completes.
+// ---------------------------------------------------------------------------
+
+export type PipelineStepName =
+  | 'pre_process'
+  | 'render_prompt'
+  | 'guard'
+  | 'llm_call'
+  | 'commit_turn';
+
+export type PipelineStepStatus = 'pending' | 'active' | 'done';
+
+export interface AgentProgress {
+  turnId: string;
+  steps: Record<PipelineStepName, PipelineStepStatus>;
+  duration_ms: number | null;
+}
