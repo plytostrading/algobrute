@@ -28,6 +28,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useDialogueSession } from '../hooks/useDialogueSession';
+import type { PreConditioningBundle } from '@/types/originate';
 
 describe('useDialogueSession — Phase 1 event handlers (Slice C.2)', () => {
   it('agent_started initialises agentProgress entry with all steps pending', () => {
@@ -123,5 +124,44 @@ describe('useDialogueSession — Phase 1 event handlers (Slice C.2)', () => {
     expect(lastMsg.reasoning).toBe('thinking…');
     expect(lastMsg.text).toBe('response text');
     expect(lastMsg.role).toBe('agent');
+  });
+
+  // -------------------------------------------------------------------
+  // Slice C.2 v2 Task 2.3 — pre_conditioning handshake field
+  // -------------------------------------------------------------------
+  it('preConditioning state starts as null', () => {
+    const { result } = renderHook(() => useDialogueSession());
+    expect(result.current.preConditioning).toBeNull();
+  });
+
+  it('setPreConditioning updates state with full bundle', () => {
+    const { result } = renderHook(() => useDialogueSession());
+    const bundle: PreConditioningBundle = {
+      tickers: ['PLTR'],
+      holding_period: 'swing',
+      strategy_class_hint: null,
+      position_sizing: 'fixed_pct',
+      position_size_pct: 0.05,
+      risk_tolerance: 'moderate',
+    };
+    act(() => result.current.setPreConditioning(bundle));
+    expect(result.current.preConditioning).toEqual(bundle);
+  });
+
+  it('setPreConditioning(null) clears state', () => {
+    const { result } = renderHook(() => useDialogueSession());
+    act(() =>
+      result.current.setPreConditioning({
+        tickers: ['NVDA'],
+        holding_period: null,
+        strategy_class_hint: null,
+        position_sizing: null,
+        position_size_pct: null,
+        risk_tolerance: null,
+      }),
+    );
+    expect(result.current.preConditioning).not.toBeNull();
+    act(() => result.current.setPreConditioning(null));
+    expect(result.current.preConditioning).toBeNull();
   });
 });

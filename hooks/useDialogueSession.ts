@@ -46,6 +46,7 @@ import type {
   PhaseAdvanceOffer,
   PipelineStepName,
   PipelineStepStatus,
+  PreConditioningBundle,
   RawStructuredPayload,
   TaggedStructuredPayload,
 } from '@/types/originate';
@@ -183,6 +184,18 @@ interface DialogueHandshake {
   investor_type?: string;
   artifact_content?: string;
   artifact_source_type?: string;
+  /** Slice C.2 v2 (Task 2.3) — pre-conditioning bundle captured by the
+   *  PreFlightCockpit before the first dialogue turn.  Mirrors the
+   *  engine's ``DialogueStreamHandshake.pre_conditioning`` field
+   *  (added in Slice A Phase 1 Task 5).  Honoured on NEW-session
+   *  handshakes only — resume handshakes (when ``session_id`` is
+   *  present) intentionally drop it per engine convention. */
+  pre_conditioning?: PreConditioningBundle;
+  /** Slice C.2 v2 (Task 2.3) — optional model override (e.g.
+   *  ``"opus-4.7"``, ``"haiku-3.5"``).  Mirrors the engine's
+   *  ``DialogueStreamHandshake.model`` field.  Omitted when the
+   *  caller wants the engine's default routing. */
+  model?: string;
 }
 
 /** Discriminated union over the streaming event types the backend emits. */
@@ -332,6 +345,16 @@ export interface UseDialogueSessionReturn {
   /** Set the currently-highlighted ticker (or clear it with ``null``).
    *  No-op when the supplied ticker isn't already in the rail. */
   setActiveTicker: (ticker: string | null) => void;
+  /** Slice C.2 v2 (Task 2.3) — the pre-conditioning bundle buffered by
+   *  PreFlightCockpit (Task 4.1).  ``null`` until the survey writes a
+   *  bundle via ``setPreConditioning``.  Honoured on the FIRST-turn
+   *  handshake's ``pre_conditioning`` field only — resume handshakes
+   *  drop it because the engine persists the bundle into
+   *  ``DialogueState`` on first ingest. */
+  preConditioning: PreConditioningBundle | null;
+  /** Slice C.2 v2 (Task 2.3) — write the pre-conditioning bundle.
+   *  Passing ``null`` clears the buffered bundle. */
+  setPreConditioning: (bundle: PreConditioningBundle | null) => void;
   /** Slice C.2 test-only escape hatch — feed a raw DialogueEvent into
    *  the same switch the WebSocket ``onmessage`` handler uses.  Gated
    *  behind the leading underscore convention so production call sites
@@ -440,6 +463,14 @@ export function useDialogueSession(): UseDialogueSessionReturn {
   >({});
   const [tickers, setTickers] = useState<string[]>([]);
   const [activeTicker, setActiveTickerState] = useState<string | null>(null);
+  // Slice C.2 v2 (Task 2.3) — pre-conditioning bundle captured by the
+  // PreFlightCockpit before the first dialogue turn.  Written via the
+  // public ``setPreConditioning`` setter (consumed by Task 4.1) and
+  // drained into the FIRST-turn handshake's ``pre_conditioning`` field
+  // inside ``ws.onopen``.  Resume handshakes (when ``sessionIdRef`` is
+  // non-null) intentionally drop it per engine convention.
+  const [preConditioning, setPreConditioningState] =
+    useState<PreConditioningBundle | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -835,6 +866,15 @@ export function useDialogueSession(): UseDialogueSessionReturn {
         if (currentSessionId) {
           handshake.session_id = currentSessionId;
         }
+        // Slice C.2 v2 (Task 2.3) — attach the pre-conditioning bundle
+        // on the FIRST-turn handshake only (i.e. when no session_id is
+        // in flight).  Resume handshakes intentionally drop it because
+        // the engine persists pre-conditioning into ``DialogueState``
+        // on first ingest; re-sending on resume would be redundant and
+        // could overwrite an engine-corrected bundle.
+        if (currentSessionId === null && preConditioning !== null) {
+          handshake.pre_conditioning = preConditioning;
+        }
         // Wave Q.2.B (B2) — drain the one-shot pending confirm-advance
         // into the handshake's ``confirm_advance_to``.  Cleared after
         // draining so a transient reconnect doesn't double-confirm an
@@ -934,7 +974,7 @@ export function useDialogueSession(): UseDialogueSessionReturn {
         }
       };
     },
-    [appendMessage, handleEventRaw, startHeartbeat, stopHeartbeat],
+    [appendMessage, handleEventRaw, preConditioning, startHeartbeat, stopHeartbeat],
   );
 
   const sendUserInput = useCallback(
@@ -1059,6 +1099,19 @@ export function useDialogueSession(): UseDialogueSessionReturn {
     setActiveTickerState(ticker);
   }, []);
 
+  /** Slice C.2 v2 (Task 2.3) — write the pre-conditioning bundle the
+   *  next first-turn handshake will carry.  Consumed by PreFlightCockpit
+   *  (Task 4.1) to push the survey state into the hook before the user
+   *  triggers ``sendUserInput`` for the first time.  Passing ``null``
+   *  clears the buffered bundle so subsequent first-turn handshakes
+   *  carry no ``pre_conditioning`` field. */
+  const setPreConditioning = useCallback(
+    (bundle: PreConditioningBundle | null) => {
+      setPreConditioningState(bundle);
+    },
+    [],
+  );
+
   // Cleanup on unmount.
   useEffect(() => {
     return () => {
@@ -1096,6 +1149,9 @@ export function useDialogueSession(): UseDialogueSessionReturn {
     addTicker,
     removeTicker,
     setActiveTicker,
+    // Slice C.2 v2 (Task 2.3) — pre-conditioning bundle surface.
+    preConditioning,
+    setPreConditioning,
     // Slice C.2 — test-only escape hatch (Option A); see
     // ``__tests__/useDialogueSession-phase1-events.test.tsx``.
     _handleWsEvent: handleEvent,
