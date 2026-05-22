@@ -38,11 +38,14 @@ import {
   tagPayload,
 } from '@/components/originate/payloads/discriminate';
 import type {
+  AgentProgress,
   DialoguePhase,
   InvestorType,
   LightBacktestStatus,
   LightBacktestVerdict,
   PhaseAdvanceOffer,
+  PipelineStepName,
+  PipelineStepStatus,
   RawStructuredPayload,
   TaggedStructuredPayload,
 } from '@/types/originate';
@@ -97,6 +100,12 @@ export interface DialogueMessage {
    *  a "Attached: filename (size)" badge after send.  Populated on user
    *  rows only (the engine never echoes the artifact back). */
   attachment_meta?: DialogueAttachmentMeta;
+  /** Slice C.2 — optional agent reasoning trace, surfaced by the engine
+   *  on ``agent_response`` events.  Rendered inside a Radix Collapsible
+   *  (``DReasoning`` component) below the message body so the user can
+   *  expand to inspect why the agent reached its conclusion.  Always
+   *  ``null`` for user / system rows. */
+  reasoning?: string | null;
 }
 
 /** Wave Q.2.B (B4) — user-attached artifact metadata.
@@ -177,7 +186,7 @@ interface DialogueHandshake {
 }
 
 /** Discriminated union over the streaming event types the backend emits. */
-type DialogueEvent =
+export type DialogueEvent =
   | { event: 'turn_started'; session_id: string; current_phase: string }
   | { event: 'agent_dispatched'; agent_ids: string[] }
   | {
@@ -186,6 +195,10 @@ type DialogueEvent =
       text: string;
       /** Reserved — future engine versions may attach per-agent payloads. */
       structured_payload?: RawStructuredPayload | null;
+      /** Slice C.2 — optional agent reasoning trace.  When present, the
+       *  hook attaches it to the appended ``DialogueMessage`` so the
+       *  ``DReasoning`` Collapsible can render it under the message. */
+      reasoning?: string | null;
     }
   | {
       event: 'turn_complete';
@@ -199,7 +212,44 @@ type DialogueEvent =
       // UI can rely on the field names rather than untyped key access.
       phase_advance_offer: PhaseAdvanceOffer | null;
     }
-  | { event: 'error'; detail: string };
+  | { event: 'error'; detail: string }
+  // Slice C.2 — Phase 1 pipeline-visibility events.  Emitted by the
+  // engine as the per-agent pipeline (pre_process → render_prompt →
+  // guard → llm_call → commit_turn) advances so the B-checklist UI
+  // can render a per-step progress card.
+  | {
+      event: 'agent_started';
+      agent_id: string;
+      expected_steps: number;
+      dispatched_at: number;
+      /** Optional turn id — when present, the AgentProgress entry's
+       *  ``turnId`` field carries it; otherwise the hook falls back to
+       *  the active session id (or ``"unknown"`` when neither is set). */
+      turn_id?: string;
+    }
+  | {
+      event: 'agent_progress';
+      agent_id: string;
+      step_index: number;
+      step_name: PipelineStepName;
+      status: PipelineStepStatus;
+    }
+  | {
+      event: 'agent_complete';
+      agent_id: string;
+      duration_ms: number;
+      decision_summary?: string;
+    }
+  // Slice C.2 — Phase 1 ticker auto-extraction.  Emitted by the
+  // engine's Detective agent (or any future extractor) when a ticker
+  // is identified inside the user's free-form input.  Drives the
+  // right-rail ticker pills + chart panel.
+  | {
+      event: 'ticker_extracted';
+      ticker: string;
+      source: string;
+      timestamp: number;
+    };
 
 export interface UseDialogueSessionReturn {
   sessionId: string | null;
@@ -257,6 +307,39 @@ export interface UseDialogueSessionReturn {
    *  — subsequent ``sendUserInput`` calls carry no ``investor_type``
    *  unless the customer overrides again. */
   setInvestorTypeOverride: (investor_type: InvestorType) => void;
+  // -------------------------------------------------------------------
+  // Slice C.2 — Phase 1 pipeline visibility + ticker rail surfaces
+  // -------------------------------------------------------------------
+  /** Per-agent pipeline progress keyed by ``agent_id``.  Each entry
+   *  carries the five-step status map (pre_process / render_prompt /
+   *  guard / llm_call / commit_turn) and an optional ``duration_ms``
+   *  populated once ``agent_complete`` arrives.  Drives the B-checklist
+   *  UI affordance. */
+  agentProgress: Record<string, AgentProgress>;
+  /** Tickers extracted from the user's free-form input (Detective
+   *  ``ticker_extracted`` events).  Ordered by first-seen; deduped. */
+  tickers: string[];
+  /** The ticker currently highlighted in the right-rail chart panel.
+   *  Initialised to the first extracted ticker; user can change it via
+   *  ``setActiveTicker``. */
+  activeTicker: string | null;
+  /** Imperatively add a ticker to the rail (no-op when already present).
+   *  Seeds ``activeTicker`` when the rail was previously empty. */
+  addTicker: (ticker: string) => void;
+  /** Remove a ticker from the rail.  When the removed ticker was the
+   *  active one, ``activeTicker`` resets to ``null``. */
+  removeTicker: (ticker: string) => void;
+  /** Set the currently-highlighted ticker (or clear it with ``null``).
+   *  No-op when the supplied ticker isn't already in the rail. */
+  setActiveTicker: (ticker: string | null) => void;
+  /** Slice C.2 test-only escape hatch — feed a raw DialogueEvent into
+   *  the same switch the WebSocket ``onmessage`` handler uses.  Gated
+   *  behind the leading underscore convention so production call sites
+   *  use the public API (``sendUserInput`` + ``messages`` +
+   *  ``agentProgress`` + ``tickers``) and never reach for this seam.
+   *  See ``__tests__/useDialogueSession-phase1-events.test.tsx`` for
+   *  the consumer. */
+  _handleWsEvent: (event: DialogueEvent) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -348,6 +431,15 @@ export function useDialogueSession(): UseDialogueSessionReturn {
    *  ``ws.onopen`` drains. */
   const [investorTypeOverride, setInvestorTypeOverrideState] =
     useState<InvestorType | null>(null);
+  // Slice C.2 — per-agent pipeline progress + ticker rail state.  Both
+  // are populated by Phase 1 streaming events (``agent_started`` /
+  // ``agent_progress`` / ``agent_complete`` / ``ticker_extracted``) and
+  // surfaced to the B-checklist + right-rail UI.
+  const [agentProgress, setAgentProgress] = useState<
+    Record<string, AgentProgress>
+  >({});
+  const [tickers, setTickers] = useState<string[]>([]);
+  const [activeTicker, setActiveTickerState] = useState<string | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -485,19 +577,13 @@ export function useDialogueSession(): UseDialogueSessionReturn {
     [stopHeartbeat],
   );
 
+  // Parsed-event handler.  Split out from the WebSocket ``onmessage``
+  // string path so tests can drive the switch directly via the
+  // ``_handleWsEvent`` escape hatch returned from the hook.  The
+  // ``handleEventRaw`` wrapper below preserves the original WS
+  // contract (parse + malformed-event fallback).
   const handleEvent = useCallback(
-    (raw: string) => {
-      let evt: DialogueEvent;
-      try {
-        evt = JSON.parse(raw) as DialogueEvent;
-      } catch {
-        appendMessage({
-          role: 'system',
-          text: 'Received a malformed event from the dialogue stream.',
-        });
-        return;
-      }
-
+    (evt: DialogueEvent) => {
       switch (evt.event) {
         case 'turn_started': {
           sessionIdRef.current = evt.session_id;
@@ -555,6 +641,9 @@ export function useDialogueSession(): UseDialogueSessionReturn {
               text: evt.text,
               agentId: evt.agent_id,
               structured_payloads: tagged ? [tagged] : undefined,
+              // Slice C.2 — surface optional reasoning trace under the
+              // message so the ``DReasoning`` Collapsible can render it.
+              reasoning: evt.reasoning ?? null,
             },
           ]);
           lastAgentMessageIdRef.current = msgId;
@@ -622,9 +711,97 @@ export function useDialogueSession(): UseDialogueSessionReturn {
           setErrorDetail(evt.detail);
           appendMessage({ role: 'system', text: `Error: ${evt.detail}` });
           break;
+        // -------------------------------------------------------------
+        // Slice C.2 — Phase 1 pipeline visibility + ticker rail events
+        // -------------------------------------------------------------
+        case 'agent_started': {
+          // Initialise the AgentProgress record with all 5 pipeline
+          // steps marked ``pending``.  The B-checklist UI reads this
+          // map directly to render the per-step status pills.
+          setAgentProgress((prev) => ({
+            ...prev,
+            [evt.agent_id]: {
+              turnId:
+                evt.turn_id ?? sessionIdRef.current ?? 'unknown',
+              steps: {
+                pre_process: 'pending',
+                render_prompt: 'pending',
+                guard: 'pending',
+                llm_call: 'pending',
+                commit_turn: 'pending',
+              },
+              duration_ms: null,
+            },
+          }));
+          break;
+        }
+        case 'agent_progress': {
+          // Update a single step's status on the existing AgentProgress
+          // entry.  No-op when ``agent_started`` was missed (defensive
+          // — the engine always emits ``agent_started`` first).
+          setAgentProgress((prev) => {
+            const existing = prev[evt.agent_id];
+            if (!existing) return prev;
+            return {
+              ...prev,
+              [evt.agent_id]: {
+                ...existing,
+                steps: { ...existing.steps, [evt.step_name]: evt.status },
+              },
+            };
+          });
+          break;
+        }
+        case 'agent_complete': {
+          // Populate ``duration_ms`` on the AgentProgress entry so the
+          // B-checklist renders the per-agent duration badge.  No-op
+          // when ``agent_started`` was missed.
+          setAgentProgress((prev) => {
+            const existing = prev[evt.agent_id];
+            if (!existing) return prev;
+            return {
+              ...prev,
+              [evt.agent_id]: {
+                ...existing,
+                duration_ms: evt.duration_ms,
+              },
+            };
+          });
+          break;
+        }
+        case 'ticker_extracted': {
+          // Auto-add the extracted ticker to the rail.  Deduped on
+          // insert; seeds ``activeTicker`` when the rail was empty so
+          // the chart panel has something to render on first extraction.
+          setTickers((prev) =>
+            prev.includes(evt.ticker) ? prev : [...prev, evt.ticker],
+          );
+          setActiveTickerState((prev) => prev ?? evt.ticker);
+          break;
+        }
       }
     },
     [appendMessage, attachPayloadToLastAgent, foldPayloadIntoBacktest],
+  );
+
+  // WebSocket ``onmessage`` adapter — parses the raw string event into
+  // the discriminated union and delegates to ``handleEvent``.  Keeps
+  // the malformed-event fallback path local to the transport layer.
+  const handleEventRaw = useCallback(
+    (raw: string) => {
+      let evt: DialogueEvent;
+      try {
+        evt = JSON.parse(raw) as DialogueEvent;
+      } catch {
+        appendMessage({
+          role: 'system',
+          text: 'Received a malformed event from the dialogue stream.',
+        });
+        return;
+      }
+      handleEvent(evt);
+    },
+    [appendMessage, handleEvent],
   );
 
   const openSocket = useCallback(
@@ -705,7 +882,7 @@ export function useDialogueSession(): UseDialogueSessionReturn {
       };
 
       ws.onmessage = (event: MessageEvent<string>) => {
-        handleEvent(event.data);
+        handleEventRaw(event.data);
       };
 
       ws.onerror = () => {
@@ -757,7 +934,7 @@ export function useDialogueSession(): UseDialogueSessionReturn {
         }
       };
     },
-    [appendMessage, handleEvent, startHeartbeat, stopHeartbeat],
+    [appendMessage, handleEventRaw, startHeartbeat, stopHeartbeat],
   );
 
   const sendUserInput = useCallback(
@@ -858,6 +1035,30 @@ export function useDialogueSession(): UseDialogueSessionReturn {
     [],
   );
 
+  // -------------------------------------------------------------------
+  // Slice C.2 — ticker rail actions
+  //
+  // ``addTicker`` / ``removeTicker`` / ``setActiveTicker`` let the UI
+  // imperatively manage the right-rail pill state in addition to the
+  // engine-driven ``ticker_extracted`` auto-add path.  All three are
+  // memoised so identity stays stable across renders.
+  // -------------------------------------------------------------------
+  const addTicker = useCallback((ticker: string) => {
+    if (!ticker) return;
+    setTickers((prev) => (prev.includes(ticker) ? prev : [...prev, ticker]));
+    setActiveTickerState((prev) => prev ?? ticker);
+  }, []);
+
+  const removeTicker = useCallback((ticker: string) => {
+    if (!ticker) return;
+    setTickers((prev) => prev.filter((t) => t !== ticker));
+    setActiveTickerState((prev) => (prev === ticker ? null : prev));
+  }, []);
+
+  const setActiveTicker = useCallback((ticker: string | null) => {
+    setActiveTickerState(ticker);
+  }, []);
+
   // Cleanup on unmount.
   useEffect(() => {
     return () => {
@@ -888,5 +1089,15 @@ export function useDialogueSession(): UseDialogueSessionReturn {
     // Wave Q.2.B (B3) — InvestorType override surface.
     investorTypeOverride,
     setInvestorTypeOverride,
+    // Slice C.2 — pipeline visibility + ticker rail surfaces.
+    agentProgress,
+    tickers,
+    activeTicker,
+    addTicker,
+    removeTicker,
+    setActiveTicker,
+    // Slice C.2 — test-only escape hatch (Option A); see
+    // ``__tests__/useDialogueSession-phase1-events.test.tsx``.
+    _handleWsEvent: handleEvent,
   };
 }
