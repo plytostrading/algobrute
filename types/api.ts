@@ -1228,6 +1228,16 @@ export interface FleetBreakerStatus {
   is_tripped: boolean;
   /** 'user_configured' | 'default' */
   thresholds_source: string;
+  /** Where drawdown_pct came from: 'breaker' (the live module's own evaluation) or
+   *  'unavailable' (not measured yet). 0.0 with 'unavailable' means NOT MEASURED, not healthy. */
+  drawdown_source: 'breaker' | 'unavailable';
+  /** Where avg_correlation came from: 'analytics' (the fleet-analytics matrix the
+   *  correlation breaker trips on) or 'unavailable' (no matrix for this regime yet --
+   *  young fleet, fewer than two bots with closed trades). 0.0 with 'unavailable' means
+   *  NOT MEASURED, not diversified. */
+  correlation_source: 'analytics' | 'unavailable';
+  /** Bots currently halted in CIRCUIT_BREAKER (can disagree with is_tripped). */
+  n_bots_halted: number;
 }
 
 // ---------------------------------------------------------------------------
