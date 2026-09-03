@@ -81,12 +81,15 @@ interface GaugeProps {
   label: string;
   currentValue: string;
   thresholdValue: string;
+  /** The backend has no reading for this gauge (source === 'unavailable'). Renders as
+   *  NOT MEASURED instead of a green 0% -- on these gauges, zero reads as healthy. */
+  unavailable?: boolean;
 }
 
-function HalfGauge({ utilization, label, currentValue, thresholdValue }: GaugeProps) {
-  const clampedPct = Math.min(utilization * 100, 100);
-  const fill = utilizationColor(utilization);
-  const textClass = utilizationTextClass(utilization);
+function HalfGauge({ utilization, label, currentValue, thresholdValue, unavailable = false }: GaugeProps) {
+  const clampedPct = unavailable ? 0 : Math.min(utilization * 100, 100);
+  const fill = unavailable ? 'var(--color-muted)' : utilizationColor(utilization);
+  const textClass = unavailable ? 'text-muted-foreground' : utilizationTextClass(utilization);
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -112,13 +115,13 @@ function HalfGauge({ utilization, label, currentValue, thresholdValue }: GaugePr
         {/* Center value overlay */}
         <div className="absolute inset-0 flex items-end justify-center pb-0.5">
           <span className={`font-mono-data text-sm font-bold leading-none ${textClass}`}>
-            {(utilization * 100).toFixed(0)}%
+            {unavailable ? '—' : `${(utilization * 100).toFixed(0)}%`}
           </span>
         </div>
       </div>
       <p className="text-[11px] font-medium text-center leading-tight">{label}</p>
       <p className="text-[10px] font-mono-data text-muted-foreground text-center">
-        {currentValue} / {thresholdValue}
+        {unavailable ? 'not measured' : currentValue} / {thresholdValue}
       </p>
     </div>
   );
@@ -469,12 +472,14 @@ export default function CircuitBreakerMeters() {
               label="Drawdown"
               currentValue={`${fleet.drawdown_pct.toFixed(1)}%`}
               thresholdValue={`${fleet.drawdown_threshold_pct.toFixed(1)}%`}
+              unavailable={fleet.drawdown_source === 'unavailable'}
             />
             <HalfGauge
               utilization={fleet.correlation_utilization}
               label="Avg Corr"
               currentValue={fleet.avg_correlation.toFixed(2)}
               thresholdValue={fleet.correlation_threshold.toFixed(2)}
+              unavailable={fleet.correlation_source === 'unavailable'}
             />
           </div>
           {fleet.thresholds_source === 'user_configured' && (
