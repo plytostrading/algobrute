@@ -482,6 +482,16 @@ export default function CircuitBreakerMeters() {
               unavailable={fleet.correlation_source === 'unavailable'}
             />
           </div>
+          {fleet.correlation_entries_halted && (
+            <div className="mt-2 flex items-center justify-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1">
+              <Badge variant="outline" className="border-amber-500/60 text-amber-600 text-[10px]">ENTRIES HALTED</Badge>
+              <span className="text-[10px] text-amber-700">
+                new entries refused fleet-wide — {fleet.correlation_source === 'unavailable'
+                  ? 'last reading unavailable, the halt holds'
+                  : `last reading ${fleet.avg_correlation.toFixed(2)}, clears below ${fleet.correlation_threshold.toFixed(2)}`} — open positions unwind on their own exits, nothing liquidated
+              </span>
+            </div>
+          )}
           {fleet.thresholds_source === 'user_configured' && (
             <p className="text-[10px] text-muted-foreground text-center mt-1.5">
               Using user-configured thresholds

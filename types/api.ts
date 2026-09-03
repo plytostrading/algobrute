@@ -1105,6 +1105,10 @@ export interface FleetBreakerStatus {
   correlation_source: 'analytics' | 'unavailable';
   /** Bots currently halted in CIRCUIT_BREAKER (can disagree with is_tripped). */
   n_bots_halted: number;
+  /** True while the fleet correlation ENTRY HALT is engaged: new entries are refused
+   *  fleet-wide and open positions unwind on their own exits. Not a trip -- is_tripped
+   *  stays false and nothing is liquidated (owner decision O6, 2026-09-03). */
+  correlation_entries_halted: boolean;
 }
 
 // ---------------------------------------------------------------------------
