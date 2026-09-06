@@ -26,6 +26,8 @@ import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather
 import { useFleetState } from '@/hooks/useFleetState';
 import { useFleetNarrative } from '@/hooks/useFleetNarrative';
 import { useFleetRecommendations } from '@/hooks/useFleetRecommendations';
+import CircuitBreakerMeters from '@/components/command-center/CircuitBreakerMeters';
+import PortfolioImpact from '@/components/command-center/PortfolioImpact';
 import { formatCurrencyCompact } from '@/utils/formatters';
 import type { BotSnapshot, FleetWeatherReport, Recommendation, Regime } from '@/types/api';
 
@@ -759,6 +761,13 @@ export default function CommandCenterPage() {
           )}
         </Card>
       </div>
+
+      {/* Fleet-level risk, above the per-bot listing.  Re-wired 2026-09-05:
+          the Wave Q rebuild grouped bots by state but dropped the fleet
+          gauges entirely, so daily-loss, drawdown, average correlation and
+          the fleet-wide ENTRIES HALTED state had no surface at all. */}
+      <CircuitBreakerMeters />
+      <PortfolioImpact />
 
       {/* Bot accordion */}
       <Card

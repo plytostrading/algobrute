@@ -25,6 +25,7 @@ import { V3SectionHeader } from '@/components/v3/primitives/SectionHeader';
 import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 import CorrelationMatrix from '@/components/portfolio/CorrelationMatrix';
 import FleetSensitivityPanel from '@/components/portfolio/FleetSensitivityPanel';
+import PortfolioContributionPanel from '@/components/portfolio/PortfolioContributionPanel';
 import { useFleetWeather, useFleetWeatherHistory } from '@/hooks/useFleetWeather';
 import { useFleetState } from '@/hooks/useFleetState';
 import { formatCurrencyCompact } from '@/utils/formatters';
@@ -398,6 +399,10 @@ export default function PortfolioPage() {
           </section>
 
           {/* Existing rich panels preserved — already data-wired */}
+          {/* Per-bot Euler component-VaR attribution: which bot eats the fleet
+              tail.  Re-wired 2026-09-05 — the Wave Q rebuild orphaned it and
+              nothing on this page had shown risk contribution since. */}
+          <PortfolioContributionPanel />
           {weather && <CorrelationMatrix initialRegime={weather.current_regime} />}
           <FleetSensitivityPanel />
         </>
