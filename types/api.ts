@@ -1692,6 +1692,9 @@ export interface NotificationUnreadCountResponse {
 export interface NotificationMarkReadResponse {
   /** Number of rows actually flipped to read by this call (0 if idempotent no-op). */
   marked_read: number;
+}
+
+// ---------------------------------------------------------------------------
 // Qualification lifecycle (Lane 3A backend — algobrute-engine commit adeecb4)
 //
 // Mirrors algobrute.services.lifecycle_summary.BotLifecycleSummary.
