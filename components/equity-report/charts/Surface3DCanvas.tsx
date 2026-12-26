@@ -12,20 +12,19 @@ import {
   ReferenceLine,
 } from 'recharts';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Box,
   RotateCcw,
-  Table2,
-  TrendingUp,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import {
+  EditorialNote,
+  StatusWord,
+  ToggleTextButton,
+} from '@/components/equity-report/EditorialPrimitives';
 import {
   bilinearSample,
   SERIES_PALETTE,
@@ -107,6 +106,7 @@ export function Surface3DCanvas({
     null,
   );
   const [showTable, setShowTable] = useState(false);
+  const [erTheme, setErTheme] = useState<string | null>(null);
 
   const activeMode: '2d' | '3d' =
     modeOverride?.key === gridKey
@@ -126,6 +126,7 @@ export function Surface3DCanvas({
   } | null>(null);
   const pinnedCoord = pinnedState?.key === gridKey ? pinnedState.coord : null;
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const projectedDotsRef = useRef<ProjectedDot[]>([]);
@@ -143,6 +144,25 @@ export function Surface3DCanvas({
     width: 640,
     height: 390,
   });
+
+  // Observe `.er-paper[data-er-theme]` (Paper / Charcoal) so toggling theme redraws immediately.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof MutationObserver === 'undefined') return;
+    const paperHost = root.closest('.er-paper');
+    const target = paperHost ?? document.documentElement;
+    const observer = new MutationObserver(() => {
+      const next =
+        paperHost?.getAttribute('data-er-theme') ??
+        (document.documentElement.classList.contains('dark') ? 'charcoal' : 'paper');
+      setErTheme(next);
+    });
+    observer.observe(target, {
+      attributes: true,
+      attributeFilter: ['data-er-theme', 'class'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   // Identify peak coordinate (first max finite cell)
   const peakCoord = useMemo(() => {
@@ -171,9 +191,7 @@ export function Surface3DCanvas({
   const activeAxisName = sliceAxis === 'x' ? paramX : paramY;
   const fixedAxisName = sliceAxis === 'x' ? paramY : paramX;
   const fixedAxisValue =
-    sliceAxis === 'x'
-      ? grid.y_values[centerYIdx]
-      : grid.x_values[centerXIdx];
+    sliceAxis === 'x' ? grid.y_values[centerYIdx] : grid.x_values[centerXIdx];
 
   const sliceData = useMemo(() => {
     if (sliceAxis === 'x') {
@@ -235,7 +253,7 @@ export function Surface3DCanvas({
     return () => ro.disconnect();
   }, [activeMode, showTable]);
 
-  // 3D canvas renderer
+  // 3D canvas renderer adapted to Warm Paper (#FAF9F6) & Warm Charcoal (#100F0D)
   useEffect(() => {
     if (activeMode !== '3d' || showTable) return;
     const canvas = canvasRef.current;
@@ -250,14 +268,31 @@ export function Surface3DCanvas({
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Read current theme CSS tokens so light/dark both maintain crisp AA contrast
-    const styles =
-      typeof window !== 'undefined' ? window.getComputedStyle(canvas) : null;
-    const surfaceBg = styles?.getPropertyValue('--surface').trim() || '#ffffff';
-    const textColor = styles?.getPropertyValue('--text').trim() || '#1a1d20';
-    const text2Color = styles?.getPropertyValue('--text-2').trim() || '#525960';
+    // Resolve live CSS custom properties from `.er-paper` scope
+    const styles = typeof window !== 'undefined' ? window.getComputedStyle(canvas) : null;
+    const paperThemeAttr =
+      erTheme ?? canvas.closest('.er-paper')?.getAttribute('data-er-theme') ?? null;
+    const isCharcoal =
+      paperThemeAttr === 'charcoal' ||
+      (paperThemeAttr == null &&
+        typeof document !== 'undefined' &&
+        document.documentElement.classList.contains('dark'));
+
+    const surfaceBg =
+      styles?.getPropertyValue('--surface').trim() ||
+      (isCharcoal ? '#181613' : '#ffffff');
+    const bg2Color =
+      styles?.getPropertyValue('--bg-2').trim() ||
+      (isCharcoal ? '#171512' : '#f3f0e8');
+    const textColor =
+      styles?.getPropertyValue('--text').trim() ||
+      (isCharcoal ? '#f2efe9' : '#1a1917');
+    const text2Color =
+      styles?.getPropertyValue('--text-2').trim() ||
+      (isCharcoal ? '#c6bfb3' : '#4c4842');
     const gridStroke =
-      styles?.getPropertyValue('--hairline-strong').trim() || 'rgba(0,0,0,0.14)';
+      styles?.getPropertyValue('--hairline-strong').trim() ||
+      (isCharcoal ? 'rgba(242, 239, 233, 0.22)' : '#cbc3b4');
 
     ctx.fillStyle = surfaceBg;
     ctx.fillRect(0, 0, W, H);
@@ -301,8 +336,21 @@ export function Surface3DCanvas({
       };
     };
 
-    // Draw subtle floor reference plane at zFloor
+    // Draw warm-paper / warm-charcoal tinted floor plane + reference grid at zFloor
     ctx.save();
+    const fl0 = project(-1, -1, zFloor);
+    const fl1 = project(1, -1, zFloor);
+    const fl2 = project(1, 1, zFloor);
+    const fl3 = project(-1, 1, zFloor);
+    ctx.beginPath();
+    ctx.moveTo(fl0.sx, fl0.sy);
+    ctx.lineTo(fl1.sx, fl1.sy);
+    ctx.lineTo(fl2.sx, fl2.sy);
+    ctx.lineTo(fl3.sx, fl3.sy);
+    ctx.closePath();
+    ctx.fillStyle = bg2Color;
+    ctx.fill();
+
     ctx.strokeStyle = gridStroke;
     ctx.lineWidth = 1;
     for (let ix = 0; ix < nx; ix++) {
@@ -334,7 +382,7 @@ export function Surface3DCanvas({
     const zAxisBase = project(backCorner.x, backCorner.y, zFloor);
     const zAxisTop = project(backCorner.x, backCorner.y, zCeil);
 
-    // Draw Z-axis vertical line & horizontal depth reference ticks
+    // Draw Z-axis vertical line & tick labels in crisp resolved ink
     ctx.strokeStyle = text2Color;
     ctx.lineWidth = 1.1;
     ctx.beginPath();
@@ -358,6 +406,7 @@ export function Surface3DCanvas({
     ctx.textAlign = zAxisTop.sx < cx ? 'right' : 'left';
     ctx.textBaseline = 'bottom';
     ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = textColor;
     ctx.fillText('CPCV Sharpe', zAxisTop.sx + (zAxisTop.sx < cx ? -6 : 6), zAxisTop.sy - 6);
     ctx.restore();
 
@@ -481,10 +530,8 @@ export function Surface3DCanvas({
     projectedDotsRef.current = dots;
 
     for (const d of dots) {
-      const isHovered =
-        hoveredCoord?.xIdx === d.xIdx && hoveredCoord?.yIdx === d.yIdx;
-      const isPinned =
-        pinnedCoord?.xIdx === d.xIdx && pinnedCoord?.yIdx === d.yIdx;
+      const isHovered = hoveredCoord?.xIdx === d.xIdx && hoveredCoord?.yIdx === d.yIdx;
+      const isPinned = pinnedCoord?.xIdx === d.xIdx && pinnedCoord?.yIdx === d.yIdx;
       const r = isHovered || isPinned ? 5.5 : d.isCenter || d.isPeak ? 4.5 : 3.2;
 
       ctx.beginPath();
@@ -568,6 +615,7 @@ export function Surface3DCanvas({
     centerYIdx,
     diagnostics.max,
     diagnostics.min,
+    erTheme,
     grid,
     hoveredCoord,
     nx,
@@ -692,7 +740,7 @@ export function Surface3DCanvas({
 
   const renderHeatmapTable = (captionText: string) => (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left font-mono text-[11px]">
+      <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
         <caption className="sr-only">{captionText}</caption>
         <thead>
           <tr className="border-b border-hairline-strong text-text-2">
@@ -736,9 +784,7 @@ export function Surface3DCanvas({
                     }`}
                     style={{ backgroundColor: bg, color: fg }}
                   >
-                    <div className="font-semibold">
-                      {finiteVal ? val.toFixed(3) : '—'}
-                    </div>
+                    <div className="font-semibold">{finiteVal ? val.toFixed(3) : '—'}</div>
                     <div className="text-[10px] opacity-90">
                       {trades != null && Number.isFinite(trades) ? `n=${trades}` : '—'}
                       {isCenter ? ' · ctr' : ''}
@@ -754,109 +800,81 @@ export function Surface3DCanvas({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Inactive / Unexercised Axis Warning Banner */}
+    <div ref={rootRef} className="space-y-4">
+      {/* Inactive / Unexercised Axis editorial note directly above toolbar */}
       {hasInertAxis && (
-        <div
-          role="note"
-          className="rounded-md border border-warn/45 bg-warn/10 px-3.5 py-3 flex items-start gap-2.5 text-xs text-text"
-        >
-          <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1">
-            <div className="font-semibold text-text">
-              Inactive / Unexercised Axis: <span className="font-mono">{diagnostics.inertParams.join(', ')}</span>
-            </div>
-            <p className="text-text-2 leading-relaxed">
-              CPCV Sharpe is flat across <span className="font-mono text-text">{diagnostics.inertParams.join(', ')}</span>{' '}
-              ({diagnostics.distinctCells} distinct values across {nx * ny} grid cells) because trades exit before that parameter triggers. Default
-              view is a 2D slice along <span className="font-mono text-text">{activeAxisName}</span>; switch to 3D to
-              verify the flat ridge directly.
-            </p>
-          </div>
-        </div>
+        <EditorialNote label="Inactive / Unexercised Axis:" tone="warn">
+          <span className="font-mono text-text">{diagnostics.inertParams.join(', ')}</span> — CPCV
+          Sharpe is flat across{' '}
+          <span className="font-mono text-text">{diagnostics.inertParams.join(', ')}</span> (
+          {diagnostics.distinctCells} distinct values across {nx * ny} grid cells) because trades
+          exit before that parameter triggers. Default view is a 2D slice along{' '}
+          <span className="font-mono text-text">{activeAxisName}</span>; switch to 3D to verify the
+          flat ridge directly.
+        </EditorialNote>
       )}
 
-      {/* Control toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={toggleSurfaceMode}
-            className="h-7 px-2.5 text-xs font-mono"
-          >
-            {activeMode === '3d' ? (
-              <>
-                <TrendingUp className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Show 2D Slice
-              </>
-            ) : (
-              <>
-                <Box className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                Show 3D Surface
-              </>
-            )}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={showTable ? 'secondary' : 'outline'}
-            onClick={() => setShowTable((prev) => !prev)}
-            aria-pressed={showTable}
-            className="h-7 px-2.5 text-xs font-mono"
-          >
-            <Table2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            {showTable ? 'View chart' : 'View as table'}
-          </Button>
+      {/* Single quiet mono control toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-hairline py-2">
+        <div className="flex flex-wrap items-center gap-4">
+          <ToggleTextButton active={!showTable && activeMode === '3d'} onClick={toggleSurfaceMode}>
+            {activeMode === '3d' ? 'Show 2D Slice' : 'Show 3D Surface'}
+          </ToggleTextButton>
+          <ToggleTextButton active={showTable} onClick={() => setShowTable((prev) => !prev)}>
+            {showTable ? 'View as chart' : 'View as table'}
+          </ToggleTextButton>
         </div>
 
-        {/* Camera controls (3D desktop view only) */}
+        {/* Minimal neutral camera controls (3D desktop view only) */}
         {activeMode === '3d' && !showTable && (
-          <div className="hidden md:flex flex-wrap items-center gap-1">
-            <div className="inline-flex items-center rounded-md border border-hairline-strong bg-surface-2/60 p-0.5">
+          <div className="hidden md:flex flex-wrap items-center gap-3 font-mono text-[11px] text-text-2">
+            <div className="inline-flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={() => setYaw((v) => v - 15)}
                 aria-label="Rotate surface left"
-                className="p-1 text-text-2 hover:text-text rounded"
+                className="p-1 text-text-2 hover:text-text transition-colors"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setYaw((v) => v + 15)}
                 aria-label="Rotate surface right"
-                className="p-1 text-text-2 hover:text-text rounded"
+                className="p-1 text-text-2 hover:text-text transition-colors"
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setPitch((v) => clamp(v + 8, MIN_PITCH, MAX_PITCH))}
                 aria-label="Tilt surface up"
-                className="p-1 text-text-2 hover:text-text rounded"
+                className="p-1 text-text-2 hover:text-text transition-colors"
               >
-                <ArrowUp className="h-3.5 w-3.5" />
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setPitch((v) => clamp(v - 8, MIN_PITCH, MAX_PITCH))}
                 aria-label="Tilt surface down"
-                className="p-1 text-text-2 hover:text-text rounded"
+                className="p-1 text-text-2 hover:text-text transition-colors"
               >
-                <ArrowDown className="h-3.5 w-3.5" />
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="inline-flex items-center gap-1 rounded-md border border-hairline-strong bg-surface-2/60 px-1.5 py-0.5">
+            <span className="h-3 w-px bg-hairline" aria-hidden="true" />
+
+            <div className="inline-flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setZoom((v) => clamp(Number((v - 0.1).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+                onClick={() =>
+                  setZoom((v) => clamp(Number((v - 0.1).toFixed(2)), MIN_ZOOM, MAX_ZOOM))
+                }
                 aria-label="Zoom out"
-                className="p-0.5 text-text-2 hover:text-text"
+                className="p-0.5 text-text-2 hover:text-text transition-colors"
               >
-                <ZoomOut className="h-3.5 w-3.5" />
+                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <input
                 type="range"
@@ -870,24 +888,26 @@ export function Surface3DCanvas({
               />
               <button
                 type="button"
-                onClick={() => setZoom((v) => clamp(Number((v + 0.1).toFixed(2)), MIN_ZOOM, MAX_ZOOM))}
+                onClick={() =>
+                  setZoom((v) => clamp(Number((v + 0.1).toFixed(2)), MIN_ZOOM, MAX_ZOOM))
+                }
                 aria-label="Zoom in"
-                className="p-0.5 text-text-2 hover:text-text"
+                className="p-0.5 text-text-2 hover:text-text transition-colors"
               >
-                <ZoomIn className="h-3.5 w-3.5" />
+                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
-            <Button
+            <span className="h-3 w-px bg-hairline" aria-hidden="true" />
+
+            <button
               type="button"
-              size="sm"
-              variant="outline"
               onClick={resetView}
-              className="h-7 px-2 text-xs font-mono"
+              className="inline-flex items-center gap-1 text-text-2 hover:text-text underline-offset-4 hover:underline transition-colors"
             >
-              <RotateCcw className="mr-1 h-3 w-3" aria-hidden="true" />
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
               Reset View
-            </Button>
+            </button>
           </div>
         )}
       </div>
@@ -897,10 +917,10 @@ export function Surface3DCanvas({
         renderHeatmapTable(`Sensitivity grid table for ${paramX} by ${paramY}`)
       ) : activeMode === '2d' ? (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-2 font-mono">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-2 font-mono tabular-nums">
             <span>
-              2D slice along <strong className="text-text">{activeAxisName}</strong> ({fixedAxisName} ={' '}
-              {formatAxisTick(fixedAxisValue)})
+              2D slice along <strong className="text-text font-medium">{activeAxisName}</strong> (
+              {fixedAxisName} = {formatAxisTick(fixedAxisValue)})
             </span>
             {headlineSharpe != null && (
               <span>Headline passport Sharpe: {headlineSharpe.toFixed(3)}</span>
@@ -908,11 +928,8 @@ export function Surface3DCanvas({
           </div>
           <div className="h-[310px] w-full">
             <ResponsiveContainer width="100%" height={310}>
-              <LineChart
-                data={sliceData}
-                margin={{ top: 14, right: 24, left: 16, bottom: 28 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+              <LineChart data={sliceData} margin={{ top: 14, right: 24, left: 16, bottom: 28 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
                 <XAxis
                   dataKey="paramLabel"
                   tick={{ fontSize: 11, fill: 'var(--text-2)' }}
@@ -959,6 +976,7 @@ export function Surface3DCanvas({
                   contentStyle={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--hairline-strong)',
+                    color: 'var(--text)',
                     fontSize: 11,
                   }}
                   formatter={(value: number | string, _name, item) => {
@@ -977,8 +995,13 @@ export function Surface3DCanvas({
                   stroke={SERIES_PALETTE.strategy}
                   strokeWidth={2.5}
                   isAnimationActive={false}
-                  dot={{ r: 5, fill: '#ffffff', stroke: SERIES_PALETTE.strategy, strokeWidth: 2 }}
-                  activeDot={{ r: 6.5, fill: SERIES_PALETTE.strategy, stroke: '#ffffff', strokeWidth: 2 }}
+                  dot={{ r: 5, fill: 'var(--surface)', stroke: SERIES_PALETTE.strategy, strokeWidth: 2 }}
+                  activeDot={{
+                    r: 6.5,
+                    fill: SERIES_PALETTE.strategy,
+                    stroke: 'var(--surface)',
+                    strokeWidth: 2,
+                  }}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -986,7 +1009,7 @@ export function Surface3DCanvas({
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Desktop interactive 3D surface */}
+          {/* Desktop interactive 3D surface — quiet hairline frame, zero emerald glow */}
           <div ref={containerRef} className="hidden md:block relative">
             <canvas
               ref={canvasRef}
@@ -1001,16 +1024,16 @@ export function Surface3DCanvas({
               onPointerLeave={() => setHoveredCoord(null)}
               onKeyDown={handleKeyDown}
               style={{ width: '100%', height: `${canvasSize.height}px`, touchAction: 'none' }}
-              className="block touch-none rounded-md border border-hairline bg-surface cursor-grab active:cursor-grabbing focus:outline-none focus:ring-2 focus:ring-mint"
+              className="block touch-none border border-hairline bg-surface cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-1 focus-visible:ring-hairline-strong"
             />
-            {/* Floating hover readout badge */}
+            {/* Quiet hover readout */}
             {hoveredCoord && (
-              <div className="pointer-events-none absolute top-2.5 right-2.5 rounded-md border border-hairline-strong bg-surface/95 px-2.5 py-2 shadow-sm font-mono text-[11px] text-text space-y-0.5">
+              <div className="pointer-events-none absolute top-2.5 right-2.5 border border-hairline-strong bg-surface/95 px-2.5 py-2 font-mono text-[11px] tabular-nums text-text space-y-0.5">
                 <div className="text-text-2">
                   {paramX}={formatAxisTick(inspectedDot.xVal)} · {paramY}=
                   {formatAxisTick(inspectedDot.yVal)}
                 </div>
-                <div className="font-semibold">
+                <div className="font-medium">
                   Sharpe {fmtNum(inspectedDot.sharpe, 3)} ·{' '}
                   {inspectedDot.trades != null ? `${inspectedDot.trades} trades` : '—'}
                 </div>
@@ -1018,7 +1041,7 @@ export function Surface3DCanvas({
             )}
           </div>
 
-          {/* Mobile (< 768px) heatmap table fallback per blueprint */}
+          {/* Mobile (< 768px) heatmap table fallback */}
           <div className="md:hidden space-y-2">
             <p className="text-xs text-text-2">
               Compact Viridis heatmap table on narrow viewports (open on desktop for interactive 3D
@@ -1027,38 +1050,28 @@ export function Surface3DCanvas({
             {renderHeatmapTable(`Mobile sensitivity heatmap for ${paramX} by ${paramY}`)}
           </div>
 
-          {/* Inspected evaluation cell strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-hairline bg-surface-2/50 px-3 py-2 font-mono text-[11px]">
-            <div className="flex flex-wrap items-center gap-2 text-text">
-              <Badge variant="outline" className="font-mono text-[10px] text-text-2">
+          {/* Inspected evaluation cell hairline strip */}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5 border-y border-hairline py-2.5 font-mono text-[11px] tabular-nums">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-text">
+              <span className="uppercase tracking-[0.05em] text-text-2">
                 {hoveredCoord
                   ? 'Hovered cell'
                   : pinnedCoord
                     ? 'Selected cell'
                     : 'Center cell'}
-              </Badge>
+              </span>
               <span>
                 {paramX}={formatAxisTick(inspectedDot.xVal)}
               </span>
               <span>
                 {paramY}={formatAxisTick(inspectedDot.yVal)}
               </span>
-              <span className="font-semibold">
+              <span className="font-medium">
                 CPCV Sharpe = {fmtNum(inspectedDot.sharpe, 3)}
               </span>
-              <span className="text-text-2">
-                Trades = {inspectedDot.trades ?? '—'}
-              </span>
-              {inspectedDot.isCenter && (
-                <Badge variant="outline" className="font-mono text-[10px] border-[#0072B2]/50 text-text">
-                  Center
-                </Badge>
-              )}
-              {inspectedDot.isPeak && (
-                <Badge variant="outline" className="font-mono text-[10px] border-[#D55E00]/50 text-text">
-                  Grid Peak
-                </Badge>
-              )}
+              <span className="text-text-2">Trades = {inspectedDot.trades ?? '—'}</span>
+              {inspectedDot.isCenter && <StatusWord tone="muted">Center</StatusWord>}
+              {inspectedDot.isPeak && <StatusWord tone="warn">Grid Peak</StatusWord>}
             </div>
             <span className="text-[10px] text-text-2 hidden md:inline">
               Yaw {yaw}° · Pitch {pitch}° · Drag or arrow keys to orbit
@@ -1068,8 +1081,8 @@ export function Surface3DCanvas({
       )}
 
       {/* Viridis Color Bar Legend + ±1 SE Noise Bracket */}
-      <div className="rounded-md border border-hairline bg-surface-2/40 p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-2">
+      <div className="pt-1 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-2 tabular-nums">
           <span>Viridis scale (CPCV Sharpe)</span>
           <span>
             Range {diagnostics.min.toFixed(3)} to {diagnostics.max.toFixed(3)} (span Δ{' '}
@@ -1077,25 +1090,25 @@ export function Surface3DCanvas({
           </span>
         </div>
         <div
-          className="h-3 w-full rounded-sm border border-hairline-strong"
+          className="h-2.5 w-full border border-hairline"
           style={{ background: viridisGradientCss }}
           aria-label={`Viridis color scale from ${diagnostics.min.toFixed(3)} to ${diagnostics.max.toFixed(3)}`}
         />
-        <div className="flex justify-between font-mono text-[10px] text-text-2">
+        <div className="flex justify-between font-mono text-[10px] text-text-2 tabular-nums">
           <span>{diagnostics.min.toFixed(3)}</span>
           <span>{((diagnostics.min + diagnostics.max) / 2).toFixed(3)}</span>
           <span>{diagnostics.max.toFixed(3)}</span>
         </div>
 
         {seBracket != null && Number.isFinite(seBracket) && (
-          <div className="border-t border-hairline pt-2 flex flex-col gap-1.5 text-xs">
-            <div className="flex items-center gap-2 font-mono text-[11px] text-text shrink-0">
-              <span className="inline-flex items-center gap-1">
+          <div className="border-t border-hairline pt-2.5 space-y-1 text-xs">
+            <div className="flex items-center gap-2 font-mono text-[11px] text-text tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-2.5 w-6 border-x-2 border-y border-text-2 bg-surface" />
                 ±1 SE = ±{seBracket.toFixed(2)} (width {(2 * seBracket).toFixed(2)})
               </span>
             </div>
-            <p className="text-[11px] text-text-2">
+            <p className="text-[11px] text-text-2 leading-relaxed">
               {noiseExceedsSpan
                 ? `Entire surface span (${surfaceSpan.toFixed(2)}) is narrower than the ±1 SE band (${(2 * seBracket).toFixed(2)} width) — visual peaks sit inside sampling noise.`
                 : `Surface span (${surfaceSpan.toFixed(2)}) exceeds the ±1 SE band (${(2 * seBracket).toFixed(2)} width), indicating material parameter sensitivity.`}

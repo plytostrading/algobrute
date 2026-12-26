@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BookmarkPlus, GitBranch, Trash2, Send, AlertTriangle, X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import {
   Sheet,
   SheetContent,
@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
   Select,
@@ -22,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { buildResubmitRequest } from '@/lib/equityReportApi';
+import { EditorialNote } from '@/components/equity-report/EditorialPrimitives';
 import type {
   DraftShortlistItem,
   EquityReportBundle,
@@ -35,8 +35,11 @@ interface DraftShortlistDrawerProps {
   onOpenChange: (open: boolean) => void;
   bundle: EquityReportBundle;
   knobs: KnobRegistryEntry[];
-  onResubmit: (payload: NonNullable<ReturnType<typeof buildResubmitRequest>['request']>) => Promise<string | void>;
+  onResubmit: (
+    payload: NonNullable<ReturnType<typeof buildResubmitRequest>['request']>,
+  ) => Promise<string | void>;
   onAbandon: (lesson: string) => Promise<void>;
+  paperTheme?: 'paper' | 'charcoal';
 }
 
 function loadShortlist(): DraftShortlistItem[] {
@@ -58,6 +61,7 @@ export function DraftShortlistDrawer({
   knobs,
   onResubmit,
   onAbandon,
+  paperTheme = 'paper',
 }: DraftShortlistDrawerProps) {
   const defaultValues = useMemo(() => {
     const out: Record<string, string | number | boolean> = {};
@@ -199,20 +203,18 @@ export function DraftShortlistDrawer({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full sm:max-w-lg overflow-y-auto border-hairline-strong bg-surface text-text"
+        data-er-theme={paperTheme}
+        className="er-paper w-full sm:max-w-lg overflow-y-auto border-hairline-strong bg-surface text-text px-6"
       >
-        <SheetHeader className="border-b border-hairline pb-4">
+        <SheetHeader className="border-b border-hairline pb-4 px-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-mint" />
-              <SheetTitle className="font-display text-2xl font-normal tracking-tight">
-                Draft Shortlist & Resubmit
-              </SheetTitle>
-            </div>
+            <SheetTitle className="font-display text-2xl font-normal tracking-tight text-text">
+              Draft Shortlist & Resubmit
+            </SheetTitle>
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-text-2"
+              className="h-7 w-7 text-text-2 hover:text-text"
               onClick={() => onOpenChange(false)}
               aria-label="Close Draft Shortlist drawer"
             >
@@ -226,75 +228,66 @@ export function DraftShortlistDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 py-4">
-          {/* Lineage ribbon */}
-          <div className="rounded-md border border-hairline bg-surface-2/60 p-3 text-[11px] space-y-1">
+        <div className="space-y-6 py-5">
+          {/* Plain lineage metadata */}
+          <div className="border-b border-hairline pb-4 text-[11px] font-mono space-y-1 text-text-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono uppercase text-[9px] tracking-wider text-text-3">
-                Parent Lineage
-              </span>
-              <Badge variant="outline" className="font-mono text-[9px]">
-                {bundle.dataSource === 'fixture' ? 'Fixture Preview' : 'Live API'}
-              </Badge>
+              <span className="uppercase tracking-[0.05em]">Parent Lineage</span>
+              <span>{bundle.dataSource === 'fixture' ? 'Fixture Preview' : 'Live API'}</span>
             </div>
-            <div className="font-mono text-[10px] text-text-2 break-all">
-              parent_run_id: {bundle.summary.job_id}
-            </div>
-            <div className="font-mono text-[10px] text-text-2 break-all">
+            <div className="break-all">parent_run_id: {bundle.summary.job_id}</div>
+            <div className="break-all">
               parent_passport_id:{' '}
               {bundle.passport?.passport_id ?? bundle.summary.passport_id ?? 'none'}
             </div>
           </div>
 
           {statusMessage && (
-            <div
-              role="status"
-              className="rounded-md border border-mint/40 bg-mint/10 px-3 py-2 text-xs text-text"
-            >
+            <div role="status" className="border-y border-hairline py-2.5 text-xs text-text">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-mint mr-2">
+                Status
+              </span>
               {statusMessage}
             </div>
           )}
 
           {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-md border border-alert/40 bg-alert/10 px-3 py-2 text-xs text-alert"
-            >
+            <div role="alert" className="border-y border-hairline py-2.5 text-xs text-alert">
+              <span className="font-mono text-[11px] uppercase tracking-[0.05em] mr-2">
+                Error
+              </span>
               {errorMessage}
             </div>
           )}
 
           {/* Server-hydrated knobs */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
                 Backtest Knobs ({knobs.length})
               </h3>
-              <span className="font-mono text-[10px] text-text-3">
-                Source: /api/backtest/knobs
+              <span className="font-mono text-[11px] text-text-2">
+                /api/backtest/knobs
               </span>
             </div>
 
-            <div className="space-y-3">
+            <div className="divide-y divide-hairline border-t border-hairline">
               {knobs.map((knob) => {
                 const rawVal = values[knob.knob_id] ?? knob.default_value;
                 return (
-                  <div
-                    key={knob.knob_id}
-                    className="rounded-md border border-hairline bg-bg/40 p-3 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
+                  <div key={knob.knob_id} className="py-3.5 space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
                       <Label
                         htmlFor={`knob-${knob.knob_id}`}
                         className="text-xs font-medium text-text"
                       >
                         {knob.label}
                       </Label>
-                      <span className="font-mono text-[9px] uppercase text-text-3">
+                      <span className="font-mono text-[11px] text-text-2">
                         {knob.category} · {knob.value_type}
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-2">{knob.description}</p>
+                    <p className="text-[11px] text-text-2 leading-relaxed">{knob.description}</p>
 
                     {knob.value_type === 'enum' ? (
                       <Select
@@ -315,7 +308,7 @@ export function DraftShortlistDrawer({
                         </SelectContent>
                       </Select>
                     ) : knob.value_type === 'bool' ? (
-                      <div className="flex items-center justify-between pt-1">
+                      <div className="flex items-center justify-between pt-0.5">
                         <span className="font-mono text-[11px] text-text-2">
                           {Boolean(knob.knob_id === 'blind_hunt' ? blindHunt : rawVal)
                             ? 'Enabled'
@@ -367,7 +360,7 @@ export function DraftShortlistDrawer({
           </section>
 
           {/* Save-to-shortlist metadata */}
-          <section className="space-y-2 border-t border-hairline pt-4">
+          <section className="space-y-2.5 border-t border-hairline pt-5">
             <Label htmlFor="shortlist-label" className="text-xs font-medium text-text">
               Shortlist Label & Hypothesis Note
             </Label>
@@ -385,7 +378,7 @@ export function DraftShortlistDrawer({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1.5">
               <Button
                 type="button"
                 variant="outline"
@@ -393,7 +386,6 @@ export function DraftShortlistDrawer({
                 onClick={handleSaveToShortlist}
                 className="text-xs"
               >
-                <BookmarkPlus className="mr-1.5 h-3.5 w-3.5" />
                 Save to Shortlist
               </Button>
               <Button
@@ -401,36 +393,32 @@ export function DraftShortlistDrawer({
                 size="sm"
                 onClick={() => void handleResubmit()}
                 disabled={submitting}
-                className="text-xs"
+                className="text-xs bg-text text-bg hover:opacity-90"
               >
-                <Send className="mr-1.5 h-3.5 w-3.5" />
                 {submitting ? 'Submitting…' : 'Resubmit Linked Backtest'}
               </Button>
             </div>
           </section>
 
           {/* Abandon with Lesson */}
-          <section className="border-t border-hairline pt-4 space-y-2">
+          <section className="border-t border-hairline pt-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-alert">
-                <AlertTriangle className="h-3.5 w-3.5" />
+              <span className="text-xs font-medium text-alert">
                 Abandon Trial with Lesson
-              </div>
-              <Button
+              </span>
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 text-[11px] border-alert/40 text-alert hover:bg-alert/10"
+                className="font-mono text-[11px] text-alert underline underline-offset-4 hover:opacity-80"
                 onClick={() => setAbandonOpen((v) => !v)}
               >
                 {abandonOpen ? 'Cancel' : 'Abandon…'}
-              </Button>
+              </button>
             </div>
             {abandonOpen && (
-              <div className="rounded-md border border-alert/30 bg-alert/5 p-3 space-y-2">
-                <p className="text-[11px] text-text-2">
+              <div className="space-y-2.5 pt-1">
+                <EditorialNote>
                   Logs a mandatory 1-line lesson and keeps this run in the DSR trial denominator so failed hunts stay visible.
-                </p>
+                </EditorialNote>
                 <Input
                   aria-label="Abandon lesson"
                   placeholder="Lesson learned (min 5 chars)..."
@@ -454,21 +442,21 @@ export function DraftShortlistDrawer({
 
           {/* Saved shortlist */}
           {shortlist.length > 0 && (
-            <section className="border-t border-hairline pt-4 space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2">
+            <section className="border-t border-hairline pt-5 space-y-2">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
                 Saved Shortlist ({shortlist.length})
               </h3>
-              <div className="space-y-2">
+              <div className="divide-y divide-hairline border-t border-hairline">
                 {shortlist.map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-md border border-hairline bg-surface-2/40 p-2.5 flex items-start justify-between gap-2"
+                    className="py-2.5 flex items-start justify-between gap-2"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="text-xs font-medium text-text truncate">
                         {item.label}
                       </div>
-                      <div className="font-mono text-[10px] text-text-3">
+                      <div className="font-mono text-[11px] text-text-2">
                         {item.baseStrategyId} · {item.ticker}
                         {item.blindHunt ? ' · Blind Hunt' : ''}
                       </div>
@@ -480,7 +468,7 @@ export function DraftShortlistDrawer({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-text-3 hover:text-alert shrink-0"
+                      className="h-6 w-6 text-text-2 hover:text-alert shrink-0"
                       onClick={() => handleRemoveShortlist(item.id)}
                       aria-label={`Remove ${item.label}`}
                     >

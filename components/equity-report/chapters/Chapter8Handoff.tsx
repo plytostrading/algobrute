@@ -12,25 +12,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  AlertTriangle,
-  BarChart3,
-  CheckCircle2,
-  Eye,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
-  GitBranch,
-  GitCompare,
-  Lock,
-  MinusCircle,
-  Table as TableIcon,
-  XCircle,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
+import {
+  ChapterLead,
+  EditorialExhibit,
+  EditorialNote,
+  LensLink,
+  StatusWord,
+  ToggleTextButton,
+} from '@/components/equity-report/EditorialPrimitives';
 import { useDiffParent } from '@/hooks/useEquityReport';
 import { HttpError } from '@/lib/api';
 import {
@@ -60,36 +50,6 @@ export interface Chapter8HandoffProps {
   onInspectLens: (lensId: string) => void;
   peerBundle?: EquityReportBundle | null;
   onPacketChange?: (packet: DeltaPacket | null) => void;
-}
-
-function LensChip({
-  lensId,
-  label,
-  tone = 'yellow',
-  lensOn,
-  onInspect,
-}: {
-  lensId: string;
-  label: string;
-  tone?: 'yellow' | 'amber';
-  lensOn: boolean;
-  onInspect: (id: string) => void;
-}) {
-  if (!lensOn) return null;
-  const toneClass =
-    tone === 'amber'
-      ? 'border-alert/40 bg-alert/10 text-alert hover:bg-alert/20'
-      : 'border-warn/50 bg-warn/15 text-text hover:bg-warn/25';
-  return (
-    <button
-      type="button"
-      onClick={() => onInspect(lensId)}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${toneClass}`}
-    >
-      <Eye className="h-2.5 w-2.5" aria-hidden="true" />
-      {label}
-    </button>
-  );
 }
 
 function formatDiffValue(value: unknown): string {
@@ -254,7 +214,9 @@ export function Chapter8Handoff({
 
   const handleExport = (format: 'json' | 'csv' | 'md') => {
     if (!packet) return;
-    const peerName = peerBundle ? (peerBundle.summary.strategy_name ?? peerBundle.summary.strategy_id) : null;
+    const peerName = peerBundle
+      ? (peerBundle.summary.strategy_name ?? peerBundle.summary.strategy_id)
+      : null;
     const { filename, mime, content } = serializeHandoff(packet, bundle, format, peerName);
     if (typeof window !== 'undefined' && typeof Blob !== 'undefined') {
       const blob = new Blob([content], { type: mime });
@@ -288,75 +250,47 @@ export function Chapter8Handoff({
           : 'Paired Sharpe delta lies within bootstrap noise — promotion sign-off remains locked.'
       : 'Handoff comparison unavailable — promotion sign-off remains locked.';
 
+  const exportBtnClass =
+    'border border-hairline-strong bg-surface px-3 py-1.5 font-mono text-xs text-text transition-colors hover:border-text';
+
   return (
-    <div className="space-y-6" data-testid="chapter-8-handoff">
-      {/* Chapter Header & Speed-1 Narrative Lead (1 eyebrow here) */}
-      <section className="rounded-lg border border-hairline-strong bg-surface p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="eyebrow !text-text-2 !mb-0">
-            Chapter 08 · The Handoff — What changes if I sign?
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-            >
-              {promotionStatus}
-            </Badge>
-          </div>
-        </div>
-
-        <h2 className="font-display text-3xl leading-tight font-normal text-text">
-          {headline}
-        </h2>
-
-        <p className="max-w-4xl text-sm leading-relaxed text-text-2">{narrative}</p>
-
+    <div className="space-y-10" data-testid="chapter-8-handoff">
+      <ChapterLead
+        eyebrow="Chapter 08 · The Handoff — What changes if I sign?"
+        headline={headline}
+        narrative={narrative}
+        meta={
+          <StatusWord tone={deploymentApproved ? 'good' : 'warn'}>{promotionStatus}</StatusWord>
+        }
+      >
         {isPeerFixture && (
-          <div
-            role="note"
-            className="rounded-md border border-warn/50 bg-warn/15 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-text"
-          >
-            <AlertTriangle className="h-4 w-4 text-warn shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <strong className="font-semibold">
-                Peer comparison (different strategies — not a parent and child)
-              </strong>
-              <span className="block text-text-2 mt-0.5">
-                Baseline: <span className="font-mono text-text">{baselineLabel}</span> · Candidate:{' '}
-                <span className="font-mono text-text">{candidateLabel}</span> (paired moving-block
-                bootstrap seed=413). Live runs query{' '}
-                <code className="font-mono text-text">/api/backtest/{'{job_id}'}/diff-parent</code>.
-              </span>
-            </div>
+          <div role="note" className="pt-1">
+            <EditorialNote label="Peer comparison:" tone="warn">
+              Different strategies — not a parent and child. Baseline:{' '}
+              <span className="font-mono text-text">{baselineLabel}</span> · Candidate:{' '}
+              <span className="font-mono text-text">{candidateLabel}</span> (paired moving-block
+              bootstrap seed=413). Live runs query{' '}
+              <code className="font-mono text-text">/api/backtest/{'{job_id}'}/diff-parent</code>.
+            </EditorialNote>
           </div>
         )}
-      </section>
+      </ChapterLead>
 
-      {/* Signing Document: 8-col Comparison Document beside 4-col Rollback & Lineage Margin */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* 8-col Comparison Document */}
-        <div className="lg:col-span-8 space-y-5">
+      {/* Signing Document: 8-col Comparison Document beside 4-col Lineage & Rollback Margin */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8 space-y-10">
           {isLive && diffParentQuery.isLoading ? (
-            <V3Card>
-              <V3CardBody className="space-y-3 py-6">
-                <Skeleton className="h-6 w-1/2" />
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-20 w-full" />
-              </V3CardBody>
-            </V3Card>
+            <div className="border-t border-hairline pt-5 space-y-3">
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
           ) : isNoParent404 ? (
-            <V3Card>
-              <V3CardHead className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <GitCompare className="h-4 w-4 text-text-2" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-text">No parent run</h3>
-                </div>
-                <Badge variant="outline" className="font-mono text-[10px] text-text-2">
-                  HTTP 404
-                </Badge>
-              </V3CardHead>
-              <V3CardBody className="space-y-2 text-xs text-text-2">
+            <EditorialExhibit
+              title="No parent run"
+              actions={<StatusWord tone="muted">HTTP 404</StatusWord>}
+            >
+              <div className="space-y-2 text-xs leading-relaxed text-text-2">
                 <p>
                   The backend returned <span className="font-mono text-text">404</span> for{' '}
                   <code className="font-mono text-text">
@@ -369,72 +303,59 @@ export function Chapter8Handoff({
                   <code className="font-mono text-text">parent_run_id</code> attached to generate a
                   paired comparison packet.
                 </p>
-              </V3CardBody>
-            </V3Card>
+              </div>
+            </EditorialExhibit>
           ) : isLive && diffParentQuery.isError ? (
-            <V3Card>
-              <V3CardHead>
-                <h3 className="text-sm font-semibold text-alert">
-                  Unable to load parent diff packet
-                </h3>
-              </V3CardHead>
-              <V3CardBody className="text-xs text-text-2">
+            <EditorialExhibit
+              title="Unable to load parent diff packet"
+              actions={<StatusWord tone="bad">Request failed</StatusWord>}
+            >
+              <p className="text-xs leading-relaxed text-text-2">
                 {diffParentQuery.error instanceof Error
                   ? diffParentQuery.error.message
                   : 'Unexpected API error fetching diff-parent.'}
-              </V3CardBody>
-            </V3Card>
+              </p>
+            </EditorialExhibit>
           ) : !packet ? (
-            <V3Card>
-              <V3CardHead>
-                <h3 className="text-sm font-semibold text-text">No comparison packet loaded</h3>
-              </V3CardHead>
-              <V3CardBody className="text-xs text-text-2">
+            <EditorialExhibit title="No comparison packet loaded">
+              <p className="text-xs leading-relaxed text-text-2">
                 Provide a peer bundle in Fixture Preview mode or link a parent job in Live API mode
                 to inspect metric deltas, trade diffs, and gate flips.
-              </V3CardBody>
-            </V3Card>
+              </p>
+            </EditorialExhibit>
           ) : (
             <>
               {/* Metric Deltas Table + Paired Comparison Chart */}
-              <V3Card>
-                <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-text">
-                      Metric deltas — aligned OOS bootstrap versus mean CPCV paths
-                    </h3>
-                    <p className="text-xs text-text-2 mt-0.5">
-                      OOS Aligned Sharpe (MBB 95% CI) and Mean CPCV Path Sharpe (point delta) are
-                      reported as two separate rows and never merged.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={`font-mono text-[10px] ${
+              <EditorialExhibit
+                title="Metric deltas — aligned OOS bootstrap versus mean CPCV paths"
+                subtitle="OOS Aligned Sharpe (MBB 95% CI) and Mean CPCV Path Sharpe (point delta) are reported as two separate rows and never merged."
+                actions={
+                  <>
+                    <StatusWord
+                      tone={
                         !alignedCiEvaluated
-                          ? 'border-hairline-strong bg-surface-2 text-text-2'
+                          ? 'muted'
                           : packet.distinguishable
-                            ? 'border-mint-2/50 bg-mint/10 text-mint-2'
-                            : 'border-hairline-strong bg-surface-2 text-text-2'
-                      }`}
+                            ? 'good'
+                            : 'muted'
+                      }
                     >
                       {!alignedCiEvaluated
                         ? 'Not evaluated'
                         : packet.distinguishable
                           ? 'Distinguishable'
                           : 'Within bootstrap noise'}
-                    </Badge>
-                    <LensChip
+                    </StatusWord>
+                    <LensLink
                       lensId="ch8.delta_packet"
                       label="YELLOW · T1"
                       lensOn={lensOn}
                       onInspect={onInspectLens}
                     />
-                  </div>
-                </V3CardHead>
-
-                <V3CardBody className="space-y-4">
+                  </>
+                }
+              >
+                <div className="space-y-6">
                   {/* Mandatory always-visible Metric Deltas Table */}
                   <div className="overflow-x-auto">
                     <table
@@ -442,17 +363,17 @@ export function Chapter8Handoff({
                       data-testid="ch8-metric-deltas-table"
                     >
                       <thead>
-                        <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                          <th className="py-2 pr-3">Metric</th>
-                          <th className="py-2 pr-3 text-right">Baseline</th>
-                          <th className="py-2 pr-3 text-right">Candidate</th>
-                          <th className="py-2 pr-3 text-right">Delta</th>
-                          <th className="py-2 pr-3">95% CI</th>
-                          <th className="py-2 pr-3 text-right">Obs (n)</th>
-                          <th className="py-2">Status</th>
+                        <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                          <th className="py-2 pr-3 font-normal">Metric</th>
+                          <th className="py-2 pr-3 text-right font-normal">Baseline</th>
+                          <th className="py-2 pr-3 text-right font-normal">Candidate</th>
+                          <th className="py-2 pr-3 text-right font-normal">Delta</th>
+                          <th className="py-2 pr-3 font-normal">95% CI</th>
+                          <th className="py-2 pr-3 text-right font-normal">Obs (n)</th>
+                          <th className="py-2 font-normal">Status</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="divide-y divide-hairline">
                         {packet.metric_deltas.map((m) => {
                           const label = renderMetricDeltaLabel(m);
                           const deltaFormatted =
@@ -460,23 +381,23 @@ export function Chapter8Handoff({
                               ? `${m.delta > 0 ? '+' : ''}${m.delta.toFixed(3)}`
                               : '—';
                           return (
-                            <tr key={m.metric_name} className="border-b border-hairline">
+                            <tr key={m.metric_name}>
                               <td className="py-2.5 pr-3">
                                 <div className="font-medium text-text">{label}</div>
                                 {m.note && (
                                   <div className="text-[11px] text-text-2 mt-0.5">{m.note}</div>
                                 )}
                               </td>
-                              <td className="py-2.5 pr-3 text-right font-mono text-text-2 numeric-data">
+                              <td className="py-2.5 pr-3 text-right font-mono text-text-2 tabular-nums">
                                 {fmtNum(m.baseline, 3)}
                               </td>
-                              <td className="py-2.5 pr-3 text-right font-mono text-text numeric-data">
+                              <td className="py-2.5 pr-3 text-right font-mono text-text tabular-nums">
                                 {fmtNum(m.candidate, 3)}
                               </td>
                               <td
-                                className={`py-2.5 pr-3 text-right font-mono font-semibold numeric-data ${
+                                className={`py-2.5 pr-3 text-right font-mono font-semibold tabular-nums ${
                                   (m.delta ?? 0) > 0
-                                    ? 'text-mint-2'
+                                    ? 'text-mint'
                                     : (m.delta ?? 0) < 0
                                       ? 'text-alert'
                                       : 'text-text'
@@ -484,20 +405,30 @@ export function Chapter8Handoff({
                               >
                                 {deltaFormatted}
                               </td>
-                              <td className="py-2.5 pr-3 font-mono text-text-2 numeric-data">
+                              <td className="py-2.5 pr-3 font-mono text-text-2 tabular-nums">
                                 {m.delta_ci95
                                   ? `[${m.delta_ci95[0].toFixed(3)}, ${m.delta_ci95[1].toFixed(3)}]`
                                   : '—'}
                               </td>
-                              <td className="py-2.5 pr-3 text-right font-mono text-text-2 numeric-data">
+                              <td className="py-2.5 pr-3 text-right font-mono text-text-2 tabular-nums">
                                 {m.n_aligned_obs.toLocaleString()}
                               </td>
-                              <td className="py-2.5 font-mono text-[11px] text-text-2">
-                                {m.delta_ci95 == null
-                                  ? 'Point delta'
-                                  : m.distinguishable
-                                    ? 'Excludes 0'
-                                    : 'Crosses 0'}
+                              <td className="py-2.5">
+                                <StatusWord
+                                  tone={
+                                    m.delta_ci95 == null
+                                      ? 'muted'
+                                      : m.distinguishable
+                                        ? 'good'
+                                        : 'muted'
+                                  }
+                                >
+                                  {m.delta_ci95 == null
+                                    ? 'Point delta'
+                                    : m.distinguishable
+                                      ? 'Excludes 0'
+                                      : 'Crosses 0'}
+                                </StatusWord>
                               </td>
                             </tr>
                           );
@@ -507,53 +438,44 @@ export function Chapter8Handoff({
                   </div>
 
                   {/* Paired Sharpe visual bar comparison with View-as-table toggle */}
-                  <div className="rounded-md border border-hairline bg-surface-2/25 p-3 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-medium text-text">
+                  <div className="border-t border-hairline pt-4 space-y-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
                         Baseline vs. Candidate Sharpe Comparison
                       </span>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
+                      <ToggleTextButton
+                        active={showMetricChartTable}
                         onClick={() => setShowMetricChartTable((prev) => !prev)}
-                        aria-pressed={showMetricChartTable}
                       >
-                        {showMetricChartTable ? (
-                          <>
-                            <BarChart3 className="h-3 w-3" aria-hidden="true" />
-                            View as chart
-                          </>
-                        ) : (
-                          <>
-                            <TableIcon className="h-3 w-3" aria-hidden="true" />
-                            View as table
-                          </>
-                        )}
-                      </Button>
+                        {showMetricChartTable ? 'View as chart' : 'View as table'}
+                      </ToggleTextButton>
                     </div>
 
                     {showMetricChartTable ? (
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                              <th className="py-1.5 pr-3">Metric</th>
-                              <th className="py-1.5 pr-3 text-right">{baselineLabel}</th>
-                              <th className="py-1.5 pr-3 text-right">{candidateLabel}</th>
-                              <th className="py-1.5">Interval</th>
+                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                              <th className="py-1.5 pr-3 font-normal">Metric</th>
+                              <th className="py-1.5 pr-3 text-right font-normal">
+                                {baselineLabel}
+                              </th>
+                              <th className="py-1.5 pr-3 text-right font-normal">
+                                {candidateLabel}
+                              </th>
+                              <th className="py-1.5 font-normal">Interval</th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="divide-y divide-hairline">
                             {metricChartData.map((row) => (
-                              <tr key={row.metric} className="border-b border-hairline">
+                              <tr key={row.metric}>
                                 <td className="py-1.5 pr-3 text-text">{row.metric}</td>
-                                <td className="py-1.5 pr-3 text-right font-mono text-text-2 numeric-data">
+                                <td className="py-1.5 pr-3 text-right font-mono text-text-2 tabular-nums">
                                   {row.baseline != null && Number.isFinite(row.baseline)
                                     ? row.baseline.toFixed(3)
                                     : '—'}
                                 </td>
-                                <td className="py-1.5 pr-3 text-right font-mono text-text numeric-data">
+                                <td className="py-1.5 pr-3 text-right font-mono text-text tabular-nums">
                                   {row.candidate != null && Number.isFinite(row.candidate)
                                     ? row.candidate.toFixed(3)
                                     : '—'}
@@ -650,7 +572,7 @@ export function Chapter8Handoff({
                       </div>
                     )}
 
-                    <p className="text-[11px] font-mono text-text-2">
+                    <p className="text-[11px] font-mono text-text-2 tabular-nums">
                       n ={' '}
                       {packet.metric_deltas
                         .find((m) => m.metric_name === 'aligned_sharpe')
@@ -662,115 +584,96 @@ export function Chapter8Handoff({
                       ; Mean CPCV Path Sharpe shows point delta only (interval not available).
                     </p>
                   </div>
-                </V3CardBody>
-              </V3Card>
+                </div>
+              </EditorialExhibit>
 
               {/* Trade Diff Summary */}
-              <V3Card>
-                <V3CardHead>
-                  <div>
-                    <h3 className="text-sm font-semibold text-text">
-                      Trade diff summary (matched on ticker, side, entry date)
-                    </h3>
-                    <p className="text-xs text-text-2 mt-0.5">
-                      Nullable fields render &ldquo;—&rdquo; explicitly rather than zero when legacy
-                      runs omit cost tiers or exit reasons.
-                    </p>
+              <EditorialExhibit
+                title="Trade diff summary (matched on ticker, side, entry date)"
+                subtitle="Nullable fields render “—” explicitly rather than zero when legacy runs omit cost tiers or exit reasons."
+              >
+                <div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline">
+                    <DiffTile
+                      label="Baseline → Candidate"
+                      value={`${packet.trade_diff.baseline_trade_count} → ${packet.trade_diff.candidate_trade_count}`}
+                      sub={`Δ ${
+                        packet.trade_diff.candidate_trade_count -
+                          packet.trade_diff.baseline_trade_count >=
+                        0
+                          ? '+'
+                          : ''
+                      }${
+                        packet.trade_diff.candidate_trade_count -
+                        packet.trade_diff.baseline_trade_count
+                      } trades`}
+                    />
+                    <DiffTile
+                      label="Matched / Added / Removed"
+                      value={`${packet.trade_diff.matched_trades} / +${packet.trade_diff.added_trades} / -${packet.trade_diff.removed_trades}`}
+                      sub="Key: (ticker, side, entry_date)"
+                    />
+                    <DiffTile
+                      label="Net P&L Delta"
+                      value={fmtUsd(packet.trade_diff.net_pnl_delta_usd, true)}
+                      valueClass={
+                        packet.trade_diff.net_pnl_delta_usd >= 0 ? 'text-mint' : 'text-alert'
+                      }
+                      sub={`Mean hold Δ ${packet.trade_diff.mean_hold_bars_delta.toFixed(2)} bars`}
+                    />
+                    <DiffTile
+                      label="Total Cost Delta"
+                      value={
+                        packet.trade_diff.total_cost_delta_usd != null
+                          ? fmtUsd(packet.trade_diff.total_cost_delta_usd, true)
+                          : '—'
+                      }
+                      sub={
+                        packet.trade_diff.total_cost_delta_usd == null
+                          ? 'Legacy run lacks field'
+                          : 'Tier 0–2 + borrow delta'
+                      }
+                    />
                   </div>
-                </V3CardHead>
-                <V3CardBody className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <DiffTile
-                    label="Baseline → Candidate"
-                    value={`${packet.trade_diff.baseline_trade_count} → ${packet.trade_diff.candidate_trade_count}`}
-                    sub={`Δ ${
-                      packet.trade_diff.candidate_trade_count -
-                        packet.trade_diff.baseline_trade_count >=
-                      0
-                        ? '+'
-                        : ''
-                    }${
-                      packet.trade_diff.candidate_trade_count -
-                      packet.trade_diff.baseline_trade_count
-                    } trades`}
-                  />
-                  <DiffTile
-                    label="Matched / Added / Removed"
-                    value={`${packet.trade_diff.matched_trades} / +${packet.trade_diff.added_trades} / -${packet.trade_diff.removed_trades}`}
-                    sub="Key: (ticker, side, entry_date)"
-                  />
-                  <DiffTile
-                    label="Net P&L Delta"
-                    value={fmtUsd(packet.trade_diff.net_pnl_delta_usd, true)}
-                    valueClass={
-                      packet.trade_diff.net_pnl_delta_usd >= 0 ? 'text-mint-2' : 'text-alert'
-                    }
-                    sub={`Mean hold Δ ${packet.trade_diff.mean_hold_bars_delta.toFixed(2)} bars`}
-                  />
-                  <DiffTile
-                    label="Total Cost Delta"
-                    value={
-                      packet.trade_diff.total_cost_delta_usd != null
-                        ? fmtUsd(packet.trade_diff.total_cost_delta_usd, true)
-                        : '—'
-                    }
-                    sub={
-                      packet.trade_diff.total_cost_delta_usd == null
-                        ? 'Legacy run lacks field'
-                        : 'Tier 0–2 + borrow delta'
-                    }
-                  />
-                  <div className="col-span-2 sm:col-span-4 rounded-md border border-hairline bg-surface-2/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-[11px] uppercase text-text-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline py-2.5 text-xs">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-text-2">
                       Exit Reason Changes (Matched Trades)
                     </span>
-                    <span className="font-mono text-text numeric-data">
+                    <span className="font-mono text-text tabular-nums">
                       {packet.trade_diff.exit_reason_changes != null
                         ? String(packet.trade_diff.exit_reason_changes)
                         : '— · Legacy run lacks field (or 0 matched trades)'}
                     </span>
                   </div>
-                </V3CardBody>
-              </V3Card>
+                </div>
+              </EditorialExhibit>
 
               {/* Gate Flips & Passport Diff */}
-              <V3Card>
-                <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-text">
-                      Gate flips & passport field diff
-                    </h3>
-                    <p className="text-xs text-text-2 mt-0.5">
-                      {flippedGates.length} check{flippedGates.length === 1 ? '' : 's'} flipped
-                      direction; {unchangedGateCount} unchanged.
-                    </p>
-                  </div>
-                </V3CardHead>
-
-                <V3CardBody className="space-y-4">
+              <EditorialExhibit
+                title="Gate flips & passport field diff"
+                subtitle={`${flippedGates.length} check${flippedGates.length === 1 ? '' : 's'} flipped direction; ${unchangedGateCount} unchanged.`}
+              >
+                <div className="space-y-6">
                   {/* Gate Flips */}
-                  <div className="space-y-2">
-                    <div className="font-mono text-[11px] uppercase tracking-wider text-text-2">
-                      Evidence & Promotion Gate Flips
+                  <div className="space-y-2.5">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                      Evidence &amp; Promotion Gate Flips
                     </div>
                     {flippedGates.length === 0 ? (
                       <p className="text-xs text-text-2">
                         No evidence checks or promotion gates changed pass/fail status.
                       </p>
                     ) : (
-                      <div className="space-y-2">
+                      <div className="border-y border-hairline divide-y divide-hairline">
                         {flippedGates.map((g) => {
                           const isFailFlip = g.direction === 'flipped_fail';
                           return (
                             <div
                               key={g.gate_name}
-                              className={`rounded-md border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-                                isFailFlip
-                                  ? 'border-alert/40 bg-alert/10'
-                                  : 'border-mint-2/45 bg-mint/10'
-                              }`}
+                              className="py-2.5 flex flex-wrap items-baseline justify-between gap-2"
                             >
                               <div className="space-y-0.5">
-                                <div className="text-xs font-semibold text-text">
+                                <div className="text-xs font-medium text-text">
                                   {gateLabelById.get(g.gate_name) ?? g.gate_name}{' '}
                                   <span className="font-mono text-[11px] text-text-2">
                                     ({g.gate_name})
@@ -781,16 +684,9 @@ export function Chapter8Handoff({
                                   Candidate: {String(g.candidate_passed ?? 'Not evaluated')}
                                 </div>
                               </div>
-                              <Badge
-                                variant="outline"
-                                className={`font-mono text-[10px] ${
-                                  isFailFlip
-                                    ? 'border-alert/50 text-alert'
-                                    : 'border-mint-2/50 text-mint-2'
-                                }`}
-                              >
+                              <StatusWord tone={isFailFlip ? 'bad' : 'good'}>
                                 {g.direction}
-                              </Badge>
+                              </StatusWord>
                             </div>
                           );
                         })}
@@ -798,38 +694,37 @@ export function Chapter8Handoff({
                     )}
 
                     {hasSensitivityFlip && (
-                      <p className="rounded border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-text">
-                        <strong className="font-semibold">Sensitivity caveat:</strong>{' '}
+                      <EditorialNote label="Sensitivity caveat:" tone="warn">
                         {isPeerFixture
                           ? 'Connors flips ev_sensitivity to fail because rsi_entry_threshold is fragile, whereas Donchian’s pass leans on an inert exit_band_atr axis (5 distinct values in 25 grid cells).'
                           : 'A sensitivity check flip can reflect either genuine parameter fragility or an inert grid axis on the baseline; verify both grids in Chapter 4.'}
-                      </p>
+                      </EditorialNote>
                     )}
                   </div>
 
                   {/* Parameter Diffs */}
                   {paramDiffEntries.length > 0 && (
-                    <div className="space-y-2 border-t border-hairline pt-3">
-                      <div className="font-mono text-[11px] uppercase tracking-wider text-text-2">
+                    <div className="space-y-2 border-t border-hairline pt-4">
+                      <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
                         Strategy Parameter Diffs
                       </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                              <th className="py-1.5 pr-3">Parameter</th>
-                              <th className="py-1.5 pr-3">Baseline</th>
-                              <th className="py-1.5">Candidate</th>
+                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                              <th className="py-1.5 pr-3 font-normal">Parameter</th>
+                              <th className="py-1.5 pr-3 font-normal">Baseline</th>
+                              <th className="py-1.5 font-normal">Candidate</th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="divide-y divide-hairline font-mono tabular-nums">
                             {paramDiffEntries.map(([key, diff]) => (
-                              <tr key={key} className="border-b border-hairline">
-                                <td className="py-1.5 pr-3 font-mono text-text">{key}</td>
-                                <td className="py-1.5 pr-3 font-mono text-text-2">
+                              <tr key={key}>
+                                <td className="py-1.5 pr-3 text-text">{key}</td>
+                                <td className="py-1.5 pr-3 text-text-2">
                                   {formatDiffValue(diff.baseline)}
                                 </td>
-                                <td className="py-1.5 font-mono text-text">
+                                <td className="py-1.5 text-text">
                                   {formatDiffValue(diff.candidate)}
                                 </td>
                               </tr>
@@ -841,21 +736,20 @@ export function Chapter8Handoff({
                   )}
 
                   {/* Passport Diff */}
-                  <div className="space-y-2 border-t border-hairline pt-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] uppercase tracking-wider text-text-2">
+                  <div className="space-y-2 border-t border-hairline pt-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
                         Passport Snapshot Diff ({passportDiffEntries.length} changed fields)
                       </span>
                       {viewMode !== 'evidence' && passportDiffEntries.length > 8 && (
-                        <button
-                          type="button"
+                        <ToggleTextButton
+                          active={expandAllPassportDiffs}
                           onClick={() => setExpandAllPassportDiffs((prev) => !prev)}
-                          className="font-mono text-[11px] text-mint-2 hover:underline underline-offset-4"
                         >
                           {expandAllPassportDiffs
                             ? 'Show fewer'
                             : `Show all ${passportDiffEntries.length}`}
-                        </button>
+                        </ToggleTextButton>
                       )}
                     </div>
                     {passportDiffEntries.length === 0 ? (
@@ -864,20 +758,20 @@ export function Chapter8Handoff({
                       <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                              <th className="py-1.5 pr-3">Field</th>
-                              <th className="py-1.5 pr-3">Baseline</th>
-                              <th className="py-1.5">Candidate</th>
+                            <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                              <th className="py-1.5 pr-3 font-normal">Field</th>
+                              <th className="py-1.5 pr-3 font-normal">Baseline</th>
+                              <th className="py-1.5 font-normal">Candidate</th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="divide-y divide-hairline font-mono">
                             {visiblePassportDiffs.map(([field, diff]) => (
-                              <tr key={field} className="border-b border-hairline">
-                                <td className="py-1.5 pr-3 font-mono text-text">{field}</td>
-                                <td className="py-1.5 pr-3 font-mono text-text-2 break-all">
+                              <tr key={field}>
+                                <td className="py-1.5 pr-3 text-text">{field}</td>
+                                <td className="py-1.5 pr-3 text-text-2 break-all">
                                   {formatDiffValue(diff.baseline)}
                                 </td>
-                                <td className="py-1.5 font-mono text-text break-all">
+                                <td className="py-1.5 text-text break-all">
                                   {formatDiffValue(diff.candidate)}
                                 </td>
                               </tr>
@@ -887,223 +781,175 @@ export function Chapter8Handoff({
                       </div>
                     )}
                   </div>
-                </V3CardBody>
-              </V3Card>
+                </div>
+              </EditorialExhibit>
 
               {/* Working Client-Side Exports */}
-              <V3Card>
-                <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold text-text">
-                      Export auditable handoff packet
-                    </h3>
-                    <p className="text-xs text-text-2 mt-0.5">
-                      Includes provenance, job &amp; passport IDs, bootstrap seed (413), and v8
-                      caveats; CSV escapes formula prefixes (RFC 4180).
-                    </p>
-                  </div>
-                </V3CardHead>
-                <V3CardBody className="space-y-3">
+              <EditorialExhibit
+                title="Export auditable handoff packet"
+                subtitle="Includes provenance, job & passport IDs, bootstrap seed (413), and v8 caveats; CSV escapes formula prefixes (RFC 4180)."
+              >
+                <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
+                      className={exportBtnClass}
                       onClick={() => handleExport('json')}
                     >
-                      <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
                       Export JSON
-                    </Button>
-                    <Button
+                    </button>
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
+                      className={exportBtnClass}
                       onClick={() => handleExport('csv')}
                     >
-                      <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
                       Export CSV
-                    </Button>
-                    <Button
+                    </button>
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
+                      className={exportBtnClass}
                       onClick={() => handleExport('md')}
                     >
-                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                       Export Markdown
-                    </Button>
+                    </button>
                   </div>
 
                   {exportStatus && (
-                    <div
-                      role="status"
-                      className="rounded border border-mint-2/40 bg-mint/10 px-3 py-1.5 font-mono text-[11px] text-mint-2"
-                    >
+                    <p role="status" className="font-mono text-[11px] text-mint">
                       {exportStatus}
-                    </div>
+                    </p>
                   )}
-                </V3CardBody>
-              </V3Card>
+                </div>
+              </EditorialExhibit>
             </>
           )}
         </div>
 
         {/* 4-col Rollback & Lineage Margin */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-6 space-y-4">
-          <V3Card>
-            <V3CardHead className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <GitBranch className="h-4 w-4 text-text-2" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-text">Lineage & rollback margin</h3>
-              </div>
-              <Badge variant="outline" className="font-mono text-[10px] text-text-2">
-                v{p?.passport_version ?? 1}
-              </Badge>
-            </V3CardHead>
-            <V3CardBody className="space-y-3.5">
-              {/* Parent Passport / Rollback Target */}
-              <div className="rounded-md border border-hairline-strong bg-surface-2/40 p-3 space-y-1">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-                  Rollback Target (parent_passport_id)
-                </div>
-                {p?.parent_passport_id ? (
-                  <div className="font-mono text-xs text-text break-all">
-                    {p.parent_passport_id}
-                  </div>
-                ) : (
-                  <div className="text-xs font-medium text-text">
-                    Root passport v1 — no rollback target
-                  </div>
-                )}
-              </div>
+        <aside className="lg:col-span-4 lg:sticky lg:top-6 border-t border-hairline pt-5 space-y-5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-[22px] leading-[1.25] font-normal tracking-[-0.012em] text-text">
+              Lineage &amp; rollback margin
+            </h3>
+            <span className="font-mono text-[11px] text-text-2">
+              v{p?.passport_version ?? 1}
+            </span>
+          </div>
 
-              <dl className="space-y-2 font-mono text-[11px]">
-                <LineageRow
-                  label="Baseline Job ID"
-                  value={packet?.baseline_job_id ?? '—'}
-                />
-                <LineageRow
-                  label="Candidate Job ID"
-                  value={packet?.candidate_job_id ?? bundle.summary.job_id}
-                />
-                <LineageRow
-                  label="Baseline Passport ID"
-                  value={packet?.baseline_passport_id ?? '—'}
-                />
-                <LineageRow
-                  label="Candidate Passport ID"
-                  value={packet?.candidate_passport_id ?? p?.passport_id ?? '—'}
-                />
-                <LineageRow label="packet_hash" value={packet?.packet_hash ?? '—'} />
-                <LineageRow label="generated_at" value={packet?.generated_at ?? '—'} />
-                {viewMode === 'evidence' && (
-                  <LineageRow label="data_hash" value={p?.data_hash ?? '—'} />
-                )}
-              </dl>
+          {/* Parent Passport / Rollback Target */}
+          <div className="border-y border-hairline py-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+              Rollback Target (parent_passport_id)
+            </div>
+            {p?.parent_passport_id ? (
+              <div className="font-mono text-xs text-text break-all">{p.parent_passport_id}</div>
+            ) : (
+              <div className="text-xs font-medium text-text">
+                Root passport v1 — no rollback target
+              </div>
+            )}
+          </div>
 
-              {packet?.bot_impact && (
-                <div className="border-t border-hairline pt-3 space-y-1.5">
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-                    Bot Impact Summary
-                  </div>
-                  <p className="text-xs leading-relaxed text-text-2">
-                    {packet.bot_impact.summary}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 pt-1 font-mono text-[10px]">
-                    <Badge variant="outline" className="text-text-2">
-                      swap={String(packet.bot_impact.requires_passport_swap)}
-                    </Badge>
-                    <Badge variant="outline" className="text-text-2">
-                      approval_changed={String(packet.bot_impact.deployment_approval_changed)}
-                    </Badge>
-                    <Badge variant="outline" className="text-text-2">
-                      sizing_delta={packet.bot_impact.sizing_scale_delta_pct ?? '—'}
-                    </Badge>
-                  </div>
-                </div>
-              )}
-            </V3CardBody>
-          </V3Card>
+          <dl className="divide-y divide-hairline font-mono text-[11px]">
+            <LineageRow label="Baseline Job ID" value={packet?.baseline_job_id ?? '—'} />
+            <LineageRow
+              label="Candidate Job ID"
+              value={packet?.candidate_job_id ?? bundle.summary.job_id}
+            />
+            <LineageRow label="Baseline Passport ID" value={packet?.baseline_passport_id ?? '—'} />
+            <LineageRow
+              label="Candidate Passport ID"
+              value={packet?.candidate_passport_id ?? p?.passport_id ?? '—'}
+            />
+            <LineageRow label="packet_hash" value={packet?.packet_hash ?? '—'} />
+            <LineageRow label="generated_at" value={packet?.generated_at ?? '—'} />
+            {viewMode === 'evidence' && (
+              <LineageRow label="data_hash" value={p?.data_hash ?? '—'} />
+            )}
+          </dl>
+
+          {packet?.bot_impact && (
+            <div className="border-t border-hairline pt-4 space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                Bot Impact Summary
+              </div>
+              <p className="text-xs leading-relaxed text-text-2">{packet.bot_impact.summary}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-text-2">
+                <span>
+                  swap=<span className="text-text">{String(packet.bot_impact.requires_passport_swap)}</span>
+                </span>
+                <span>
+                  approval_changed=
+                  <span className="text-text">
+                    {String(packet.bot_impact.deployment_approval_changed)}
+                  </span>
+                </span>
+                <span>
+                  sizing_delta=
+                  <span className="text-text">
+                    {packet.bot_impact.sizing_scale_delta_pct ?? '—'}
+                  </span>
+                </span>
+              </div>
+            </div>
+          )}
         </aside>
       </div>
 
-      {/* Full-Width 9 Promotion Gates Sign-Off Strip at Bottom (1 eyebrow allowed here) */}
-      <V3Card>
-        <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow !text-text-2">Promotion Sign-Off</div>
-            <h3 className="font-display text-2xl font-normal text-text">
-              {V8_RELABELS.gatesSeparation}
-            </h3>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-            >
-              {promotionStatus}
-            </Badge>
-            <LensChip
+      {/* Full-Width 9 Promotion Gates Sign-Off Strip */}
+      <EditorialExhibit
+        title={V8_RELABELS.gatesSeparation}
+        subtitle="Promotion sign-off requires all deployment gates to pass and leg-2 replay approval."
+        actions={
+          <>
+            <StatusWord tone={deploymentApproved ? 'good' : 'warn'}>{promotionStatus}</StatusWord>
+            <LensLink
               lensId="ch8.signoff"
               label="AMBER · T2"
-              tone="amber"
               lensOn={lensOn}
               onInspect={onInspectLens}
             />
-          </div>
-        </V3CardHead>
-
-        <V3CardBody className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {promotionGates.map((gate) => (
-              <div
-                key={gate.id}
-                className="rounded-md border border-hairline-strong bg-surface-2/30 p-3 flex flex-col justify-between gap-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 min-w-0">
-                    {gate.passed === true ? (
-                      <CheckCircle2
-                        className="h-4 w-4 text-mint-2 shrink-0 mt-0.5"
-                        aria-label="Pass"
-                      />
-                    ) : gate.passed === false ? (
-                      <XCircle
-                        className="h-4 w-4 text-alert shrink-0 mt-0.5"
-                        aria-label="Fail"
-                      />
-                    ) : (
-                      <MinusCircle
-                        className="h-4 w-4 text-text-2 shrink-0 mt-0.5"
-                        aria-label="Not evaluated"
-                      />
+          </>
+        }
+      >
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-hairline border-y border-hairline">
+            {promotionGates.map((gate) => {
+              const statusLabel =
+                gate.passed === true ? 'Pass' : gate.passed === false ? 'Fail' : 'Not evaluated';
+              const statusTone =
+                gate.passed === true ? 'good' : gate.passed === false ? 'bad' : 'muted';
+              const showValue = gate.displayValue !== statusLabel;
+              return (
+                <div
+                  key={gate.id}
+                  className="bg-surface p-4 flex flex-col justify-between gap-2"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-medium text-text">{gate.label}</span>
+                      <StatusWord tone={statusTone}>{statusLabel}</StatusWord>
+                    </div>
+                    {showValue && (
+                      <div className="font-mono text-[11px] tabular-nums text-text-2">
+                        {gate.displayValue}
+                      </div>
                     )}
-                    <span className="text-xs font-medium text-text">{gate.label}</span>
                   </div>
-                  <span
-                    className={`font-mono text-[11px] shrink-0 ${
-                      gate.passed === true
-                        ? 'text-mint-2'
-                        : gate.passed === false
-                          ? 'text-alert'
-                          : 'text-text-2'
-                    }`}
-                  >
-                    {gate.displayValue}
-                  </span>
+                  <p className="text-[11px] text-text-2 leading-relaxed">{gate.detail}</p>
                 </div>
-                <p className="text-[11px] text-text-2 leading-relaxed">{gate.detail}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Explicit Disabled Sign & Approve Footer */}
-          <div className="border-t border-hairline-strong pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-1">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-text">
-                <Lock className="h-3.5 w-3.5 text-alert" aria-hidden="true" />
-                Live deployment sign-off locked
-              </div>
+              <StatusWord tone={deploymentApproved ? 'good' : 'bad'}>
+                {deploymentApproved
+                  ? 'Live deployment sign-off eligible'
+                  : 'Live deployment sign-off locked'}
+              </StatusWord>
               <p id="ch8-signoff-reason" className="font-mono text-[11px] text-text-2">
                 {deploymentApproved
                   ? 'deployment_approved=true — passport eligible for live routing.'
@@ -1115,18 +961,17 @@ export function Chapter8Handoff({
               </p>
             </div>
 
-            <Button
+            <button
               type="button"
               disabled={!deploymentApproved}
               aria-describedby="ch8-signoff-reason"
-              className="shrink-0"
+              className="shrink-0 border border-hairline-strong bg-surface px-4 py-2 font-mono text-xs font-medium text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               Sign &amp; Approve
-            </Button>
+            </button>
           </div>
-        </V3CardBody>
-      </V3Card>
+        </div>
+      </EditorialExhibit>
     </div>
   );
 }
@@ -1143,9 +988,9 @@ function DiffTile({
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-md border border-hairline bg-surface-2/35 p-3">
-      <div className="font-mono text-[10px] uppercase text-text-2">{label}</div>
-      <div className={`mt-1 font-mono text-sm font-semibold numeric-data ${valueClass}`}>
+    <div className="bg-surface p-3.5">
+      <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">{label}</div>
+      <div className={`mt-1 font-mono text-sm font-medium tabular-nums ${valueClass}`}>
         {value}
       </div>
       <div className="mt-0.5 text-[11px] text-text-2">{sub}</div>
@@ -1155,8 +1000,8 @@ function DiffTile({
 
 function LineageRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded border border-hairline bg-bg/40 px-2.5 py-2">
-      <dt className="text-[10px] uppercase text-text-2">{label}</dt>
+    <div className="py-2">
+      <dt className="text-[10px] uppercase tracking-[0.04em] text-text-2">{label}</dt>
       <dd className="mt-0.5 text-[11px] text-text break-all">{value}</dd>
     </div>
   );

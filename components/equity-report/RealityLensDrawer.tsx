@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck, AlertTriangle, Info, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   Sheet,
   SheetContent,
@@ -8,12 +8,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   REALITY_LENS_ENTRIES,
   REALITY_LENS_LEVEL_META,
 } from '@/lib/realityLens';
+import {
+  EditorialNote,
+  StatusWord,
+  type StatusTone,
+} from '@/components/equity-report/EditorialPrimitives';
 import type { RealityLensEntry, ReportChapterId } from '@/types/equityReport';
 
 interface RealityLensDrawerProps {
@@ -22,6 +26,13 @@ interface RealityLensDrawerProps {
   selectedEntryId: string | null;
   activeChapter: ReportChapterId;
   onSelectEntry: (entryId: string) => void;
+  paperTheme?: 'paper' | 'charcoal';
+}
+
+function levelToTone(level: RealityLensEntry['level']): StatusTone {
+  if (level === 'GREEN') return 'good';
+  if (level === 'AMBER') return 'warn';
+  return 'muted';
 }
 
 export function RealityLensDrawer({
@@ -30,6 +41,7 @@ export function RealityLensDrawer({
   selectedEntryId,
   activeChapter,
   onSelectEntry,
+  paperTheme = 'paper',
 }: RealityLensDrawerProps) {
   const allEntries = Object.values(REALITY_LENS_ENTRIES);
   const activeEntry: RealityLensEntry | null =
@@ -51,17 +63,18 @@ export function RealityLensDrawer({
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full sm:max-w-md overflow-y-auto border-hairline-strong bg-surface text-text"
+        data-er-theme={paperTheme}
+        className="er-paper w-full sm:max-w-md overflow-y-auto border-hairline-strong bg-surface text-text px-6"
       >
-        <SheetHeader className="border-b border-hairline pb-4">
+        <SheetHeader className="border-b border-hairline pb-4 px-0">
           <div className="flex items-center justify-between gap-2">
-            <SheetTitle className="font-display text-2xl font-normal tracking-tight">
+            <SheetTitle className="font-display text-2xl font-normal tracking-tight text-text">
               Reality Lens Inspector
             </SheetTitle>
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7 text-text-2"
+              className="h-7 w-7 text-text-2 hover:text-text"
               onClick={() => onOpenChange(false)}
               aria-label="Close Reality Lens inspector"
             >
@@ -69,65 +82,44 @@ export function RealityLensDrawer({
             </Button>
           </div>
           <SheetDescription className="text-xs text-text-2">
-            Provenance, precision tier, and honest caveats for every surface widget.
-            Off by default so narrative copy stays uncluttered.
+            Provenance, precision tier, and caveats for every report widget.
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 py-4">
+        <div className="space-y-6 py-5">
           {activeEntry && levelMeta && (
-            <section className="rounded-lg border border-hairline-strong bg-surface-2/60 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-                  {activeEntry.id}
+            <section className="space-y-3 border-b border-hairline pb-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2">
+                  {activeEntry.id} · {activeEntry.precisionTier}
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <Badge variant="outline" className="font-mono text-[10px]">
-                    {activeEntry.precisionTier}
-                  </Badge>
-                  <Badge variant="outline" className={levelMeta.badgeClass}>
-                    {activeEntry.level === 'GREEN' && (
-                      <ShieldCheck className="mr-1 h-3 w-3" />
-                    )}
-                    {activeEntry.level === 'YELLOW' && (
-                      <Info className="mr-1 h-3 w-3" />
-                    )}
-                    {activeEntry.level === 'AMBER' && (
-                      <AlertTriangle className="mr-1 h-3 w-3" />
-                    )}
-                    {activeEntry.level} · {levelMeta.label}
-                  </Badge>
-                </div>
+                <StatusWord tone={levelToTone(activeEntry.level)}>
+                  {activeEntry.level} · {levelMeta.label}
+                </StatusWord>
               </div>
 
               <div>
                 <h3 className="text-sm font-medium text-text">
                   {activeEntry.widget}
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-text-2">
+                <p className="mt-1.5 text-xs leading-relaxed text-text-2">
                   {activeEntry.caveat}
                 </p>
               </div>
 
               {activeEntry.relabelApplied && (
-                <div className="rounded-md border border-warn/30 bg-warn/10 px-2.5 py-2 text-[11px] text-text">
-                  <span className="font-mono uppercase text-[9px] text-warn block mb-0.5">
-                    v8 Relabel Enforced
-                  </span>
+                <EditorialNote label="Relabel:" tone="warn">
                   {activeEntry.relabelApplied}
-                </div>
+                </EditorialNote>
               )}
 
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-wider text-text-3 mb-1">
+              <div className="pt-1">
+                <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2 mb-1.5">
                   Source Paths
                 </div>
-                <ul className="space-y-1">
+                <ul className="space-y-1 font-mono text-[11px] text-text-2">
                   {activeEntry.sourcePaths.map((sp) => (
-                    <li
-                      key={sp}
-                      className="rounded bg-bg/70 px-2 py-1 font-mono text-[10px] text-text-2 break-all"
-                    >
+                    <li key={sp} className="break-all border-b border-hairline py-1 last:border-b-0">
                       {sp}
                     </li>
                   ))}
@@ -135,7 +127,7 @@ export function RealityLensDrawer({
               </div>
 
               {activeEntry.ticket && (
-                <div className="text-[10px] font-mono text-text-3">
+                <div className="text-[11px] font-mono text-text-2">
                   Tracked under YouTrack {activeEntry.ticket}
                 </div>
               )}
@@ -143,35 +135,30 @@ export function RealityLensDrawer({
           )}
 
           <section className="space-y-2">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-text-3">
+            <div className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2">
               Audited Widgets (Active Chapter & Chrome)
             </div>
-            <div className="space-y-1.5">
+            <div className="divide-y divide-hairline border-t border-hairline">
               {chapterEntries.map((entry) => {
-                const meta = REALITY_LENS_LEVEL_META[entry.level];
                 const isSelected = activeEntry?.id === entry.id;
                 return (
                   <button
                     key={entry.id}
                     type="button"
                     onClick={() => onSelectEntry(entry.id)}
-                    className={`w-full rounded-md border px-3 py-2 text-left transition-colors ${
-                      isSelected
-                        ? 'border-mint/60 bg-mint/10'
-                        : 'border-hairline bg-surface hover:bg-surface-2'
+                    className={`w-full py-2.5 text-left transition-colors ${
+                      isSelected ? 'text-text' : 'text-text-2 hover:text-text'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-text">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className={`text-xs ${isSelected ? 'font-semibold text-text' : 'font-medium text-text'}`}>
                         {entry.widget}
                       </span>
-                      <span
-                        className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] ${meta.badgeClass}`}
-                      >
+                      <StatusWord tone={levelToTone(entry.level)}>
                         {entry.level}
-                      </span>
+                      </StatusWord>
                     </div>
-                    <div className="mt-0.5 font-mono text-[10px] text-text-3">
+                    <div className="mt-0.5 font-mono text-[11px] text-text-2">
                       {entry.id} · {entry.precisionTier}
                     </div>
                   </button>

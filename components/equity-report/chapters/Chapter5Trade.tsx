@@ -14,10 +14,14 @@ import {
   ScatterChart,
   Scatter,
 } from 'recharts';
-import { AlertTriangle, CheckCircle2, Eye, RotateCcw, Table2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
+import {
+  ChapterLead,
+  EditorialExhibit,
+  EditorialNote,
+  LensLink,
+  StatusWord,
+  ToggleTextButton,
+} from '@/components/equity-report/EditorialPrimitives';
 import {
   closedTradesByExit,
   computeCostWaterfall,
@@ -43,41 +47,6 @@ export interface Chapter5TradeProps {
   lensOn: boolean;
   onInspectLens: (lensId: string) => void;
   onWhatIfChange?: (summary: string) => void;
-}
-
-type LensLevel = 'GREEN' | 'YELLOW' | 'AMBER';
-
-function LensChip({
-  lensId,
-  label,
-  level,
-  lensOn,
-  onInspect,
-}: {
-  lensId: string;
-  label: string;
-  level: LensLevel;
-  lensOn: boolean;
-  onInspect: (id: string) => void;
-}) {
-  if (!lensOn) return null;
-  const toneClass =
-    level === 'GREEN'
-      ? 'border-mint-2/45 bg-mint/10 text-mint-2 hover:bg-mint/20'
-      : level === 'AMBER'
-        ? 'border-alert/45 bg-alert/10 text-alert hover:bg-alert/20'
-        : 'border-warn/50 bg-warn/10 text-text hover:bg-warn/20';
-
-  return (
-    <button
-      type="button"
-      onClick={() => onInspect(lensId)}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${toneClass}`}
-    >
-      <Eye className="h-2.5 w-2.5" aria-hidden="true" />
-      {label}
-    </button>
-  );
 }
 
 /** Deterministic FNV-1a 32-bit hash for seeding trade_id strip-plot jitter. */
@@ -401,373 +370,324 @@ export function Chapter5Trade({
   const missingExcursionPaths = useMemo(
     () =>
       closedTrades.every(
-        (t) => t.mfe_pct == null && t.mae_pct == null && (t.pnl_path_pct == null || t.pnl_path_pct.length === 0),
+        (t) =>
+          t.mfe_pct == null &&
+          t.mae_pct == null &&
+          (t.pnl_path_pct == null || t.pnl_path_pct.length === 0),
       ),
     [closedTrades],
   );
 
   return (
-    <div className="space-y-6" data-testid="chapter-5-trade">
-      {/* Chapter Header — sole header eyebrow */}
-      <section className="rounded-lg border border-hairline-strong bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="eyebrow !text-text-2 !mb-0">
-            Chapter 05 · The Trade — Where is money made, lost, or left behind?
-          </span>
-          {waterfall && (
-            <Badge variant="outline" className="font-mono text-[10px] text-text-2">
-              {waterfall.nUsed}/{waterfall.nTotal} costed trades · {funnel.uniqueSetups} unique setups
-            </Badge>
-          )}
-        </div>
-        <h2 className="font-display text-3xl leading-tight font-normal text-text">
-          {headline}
-        </h2>
-        <p className="mt-3 max-w-4xl text-sm leading-relaxed text-text-2">{narrative}</p>
-        {viewMode === 'evidence' && waterfall && (
-          <div className="mt-4 flex flex-wrap gap-3 border-t border-hairline pt-3 font-mono text-[11px] text-text-2">
-            <span>gross={waterfall.grossUsd.toFixed(2)}</span>
-            <span>tier0={waterfall.tier0Usd.toFixed(2)}</span>
-            <span>tier1={waterfall.tier1Usd.toFixed(2)}</span>
-            <span>tier2={waterfall.tier2Usd.toFixed(2)}</span>
-            <span>residual={waterfall.residualUsd.toFixed(4)}</span>
-            <span>fill_mode={bundle.receipt?.stress_fill_mode ?? 'standard'}</span>
-          </div>
-        )}
-      </section>
+    <div className="space-y-10" data-testid="chapter-5-trade">
+      <ChapterLead
+        eyebrow="Chapter 05 · The Trade — Where is money made, lost, or left behind?"
+        headline={headline}
+        narrative={narrative}
+        meta={
+          waterfall
+            ? `${waterfall.nUsed}/${waterfall.nTotal} costed trades · ${funnel.uniqueSetups} unique setups`
+            : undefined
+        }
+        evidenceStrip={
+          viewMode === 'evidence' && waterfall ? (
+            <>
+              <span>gross={waterfall.grossUsd.toFixed(2)}</span>
+              <span>tier0={waterfall.tier0Usd.toFixed(2)}</span>
+              <span>tier1={waterfall.tier1Usd.toFixed(2)}</span>
+              <span>tier2={waterfall.tier2Usd.toFixed(2)}</span>
+              <span>residual={waterfall.residualUsd.toFixed(4)}</span>
+              <span>fill_mode={bundle.receipt?.stress_fill_mode ?? 'standard'}</span>
+            </>
+          ) : undefined
+        }
+      />
 
-      {/* Row 1 (Ledger Archetype): 3-col Margin Narrative beside 9-col Cost Waterfall */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 3 cols: Margin Ledger Notes */}
-        <aside className="lg:col-span-3 space-y-4">
-          <V3Card>
-            <V3CardHead>
-              <h3 className="font-display text-xl font-normal text-text">
-                Execution ledger notes
-              </h3>
-            </V3CardHead>
-            <V3CardBody className="space-y-3 text-xs text-text-2 leading-relaxed">
-              {waterfall ? (
-                <>
-                  <div className="flex items-start gap-2 rounded border border-hairline bg-surface-2/50 p-2.5">
-                    {showResidualWarning ? (
-                      <AlertTriangle
-                        className="h-4 w-4 text-alert shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <CheckCircle2
-                        className="h-4 w-4 text-mint-2 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="font-mono text-[11px]">
-                      <div className="font-semibold text-text">
-                        {showResidualWarning ? 'Residual above tolerance' : 'Reconciles to the cent'}
-                      </div>
-                      <div className="text-text-2 mt-0.5">
-                        Coverage {waterfall.nUsed}/{waterfall.nTotal} trades · residual{' '}
-                        {fmtUsd(waterfall.residualUsd, true)}
-                      </div>
+      {/* Row 1: 3-col Execution Ledger Notes beside 9-col Gross-to-Net Cost Waterfall */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside className="lg:col-span-3 border-t border-hairline pt-5 space-y-5">
+          <h3 className="font-display text-[22px] leading-[1.25] font-normal tracking-[-0.012em] text-text">
+            Execution ledger notes
+          </h3>
+
+          {waterfall ? (
+            <div className="space-y-4">
+              <div className="border-b border-hairline pb-4 space-y-1">
+                <StatusWord tone={showResidualWarning ? 'bad' : 'good'}>
+                  {showResidualWarning ? 'Residual above tolerance' : 'Reconciles to the cent'}
+                </StatusWord>
+                <p className="font-mono text-[11px] tabular-nums text-text-2">
+                  Coverage {waterfall.nUsed}/{waterfall.nTotal} trades · residual{' '}
+                  {fmtUsd(waterfall.residualUsd, true)}
+                </p>
+              </div>
+
+              <EditorialNote label="No double-counting:">
+                <span className="font-mono text-text">entry_fees + exit_fees</span> equals Tiers
+                0+1+2 combined.{' '}
+                <span className="font-mono text-text">(exit − entry) × qty</span> is already net of
+                Tiers 1 and 2.
+              </EditorialNote>
+
+              <div className="border-t border-hairline pt-4 space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                  Tier 1 Spread Distribution (bps)
+                </div>
+                {tier1BpsStats.n > 0 ? (
+                  <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums text-text">
+                    <div>
+                      <span className="block text-[10px] text-text-2">Min</span>
+                      {fmtNum(tier1BpsStats.min, 1)}
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-text-2">Median</span>
+                      {fmtNum(tier1BpsStats.median, 1)}
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-text-2">Max</span>
+                      {fmtNum(tier1BpsStats.max, 1)}
                     </div>
                   </div>
+                ) : (
+                  <div className="font-mono text-xs text-text-2">—</div>
+                )}
+              </div>
 
-                  <p>
-                    <strong className="text-text font-medium">No double-counting:</strong>{' '}
-                    <span className="font-mono text-text">entry_fees + exit_fees</span> equals
-                    Tiers 0+1+2 combined.{' '}
-                    <span className="font-mono text-text">(exit − entry) × qty</span> is already
-                    net of Tiers 1 and 2.
-                  </p>
-
-                  {/* Tier 1 Spread distribution in bps */}
-                  <div className="rounded border border-hairline bg-surface-2/40 p-2.5 space-y-1.5 font-mono text-[11px]">
-                    <div className="text-[10px] uppercase text-text-2">
-                      Tier 1 Spread Distribution (bps)
-                    </div>
-                    {tier1BpsStats.n > 0 ? (
-                      <div className="grid grid-cols-3 gap-1.5 text-text">
-                        <div>
-                          <span className="block text-[9px] text-text-2">Min</span>
-                          {fmtNum(tier1BpsStats.min, 1)}
-                        </div>
-                        <div>
-                          <span className="block text-[9px] text-text-2">Median</span>
-                          {fmtNum(tier1BpsStats.median, 1)}
-                        </div>
-                        <div>
-                          <span className="block text-[9px] text-text-2">Max</span>
-                          {fmtNum(tier1BpsStats.max, 1)}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-text-2">—</div>
-                    )}
-                  </div>
-
-                  {/* TouchDiagnostic fill-mode disclosure */}
-                  {bundle.receipt?.stress_fill_mode && (
-                    <div className="rounded border border-warn/40 bg-warn/10 p-2.5 text-[11px] text-text">
-                      <span className="font-mono font-semibold block">
-                        Fill mode: {bundle.receipt.stress_fill_mode}
-                      </span>
-                      <span className="text-text-2">
-                        {bundle.receipt.stress_fill_mode_note ||
-                          'Stress fill diagnostic active because equities_pit.parquet omits transactions counts.'}
-                      </span>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p>No Tier 0–2 itemized cost records available.</p>
+              {bundle.receipt?.stress_fill_mode && (
+                <div className="border-t border-hairline pt-4">
+                  <EditorialNote
+                    label={`Fill mode (${bundle.receipt.stress_fill_mode}):`}
+                    tone="warn"
+                  >
+                    {bundle.receipt.stress_fill_mode_note ||
+                      'Stress fill diagnostic active because equities_pit.parquet omits transactions counts.'}
+                  </EditorialNote>
+                </div>
               )}
-            </V3CardBody>
-          </V3Card>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-text-2">
+              No Tier 0–2 itemized cost records available.
+            </p>
+          )}
         </aside>
 
-        {/* Right 9 cols: Gross-to-Net Tier 0–2 Cost Waterfall */}
-        <V3Card className="lg:col-span-9">
-          <V3CardHead className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 className="font-display text-2xl font-normal text-text">
-                Gross-to-net P&amp;L bridge across Tier 0–2 execution friction
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                Gross − Tier 0 Reg − Tier 1 Spread − Tier 2 Impact − Borrow + Dividend = Net P&amp;L.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={waterfallTable ? 'secondary' : 'outline'}
+        <EditorialExhibit
+          className="lg:col-span-9"
+          title="Gross-to-net P&L bridge across Tier 0–2 execution friction"
+          subtitle="Gross − Tier 0 Reg − Tier 1 Spread − Tier 2 Impact − Borrow + Dividend = Net P&L."
+          actions={
+            <>
+              <ToggleTextButton
+                active={waterfallTable}
                 onClick={() => setWaterfallTable((v) => !v)}
-                aria-pressed={waterfallTable}
-                className="h-7 px-2.5 text-xs font-mono"
               >
-                <Table2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                {waterfallTable ? 'View chart' : 'View as table'}
-              </Button>
-              <LensChip
+                {waterfallTable ? 'View as chart' : 'View as table'}
+              </ToggleTextButton>
+              <LensLink
                 lensId="ch5.cost_waterfall"
                 label="GREEN · T1"
-                level="GREEN"
                 lensOn={lensOn}
                 onInspect={onInspectLens}
               />
-            </div>
-          </V3CardHead>
-
-          <V3CardBody className="space-y-4">
-            {!waterfall ? (
-              <p className="py-10 text-center text-xs text-text-2">
-                Cost waterfall unavailable — closed trades lack Tier 0–2 breakdown columns.
-              </p>
-            ) : waterfallTable ? (
-              <div className="overflow-x-auto rounded border border-hairline">
-                <table className="w-full border-collapse font-mono text-[11px]">
-                  <thead className="bg-surface-2 border-b border-hairline-strong text-text-2">
-                    <tr>
-                      <th className="px-3 py-2 text-left">Ledger Line</th>
-                      <th className="px-3 py-2 text-right">Amount (USD)</th>
-                      <th className="px-3 py-2 text-right">% of Gross</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {waterfallRows.map((row) => (
-                      <tr key={row.step}>
-                        <td className="px-3 py-2 font-medium text-text">{row.step}</td>
-                        <td
-                          className={`px-3 py-2 text-right font-semibold ${
-                            row.kind === 'cost'
-                              ? 'text-alert'
-                              : row.kind === 'credit'
-                                ? 'text-mint-2'
-                                : row.deltaUsd >= 0
-                                  ? 'text-mint-2'
-                                  : 'text-alert'
-                          }`}
-                        >
-                          {fmtUsd(row.deltaUsd, true)}
-                        </td>
-                        <td className="px-3 py-2 text-right text-text-2">
-                          {row.pctOfGross != null ? fmtPct(row.pctOfGross, 1) : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
+            </>
+          }
+          footnote={
+            waterfall ? (
               <>
-                <div className="h-[290px] w-full">
-                  <ResponsiveContainer width="100%" height={290}>
-                    <BarChart
-                      layout="vertical"
-                      data={waterfallRows}
-                      margin={{ top: 8, right: 24, left: 26, bottom: 26 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                      <XAxis
-                        type="number"
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        tickFormatter={(v: number) => `$${Math.round(v)}`}
-                        label={{
-                          value: 'Cumulative Ledger Balance (USD)',
-                          position: 'insideBottom',
-                          offset: -16,
-                          style: { fontSize: 10, fill: 'var(--text-2)' },
-                        }}
-                      />
-                      <YAxis
-                        type="category"
-                        dataKey="step"
-                        width={118}
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        label={{
-                          value: 'Cost Tier / Step',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -16,
-                          style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                        }}
-                      />
-                      <ReferenceLine x={0} stroke="var(--text-2)" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          fontSize: 11,
-                        }}
-                        formatter={(_val: unknown, _name: string, item) => {
-                          const r = item?.payload as WaterfallBarRow | undefined;
-                          if (!r) return ['—', 'Amount'];
-                          return [
-                            `${fmtUsd(r.deltaUsd, true)}${r.pctOfGross != null ? ` (${fmtPct(r.pctOfGross, 1)} of gross)` : ''}`,
-                            r.step,
-                          ];
-                        }}
-                      />
-                      <Bar dataKey="range" barSize={20} isAnimationActive={false} radius={[2, 2, 2, 2]}>
-                        {waterfallRows.map((row) => (
-                          <Cell
-                            key={row.step}
-                            fill={
-                              row.kind === 'total'
-                                ? SERIES_PALETTE.strategy
-                                : row.kind === 'cost'
-                                  ? '#D55E00'
-                                  : row.kind === 'credit'
-                                    ? '#009E73'
-                                    : '#E69F00'
-                            }
-                            fillOpacity={0.88}
-                          />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-
-                {/* Exact itemized numeric strip so small tiers (Tier 0 / Tier 2) are crystal clear */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 font-mono text-[11px]">
-                  {waterfallRows.map((row) => (
-                    <div
-                      key={row.step}
-                      className="rounded border border-hairline bg-surface-2/40 px-2.5 py-2"
-                    >
-                      <div className="text-[9px] uppercase text-text-2 truncate">{row.step}</div>
-                      <div
-                        className={`mt-0.5 font-semibold ${
-                          row.kind === 'cost' && row.deltaUsd < 0
-                            ? 'text-alert'
-                            : row.kind === 'total' && row.deltaUsd >= 0
-                              ? 'text-mint-2'
-                              : 'text-text'
-                        }`}
-                      >
-                        {fmtUsd(row.deltaUsd, true)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {waterfall && (
-              <p className="text-[11px] text-text-2 leading-relaxed">
                 n = {waterfall.nUsed}/{waterfall.nTotal} closed trades with complete Tier 0–2
                 fields. Residual = {fmtUsd(waterfall.residualUsd, true)} (threshold ±
                 {fmtUsd(0.01 * waterfall.nUsed)}). Exact accounting sum — confidence interval not
                 applicable.
-              </p>
-            )}
-          </V3CardBody>
-        </V3Card>
+              </>
+            ) : undefined
+          }
+        >
+          {!waterfall ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              Cost waterfall unavailable — closed trades lack Tier 0–2 breakdown columns.
+            </p>
+          ) : waterfallTable ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                <thead>
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 text-left font-normal">Ledger Line</th>
+                    <th className="py-2 px-3 text-right font-normal">Amount (USD)</th>
+                    <th className="py-2 pl-3 text-right font-normal">% of Gross</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {waterfallRows.map((row) => (
+                    <tr key={row.step}>
+                      <td className="py-2 pr-3 font-medium text-text">{row.step}</td>
+                      <td
+                        className={`py-2 px-3 text-right font-semibold ${
+                          row.kind === 'cost'
+                            ? 'text-alert'
+                            : row.kind === 'credit'
+                              ? 'text-mint'
+                              : row.deltaUsd >= 0
+                                ? 'text-mint'
+                                : 'text-alert'
+                        }`}
+                      >
+                        {fmtUsd(row.deltaUsd, true)}
+                      </td>
+                      <td className="py-2 pl-3 text-right text-text-2">
+                        {row.pctOfGross != null ? fmtPct(row.pctOfGross, 1) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="h-[290px] w-full">
+                <ResponsiveContainer width="100%" height={290}>
+                  <BarChart
+                    layout="vertical"
+                    data={waterfallRows}
+                    margin={{ top: 8, right: 24, left: 26, bottom: 26 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                    <XAxis
+                      type="number"
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      tickFormatter={(v: number) => `$${Math.round(v)}`}
+                      label={{
+                        value: 'Cumulative Ledger Balance (USD)',
+                        position: 'insideBottom',
+                        offset: -16,
+                        style: { fontSize: 10, fill: 'var(--text-2)' },
+                      }}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="step"
+                      width={118}
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      label={{
+                        value: 'Cost Tier / Step',
+                        angle: -90,
+                        position: 'insideLeft',
+                        offset: -16,
+                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                      }}
+                    />
+                    <ReferenceLine x={0} stroke="var(--text-2)" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--hairline-strong)',
+                        fontSize: 11,
+                      }}
+                      formatter={(_val: unknown, _name: string, item) => {
+                        const r = item?.payload as WaterfallBarRow | undefined;
+                        if (!r) return ['—', 'Amount'];
+                        return [
+                          `${fmtUsd(r.deltaUsd, true)}${r.pctOfGross != null ? ` (${fmtPct(r.pctOfGross, 1)} of gross)` : ''}`,
+                          r.step,
+                        ];
+                      }}
+                    />
+                    <Bar dataKey="range" barSize={20} isAnimationActive={false} radius={[2, 2, 2, 2]}>
+                      {waterfallRows.map((row) => (
+                        <Cell
+                          key={row.step}
+                          fill={
+                            row.kind === 'total'
+                              ? SERIES_PALETTE.strategy
+                              : row.kind === 'cost'
+                                ? '#D55E00'
+                                : row.kind === 'credit'
+                                  ? '#009E73'
+                                  : '#E69F00'
+                          }
+                          fillOpacity={0.88}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+                {waterfallRows.map((row) => (
+                  <div key={row.step} className="bg-surface px-3 py-2.5">
+                    <div className="text-[10px] uppercase text-text-2 truncate">{row.step}</div>
+                    <div
+                      className={`mt-1 font-medium ${
+                        row.kind === 'cost' && row.deltaUsd < 0
+                          ? 'text-alert'
+                          : row.kind === 'total' && row.deltaUsd >= 0
+                            ? 'text-mint'
+                            : 'text-text'
+                      }`}
+                    >
+                      {fmtUsd(row.deltaUsd, true)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </EditorialExhibit>
       </div>
 
-      {/* Row 2: Setup Attribution Funnel (7 cols) + Exit Reason Breakdown (5 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Setup Attribution Funnel */}
-        <V3Card className="lg:col-span-7">
-          <V3CardHead className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 className="font-display text-2xl font-normal text-text">
-                Setup-to-fill attribution funnel (deduplicated)
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                Filtered to folds ≤ {Math.max(0, (p?.cpcv_n_splits ?? 6) - (p?.cpcv_k_groups ?? 2))}{' '}
-                and deduplicated by (symbol, session date).
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={funnelTable ? 'secondary' : 'outline'}
-                onClick={() => setFunnelTable((v) => !v)}
-                aria-pressed={funnelTable}
-                className="h-7 px-2 text-xs font-mono"
-              >
-                <Table2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                {funnelTable ? 'View chart' : 'View as table'}
-              </Button>
-              <LensChip
+      {/* Row 2: 7-col Setup Attribution Funnel + 5-col Exit Reason Breakdown */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <EditorialExhibit
+          className="lg:col-span-7"
+          title="Setup-to-fill attribution funnel (deduplicated)"
+          subtitle={`Filtered to folds ≤ ${Math.max(0, (p?.cpcv_n_splits ?? 6) - (p?.cpcv_k_groups ?? 2))} and deduplicated by (symbol, session date).`}
+          actions={
+            <>
+              <ToggleTextButton active={funnelTable} onClick={() => setFunnelTable((v) => !v)}>
+                {funnelTable ? 'View as chart' : 'View as table'}
+              </ToggleTextButton>
+              <LensLink
                 lensId="ch5.setup_funnel"
                 label="YELLOW · T2"
-                level="YELLOW"
                 lensOn={lensOn}
                 onInspect={onInspectLens}
               />
-            </div>
-          </V3CardHead>
-
-          <V3CardBody className="space-y-4">
-            {/* Raw cap & reconciliation pills */}
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-              <Badge variant="outline" className="text-text-2">
-                Raw rows: {funnel.rawRows}
-                {funnel.totalAvailable != null
-                  ? ` of ${funnel.totalAvailable}${funnel.rawRows < funnel.totalAvailable ? ' (capped)' : ''}`
-                  : ''}
-              </Badge>
-              <Badge variant="outline" className="text-text">
-                Unique setups: {funnel.uniqueSetups}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={
-                  funnel.matchesTradeCount
-                    ? 'border-mint-2/45 bg-mint/10 text-mint-2'
-                    : 'border-warn/50 bg-warn/10 text-text'
-                }
-              >
+            </>
+          }
+          footnote={
+            <>
+              Legacy fixture repeats each setup across CPCV folds. Counts are de-duplicated. The
+              reason a setup expired is not recorded. (n = {funnel.uniqueSetups} unique setups from{' '}
+              {funnel.rawRows}
+              {funnel.totalAvailable != null ? `/${funnel.totalAvailable}` : ''} rows; exact counts,
+              interval not available.)
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 border-y border-hairline py-2.5 font-mono text-[11px] tabular-nums text-text-2">
+              <span>
+                Raw rows:{' '}
+                <span className="text-text">
+                  {funnel.rawRows}
+                  {funnel.totalAvailable != null
+                    ? ` of ${funnel.totalAvailable}${funnel.rawRows < funnel.totalAvailable ? ' (capped)' : ''}`
+                    : ''}
+                </span>
+              </span>
+              <span>
+                Unique setups: <span className="text-text">{funnel.uniqueSetups}</span>
+              </span>
+              <span>
                 Filled ({funnel.filled}) vs Closed Trades ({closedTrades.length}):{' '}
-                {funnel.matchesTradeCount ? 'Match' : 'Differs'}
-              </Badge>
-              <Badge variant="outline" className="text-text-2">
-                State conflicts: {funnel.stateConflicts}
-              </Badge>
+                <StatusWord tone={funnel.matchesTradeCount ? 'good' : 'warn'}>
+                  {funnel.matchesTradeCount ? 'Match' : 'Differs'}
+                </StatusWord>
+              </span>
+              <span>
+                State conflicts: <span className="text-text">{funnel.stateConflicts}</span>
+              </span>
             </div>
 
             {funnel.uniqueSetups === 0 ? (
@@ -775,23 +695,21 @@ export function Chapter5Trade({
                 No setup attribution records attached to this run.
               </p>
             ) : funnelTable ? (
-              <div className="overflow-x-auto rounded border border-hairline">
-                <table className="w-full border-collapse font-mono text-[11px]">
-                  <thead className="bg-surface-2 border-b border-hairline-strong text-text-2">
-                    <tr>
-                      <th className="px-3 py-2 text-left">Funnel Stage</th>
-                      <th className="px-3 py-2 text-right">Unique Count</th>
-                      <th className="px-3 py-2 text-right">Share of Unique</th>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                      <th className="py-2 pr-3 text-left font-normal">Funnel Stage</th>
+                      <th className="py-2 px-3 text-right font-normal">Unique Count</th>
+                      <th className="py-2 pl-3 text-right font-normal">Share of Unique</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
                     {funnelBars.map((row) => (
                       <tr key={row.stage}>
-                        <td className="px-3 py-2 text-text">{row.stage}</td>
-                        <td className="px-3 py-2 text-right font-semibold text-text">
-                          {row.count}
-                        </td>
-                        <td className="px-3 py-2 text-right text-text-2">
+                        <td className="py-2 pr-3 text-text">{row.stage}</td>
+                        <td className="py-2 px-3 text-right font-medium text-text">{row.count}</td>
+                        <td className="py-2 pl-3 text-right text-text-2">
                           {funnel.uniqueSetups > 0
                             ? fmtPct((row.count / funnel.uniqueSetups) * 100, 1, false)
                             : '—'}
@@ -854,398 +772,349 @@ export function Chapter5Trade({
                 </ResponsiveContainer>
               </div>
             )}
+          </div>
+        </EditorialExhibit>
 
-            <div className="rounded border border-hairline-strong bg-surface-2/40 px-3 py-2 text-[11px] text-text-2 leading-relaxed">
-              Legacy fixture repeats each setup across CPCV folds. Counts are de-duplicated. The
-              reason a setup expired is not recorded. (n = {funnel.uniqueSetups} unique setups from{' '}
-              {funnel.rawRows}
-              {funnel.totalAvailable != null ? `/${funnel.totalAvailable}` : ''} rows; exact counts,
-              interval not available.)
-            </div>
-          </V3CardBody>
-        </V3Card>
-
-        {/* Exit Reason Breakdown */}
-        <V3Card className="lg:col-span-5">
-          <V3CardHead className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 className="font-display text-2xl font-normal text-text">
-                How closed trades exit
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                Exit mechanism counts and P&amp;L contribution.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
+        <EditorialExhibit
+          className="lg:col-span-5"
+          title="How closed trades exit"
+          subtitle="Exit mechanism counts and P&L contribution."
+          actions={
+            <>
               {exitReasons.length > 1 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={exitTable ? 'secondary' : 'outline'}
-                  onClick={() => setExitTable((v) => !v)}
-                  aria-pressed={exitTable}
-                  className="h-7 px-2 text-xs font-mono"
-                >
-                  <Table2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                  {exitTable ? 'View chart' : 'View as table'}
-                </Button>
+                <ToggleTextButton active={exitTable} onClick={() => setExitTable((v) => !v)}>
+                  {exitTable ? 'View as chart' : 'View as table'}
+                </ToggleTextButton>
               )}
-              <LensChip
+              <LensLink
                 lensId="ch5.exit_reasons"
                 label="GREEN · T1"
-                level="GREEN"
                 lensOn={lensOn}
                 onInspect={onInspectLens}
               />
-            </div>
-          </V3CardHead>
-
-          <V3CardBody className="space-y-3">
-            {exitReasons.length === 0 ? (
-              <p className="py-6 text-center text-xs text-text-2">
-                No closed trades with recorded exit reasons.
-              </p>
-            ) : exitReasons.length === 1 ? (
-              /* Blueprint rule: single category renders as a crisp sentence, NOT a trivial bar chart */
-              <div className="space-y-3">
-                <div className="rounded-md border border-hairline-strong bg-surface-2/50 p-4 space-y-2">
-                  <p className="font-display text-2xl leading-snug text-text">
-                    All {exitReasons[0].n} trades exited on{' '}
-                    <span className="font-mono text-xl">{exitReasons[0].reason}</span>.
-                  </p>
-                  <p className="text-xs text-text-2 leading-relaxed">
-                    Every closed trade in this discovery sample shared the same exit reason
-                    {distinctHoldingBars.length === 1
-                      ? ` (closing after ${distinctHoldingBars[0]} holding bars).`
-                      : '.'}
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 font-mono text-xs">
-                  <div className="rounded border border-hairline bg-surface-2/30 p-2.5">
-                    <div className="text-[10px] uppercase text-text-2">Net P&amp;L</div>
-                    <div
-                      className={`mt-0.5 text-sm font-semibold ${
-                        exitReasons[0].netUsd >= 0 ? 'text-mint-2' : 'text-alert'
-                      }`}
-                    >
-                      {fmtUsd(exitReasons[0].netUsd, true)}
-                    </div>
-                  </div>
-                  <div className="rounded border border-hairline bg-surface-2/30 p-2.5">
-                    <div className="text-[10px] uppercase text-text-2">Mean Return</div>
-                    <div className="mt-0.5 text-sm font-semibold text-text">
-                      {fmtPct(exitReasons[0].meanReturnPct, 2)}
-                    </div>
-                  </div>
-                </div>
-                <p className="text-[11px] text-text-2">
-                  n = {exitReasons[0].n} closed trades (single exit category; chart omitted per
-                  editorial standard).
-                </p>
-              </div>
-            ) : exitTable ? (
-              <div className="overflow-x-auto rounded border border-hairline">
-                <table className="w-full border-collapse font-mono text-[11px]">
-                  <thead className="bg-surface-2 border-b border-hairline-strong text-text-2">
-                    <tr>
-                      <th className="px-3 py-2 text-left">Exit Reason</th>
-                      <th className="px-3 py-2 text-right">Trades</th>
-                      <th className="px-3 py-2 text-right">Mean Ret %</th>
-                      <th className="px-3 py-2 text-right">Net P&amp;L</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {exitReasons.map((r) => (
-                      <tr key={r.reason}>
-                        <td className="px-3 py-2 text-text">{r.reason}</td>
-                        <td className="px-3 py-2 text-right text-text">{r.n}</td>
-                        <td className="px-3 py-2 text-right text-text-2">
-                          {fmtPct(r.meanReturnPct, 2)}
-                        </td>
-                        <td
-                          className={`px-3 py-2 text-right font-semibold ${
-                            r.netUsd >= 0 ? 'text-mint-2' : 'text-alert'
-                          }`}
-                        >
-                          {fmtUsd(r.netUsd, true)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
+            </>
+          }
+          footnote={
+            exitReasons.length === 1 ? (
               <>
-                <div className="h-[200px] w-full">
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart
-                      layout="vertical"
-                      data={exitReasons}
-                      margin={{ top: 8, right: 20, left: 20, bottom: 24 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                      <XAxis
-                        type="number"
-                        allowDecimals={false}
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        label={{
-                          value: 'Closed Trades (count)',
-                          position: 'insideBottom',
-                          offset: -15,
-                          style: { fontSize: 10, fill: 'var(--text-2)' },
-                        }}
-                      />
-                      <YAxis
-                        type="category"
-                        dataKey="reason"
-                        width={110}
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        label={{
-                          value: 'Exit Reason',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -12,
-                          style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                        }}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          fontSize: 11,
-                        }}
-                        formatter={(val: number, _name, item) => {
-                          const r = item?.payload as { netUsd?: number } | undefined;
-                          return [
-                            `${val} trades (${fmtUsd(r?.netUsd, true)})`,
-                            'Exit Reason',
-                          ];
-                        }}
-                      />
-                      <Bar
-                        dataKey="n"
-                        fill={SERIES_PALETTE.strategy}
-                        barSize={20}
-                        isAnimationActive={false}
-                        radius={[0, 3, 3, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-                <p className="text-[11px] text-text-2">
-                  n = {closedTrades.length} closed trades across {exitReasons.length} exit
-                  categories (exact counts; interval not applicable).
-                </p>
+                n = {exitReasons[0].n} closed trades (single exit category; chart omitted per
+                editorial standard).
               </>
-            )}
-          </V3CardBody>
-        </V3Card>
+            ) : exitReasons.length > 1 ? (
+              <>
+                n = {closedTrades.length} closed trades across {exitReasons.length} exit categories
+                (exact counts; interval not applicable).
+              </>
+            ) : undefined
+          }
+        >
+          {exitReasons.length === 0 ? (
+            <p className="py-6 text-center text-xs text-text-2">
+              No closed trades with recorded exit reasons.
+            </p>
+          ) : exitReasons.length === 1 ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <p className="font-display text-[26px] leading-[1.22] text-text">
+                  All {exitReasons[0].n} trades exited on{' '}
+                  <span className="font-mono text-xl">{exitReasons[0].reason}</span>.
+                </p>
+                <p className="text-xs leading-relaxed text-text-2">
+                  Every closed trade in this discovery sample shared the same exit reason
+                  {distinctHoldingBars.length === 1
+                    ? ` (closing after ${distinctHoldingBars[0]} holding bars).`
+                    : '.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+                <div className="bg-surface px-3.5 py-3">
+                  <div className="text-[10px] uppercase text-text-2">Net P&amp;L</div>
+                  <div
+                    className={`mt-1 text-base font-medium ${
+                      exitReasons[0].netUsd >= 0 ? 'text-mint' : 'text-alert'
+                    }`}
+                  >
+                    {fmtUsd(exitReasons[0].netUsd, true)}
+                  </div>
+                </div>
+                <div className="bg-surface px-3.5 py-3">
+                  <div className="text-[10px] uppercase text-text-2">Mean Return</div>
+                  <div className="mt-1 text-base font-medium text-text">
+                    {fmtPct(exitReasons[0].meanReturnPct, 2)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : exitTable ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                <thead>
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 text-left font-normal">Exit Reason</th>
+                    <th className="py-2 px-3 text-right font-normal">Trades</th>
+                    <th className="py-2 px-3 text-right font-normal">Mean Ret %</th>
+                    <th className="py-2 pl-3 text-right font-normal">Net P&amp;L</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {exitReasons.map((r) => (
+                    <tr key={r.reason}>
+                      <td className="py-2 pr-3 text-text">{r.reason}</td>
+                      <td className="py-2 px-3 text-right text-text">{r.n}</td>
+                      <td className="py-2 px-3 text-right text-text-2">
+                        {fmtPct(r.meanReturnPct, 2)}
+                      </td>
+                      <td
+                        className={`py-2 pl-3 text-right font-semibold ${
+                          r.netUsd >= 0 ? 'text-mint' : 'text-alert'
+                        }`}
+                      >
+                        {fmtUsd(r.netUsd, true)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="h-[200px] w-full">
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart
+                  layout="vertical"
+                  data={exitReasons}
+                  margin={{ top: 8, right: 20, left: 20, bottom: 24 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: 'Closed Trades (count)',
+                      position: 'insideBottom',
+                      offset: -15,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="reason"
+                    width={110}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: 'Exit Reason',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -12,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number, _name, item) => {
+                      const r = item?.payload as { netUsd?: number } | undefined;
+                      return [`${val} trades (${fmtUsd(r?.netUsd, true)})`, 'Exit Reason'];
+                    }}
+                  />
+                  <Bar
+                    dataKey="n"
+                    fill={SERIES_PALETTE.strategy}
+                    barSize={20}
+                    isAnimationActive={false}
+                    radius={[0, 3, 3, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
       </div>
 
-      {/* Row 3: 7/5 Grid — Holding-Bar Strip/Scatter Plot + Interactive Ex-Post Stop/Target What-If */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 7 cols: Holding-Bar vs Trade Return Strip/Scatter */}
-        <V3Card className="lg:col-span-7">
-          <V3CardHead className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="eyebrow !text-text-2">Trade Dispersion</div>
-              <h3 className="font-display text-2xl font-normal text-text">
-                Trade return distribution by holding horizon
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                {isStripMode
-                  ? 'Seeded strip plot (≤ 2 distinct holding-bar values) overlaid with active preview clamps.'
-                  : 'Scatter of realized return % vs. holding bars overlaid with active preview clamps.'}
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={scatterTable ? 'secondary' : 'outline'}
-              onClick={() => setScatterTable((v) => !v)}
-              aria-pressed={scatterTable}
-              className="h-7 px-2.5 text-xs font-mono"
-            >
-              <Table2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {scatterTable ? 'View chart' : 'View as table'}
-            </Button>
-          </V3CardHead>
-
-          <V3CardBody className="space-y-3">
-            {scatterPoints.length === 0 ? (
-              <p className="py-10 text-center text-xs text-text-2">
-                No closed trades with holding-bar and percentage return fields available.
-              </p>
-            ) : scatterTable ? (
-              <div className="max-h-[290px] overflow-auto rounded border border-hairline">
-                <table className="w-full border-collapse font-mono text-[11px]">
-                  <thead className="sticky top-0 bg-surface-2 border-b border-hairline-strong text-text-2">
-                    <tr>
-                      <th className="px-2.5 py-1.5 text-left">Exit Date</th>
-                      <th className="px-2.5 py-1.5 text-right">Hold (b)</th>
-                      <th className="px-2.5 py-1.5 text-right">Return %</th>
-                      <th className="px-2.5 py-1.5 text-right">Net P&amp;L</th>
-                      <th className="px-2.5 py-1.5 text-left">Regime</th>
-                      <th className="px-2.5 py-1.5 text-left">Exit</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline">
-                    {scatterPoints.map((pt) => (
-                      <tr key={pt.tradeId}>
-                        <td className="px-2.5 py-1.5 text-text">{pt.exitDate}</td>
-                        <td className="px-2.5 py-1.5 text-right text-text-2">{pt.holdingBars}</td>
-                        <td
-                          className={`px-2.5 py-1.5 text-right font-semibold ${
-                            pt.returnPct >= 0 ? 'text-mint-2' : 'text-alert'
-                          }`}
-                        >
-                          {fmtPct(pt.returnPct, 2)}
-                        </td>
-                        <td className="px-2.5 py-1.5 text-right text-text">
-                          {fmtUsd(pt.realizedPnl, true)}
-                        </td>
-                        <td className="px-2.5 py-1.5 text-text-2">{pt.regimeName}</td>
-                        <td className="px-2.5 py-1.5 text-text-2">{pt.exitReason}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="h-[275px] w-full">
-                <ResponsiveContainer width="100%" height={275}>
-                  <ScatterChart margin={{ top: 14, right: 22, left: 16, bottom: 28 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                    <XAxis
-                      type="number"
-                      dataKey="xPlot"
-                      domain={scatterXDomain}
-                      ticks={distinctHoldingBars}
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      label={{
-                        value: isStripMode
-                          ? 'Holding Horizon (bars · trade_id-seeded jitter)'
-                          : 'Holding Horizon (bars)',
-                        position: 'insideBottom',
-                        offset: -18,
-                        style: { fontSize: 10, fill: 'var(--text-2)' },
-                      }}
-                    />
-                    <YAxis
-                      type="number"
-                      dataKey="returnPct"
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      tickFormatter={(v: number) => `${v.toFixed(1)}%`}
-                      label={{
-                        value: 'Realized Trade Return (%)',
-                        angle: -90,
-                        position: 'insideLeft',
-                        offset: -4,
-                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                      }}
-                    />
-                    <ReferenceLine y={0} stroke="var(--text-2)" />
-                    {stopPct != null && (
-                      <ReferenceLine
-                        y={-stopPct}
-                        stroke="var(--alert)"
-                        strokeDasharray="4 4"
-                        label={{
-                          value: `Stop -${stopPct.toFixed(2)}%`,
-                          position: 'insideBottomRight',
-                          fill: 'var(--alert)',
-                          fontSize: 10,
-                        }}
-                      />
-                    )}
-                    {targetPct != null && (
-                      <ReferenceLine
-                        y={targetPct}
-                        stroke="var(--mint-2)"
-                        strokeDasharray="4 4"
-                        label={{
-                          value: `Target +${targetPct.toFixed(2)}%`,
-                          position: 'insideTopRight',
-                          fill: 'var(--mint-2)',
-                          fontSize: 10,
-                        }}
-                      />
-                    )}
-                    <Tooltip
-                      cursor={{ strokeDasharray: '3 3' }}
-                      contentStyle={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--hairline-strong)',
-                        fontSize: 11,
-                      }}
-                      formatter={(_val: unknown, _name: string, item) => {
-                        const pt = item?.payload as
-                          | (typeof scatterPoints)[number]
-                          | undefined;
-                        if (!pt) return ['—', 'Trade'];
-                        return [
-                          `${fmtPct(pt.returnPct, 2)} (${fmtUsd(pt.realizedPnl, true)}) · ${pt.holdingBars}b · ${pt.regimeName}`,
-                          pt.exitDate,
-                        ];
-                      }}
-                    />
-                    <Scatter
-                      name="Closed Trades"
-                      data={scatterPoints}
-                      isAnimationActive={false}
-                    >
-                      {scatterPoints.map((pt) => (
-                        <Cell
-                          key={pt.tradeId}
-                          fill={pt.returnPct >= 0 ? SERIES_PALETTE.strategy : '#D55E00'}
-                          fillOpacity={pt.clamped ? 0.35 : 0.85}
-                          stroke={pt.clamped ? 'var(--text)' : 'none'}
-                          strokeWidth={pt.clamped ? 1 : 0}
-                        />
-                      ))}
-                    </Scatter>
-                  </ScatterChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            <p className="text-[11px] text-text-2 leading-relaxed">
+      {/* Row 3: 7-col Holding-Bar Strip/Scatter Plot + 5-col Ex-Post Stop/Target What-If */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <EditorialExhibit
+          className="lg:col-span-7"
+          title="Trade return distribution by holding horizon"
+          subtitle={
+            isStripMode
+              ? 'Seeded strip plot (≤ 2 distinct holding-bar values) overlaid with active preview clamps.'
+              : 'Scatter of realized return % vs. holding bars overlaid with active preview clamps.'
+          }
+          actions={
+            <ToggleTextButton active={scatterTable} onClick={() => setScatterTable((v) => !v)}>
+              {scatterTable ? 'View as chart' : 'View as table'}
+            </ToggleTextButton>
+          }
+          footnote={
+            <>
               n = {scatterPoints.length} closed trades (distinct holding horizons:{' '}
               {distinctHoldingBars.length > 0 ? distinctHoldingBars.join(', ') : '—'} bars).
               Individual trade outcomes — distribution dispersion shown directly rather than a
               parametric interval.
+            </>
+          }
+        >
+          {scatterPoints.length === 0 ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              No closed trades with holding-bar and percentage return fields available.
             </p>
-          </V3CardBody>
-        </V3Card>
-
-        {/* Right 5 cols: Interactive Ex-Post Stop/Target What-If Preview */}
-        <V3Card className="lg:col-span-5">
-          <V3CardHead className="flex flex-wrap items-start justify-between gap-2">
-            <div className="space-y-1.5">
-              <h3 className="font-display text-2xl font-normal text-text">
-                Stop / Target sensitivity preview
-              </h3>
-              <Badge
-                variant="outline"
-                className="font-mono text-[10px] border-alert/45 bg-alert/10 text-alert"
-              >
-                Linear Ex-Post Preview — requires re-backtest
-              </Badge>
+          ) : scatterTable ? (
+            <div className="max-h-[290px] overflow-auto">
+              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                <thead className="sticky top-0 bg-bg">
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-2.5 text-left font-normal">Exit Date</th>
+                    <th className="py-2 px-2.5 text-right font-normal">Hold (b)</th>
+                    <th className="py-2 px-2.5 text-right font-normal">Return %</th>
+                    <th className="py-2 px-2.5 text-right font-normal">Net P&amp;L</th>
+                    <th className="py-2 px-2.5 text-left font-normal">Regime</th>
+                    <th className="py-2 pl-2.5 text-left font-normal">Exit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {scatterPoints.map((pt) => (
+                    <tr key={pt.tradeId}>
+                      <td className="py-1.5 pr-2.5 text-text">{pt.exitDate}</td>
+                      <td className="py-1.5 px-2.5 text-right text-text-2">{pt.holdingBars}</td>
+                      <td
+                        className={`py-1.5 px-2.5 text-right font-semibold ${
+                          pt.returnPct >= 0 ? 'text-mint' : 'text-alert'
+                        }`}
+                      >
+                        {fmtPct(pt.returnPct, 2)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-right text-text">
+                        {fmtUsd(pt.realizedPnl, true)}
+                      </td>
+                      <td className="py-1.5 px-2.5 text-text-2">{pt.regimeName}</td>
+                      <td className="py-1.5 pl-2.5 text-text-2">{pt.exitReason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <LensChip
-              lensId="ch5.what_if"
-              label="AMBER · T2"
-              level="AMBER"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </V3CardHead>
+          ) : (
+            <div className="h-[275px] w-full">
+              <ResponsiveContainer width="100%" height={275}>
+                <ScatterChart margin={{ top: 14, right: 22, left: 16, bottom: 28 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    type="number"
+                    dataKey="xPlot"
+                    domain={scatterXDomain}
+                    ticks={distinctHoldingBars}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: isStripMode
+                        ? 'Holding Horizon (bars · trade_id-seeded jitter)'
+                        : 'Holding Horizon (bars)',
+                      position: 'insideBottom',
+                      offset: -18,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    type="number"
+                    dataKey="returnPct"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => `${v.toFixed(1)}%`}
+                    label={{
+                      value: 'Realized Trade Return (%)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text-2)" />
+                  {stopPct != null && (
+                    <ReferenceLine
+                      y={-stopPct}
+                      stroke="var(--alert)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: `Stop -${stopPct.toFixed(2)}%`,
+                        position: 'insideBottomRight',
+                        fill: 'var(--alert)',
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
+                  {targetPct != null && (
+                    <ReferenceLine
+                      y={targetPct}
+                      stroke="var(--mint)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: `Target +${targetPct.toFixed(2)}%`,
+                        position: 'insideTopRight',
+                        fill: 'var(--mint)',
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
+                  <Tooltip
+                    cursor={{ strokeDasharray: '3 3' }}
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                    }}
+                    formatter={(_val: unknown, _name: string, item) => {
+                      const pt = item?.payload as (typeof scatterPoints)[number] | undefined;
+                      if (!pt) return ['—', 'Trade'];
+                      return [
+                        `${fmtPct(pt.returnPct, 2)} (${fmtUsd(pt.realizedPnl, true)}) · ${pt.holdingBars}b · ${pt.regimeName}`,
+                        pt.exitDate,
+                      ];
+                    }}
+                  />
+                  <Scatter name="Closed Trades" data={scatterPoints} isAnimationActive={false}>
+                    {scatterPoints.map((pt) => (
+                      <Cell
+                        key={pt.tradeId}
+                        fill={pt.returnPct >= 0 ? SERIES_PALETTE.strategy : '#D55E00'}
+                        fillOpacity={pt.clamped ? 0.35 : 0.85}
+                        stroke={pt.clamped ? 'var(--text)' : 'none'}
+                        strokeWidth={pt.clamped ? 1 : 0}
+                      />
+                    ))}
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
 
-          <V3CardBody className="space-y-4">
-            {/* Stop & Target sliders */}
-            <div className="space-y-3 rounded-md border border-hairline bg-surface-2/40 p-3.5">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-xs">
+        <EditorialExhibit
+          className="lg:col-span-5"
+          title="Stop / Target sensitivity preview"
+          subtitle="Linear Ex-Post Preview — requires re-backtest."
+          actions={
+            <>
+              <StatusWord tone="bad">Linear Ex-Post Preview</StatusWord>
+              <LensLink
+                lensId="ch5.what_if"
+                label="AMBER · T2"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </>
+          }
+          footnote={
+            missingExcursionPaths
+              ? 'mfe_pct, mae_pct, and pnl_path_pct are null in these trade records — intraday path excursions are unobserved, so clamping final returns is only a linear ex-post preview and requires a full engine re-backtest.'
+              : 'Linear ex-post clamp on final realized returns — requires a full engine re-backtest for causal path execution.'
+          }
+        >
+          <div className="space-y-4">
+            <div className="border-y border-hairline divide-y divide-hairline">
+              <div className="py-3 space-y-1.5">
+                <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
                   <label htmlFor="ch5-stop-slider" className="text-text font-medium">
                     Ex-Post Stop-Loss Clamp (%)
                   </label>
@@ -1271,8 +1140,8 @@ export function Chapter5Trade({
                 </div>
               </div>
 
-              <div className="space-y-1.5 border-t border-hairline pt-3">
-                <div className="flex items-center justify-between font-mono text-xs">
+              <div className="py-3 space-y-1.5">
+                <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
                   <label htmlFor="ch5-target-slider" className="text-text font-medium">
                     Ex-Post Profit Target Clamp (%)
                   </label>
@@ -1298,45 +1167,48 @@ export function Chapter5Trade({
                 </div>
               </div>
 
-              <div className="flex justify-end pt-1">
-                <Button
+              <div className="py-2.5 flex items-center justify-between font-mono text-[11px] text-text-2 tabular-nums">
+                <span>
+                  Clamped:{' '}
+                  <span className="text-text">
+                    {whatIf.nStopped} stopped · {whatIf.nTargeted} targeted
+                  </span>{' '}
+                  (of {closedTrades.length})
+                </span>
+                <button
                   type="button"
-                  size="sm"
-                  variant="outline"
                   onClick={handleResetWhatIf}
                   disabled={stopPctRaw === 0 && targetPctRaw === 0}
-                  className="h-7 px-2.5 text-xs font-mono"
+                  className="font-mono text-[11px] text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text disabled:opacity-40 disabled:no-underline transition-colors"
                 >
-                  <RotateCcw className="mr-1 h-3 w-3" aria-hidden="true" />
                   Reset
-                </Button>
+                </button>
               </div>
             </div>
 
-            {/* Live Preview Metrics */}
-            <div className="grid grid-cols-3 gap-2 font-mono">
-              <div className="rounded border border-hairline bg-surface-2/40 p-2.5">
-                <div className="text-[9px] uppercase text-text-2">Baseline Net</div>
-                <div className="mt-0.5 text-xs font-semibold text-text">
+            <div className="grid grid-cols-3 gap-px bg-hairline border-b border-hairline font-mono tabular-nums">
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Baseline Net</div>
+                <div className="mt-1 text-xs font-semibold text-text">
                   {fmtUsd(baselineNetUsd, true)}
                 </div>
               </div>
-              <div className="rounded border border-hairline bg-surface-2/40 p-2.5">
-                <div className="text-[9px] uppercase text-text-2">Preview Net</div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Preview Net</div>
                 <div
-                  className={`mt-0.5 text-xs font-semibold ${
-                    whatIf.netUsd >= 0 ? 'text-mint-2' : 'text-alert'
+                  className={`mt-1 text-xs font-semibold ${
+                    whatIf.netUsd >= 0 ? 'text-mint' : 'text-alert'
                   }`}
                 >
                   {fmtUsd(whatIf.netUsd, true)}
                 </div>
               </div>
-              <div className="rounded border border-hairline bg-surface-2/40 p-2.5">
-                <div className="text-[9px] uppercase text-text-2">Delta</div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Delta</div>
                 <div
-                  className={`mt-0.5 text-xs font-semibold ${
+                  className={`mt-1 text-xs font-semibold ${
                     whatIf.deltaUsd > 0
-                      ? 'text-mint-2'
+                      ? 'text-mint'
                       : whatIf.deltaUsd < 0
                         ? 'text-alert'
                         : 'text-text-2'
@@ -1347,36 +1219,16 @@ export function Chapter5Trade({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded border border-hairline px-3 py-2 font-mono text-[11px] text-text-2">
-              <span>Clamped trades</span>
-              <span className="text-text">
-                {whatIf.nStopped} stopped · {whatIf.nTargeted} targeted (of {closedTrades.length})
-              </span>
+            <div role="status">
+              <EditorialNote
+                label={`Bias disclosure (${biasMeta.label}):`}
+                tone={whatIf.bias === 'none' ? 'neutral' : 'warn'}
+              >
+                {biasMeta.detail}
+              </EditorialNote>
             </div>
-
-            {/* Exact Directional Bias Disclosure */}
-            <div
-              role="status"
-              className={`rounded-md border px-3 py-2.5 text-xs leading-relaxed ${
-                whatIf.bias === 'none'
-                  ? 'border-hairline bg-surface-2/40 text-text-2'
-                  : 'border-warn/45 bg-warn/10 text-text'
-              }`}
-            >
-              <div className="font-mono text-[10px] uppercase font-semibold">
-                Bias disclosure: {biasMeta.label}
-              </div>
-              <p className="mt-1 text-[11px] text-text-2">{biasMeta.detail}</p>
-            </div>
-
-            {/* Null intraday excursion disclosure */}
-            <p className="text-[11px] text-text-2 leading-relaxed">
-              {missingExcursionPaths
-                ? 'mfe_pct, mae_pct, and pnl_path_pct are null in these trade records — intraday path excursions are unobserved, so clamping final returns is only a linear ex-post preview and requires a full engine re-backtest.'
-                : 'Linear ex-post clamp on final realized returns — requires a full engine re-backtest for causal path execution.'}
-            </p>
-          </V3CardBody>
-        </V3Card>
+          </div>
+        </EditorialExhibit>
       </div>
     </div>
   );

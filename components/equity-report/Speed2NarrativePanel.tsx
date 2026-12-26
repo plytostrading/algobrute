@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, Sparkles, Zap } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Select,
@@ -24,10 +22,10 @@ import {
   computeRegimeMetrics,
   computeSetupFunnel,
   computeSprt,
-  diagnoseGrid,
-  scaleCapital,
   computeTotalTradeNotionalUsd,
+  diagnoseGrid,
   resolveSizing,
+  scaleCapital,
 } from '@/lib/equityReportAnalytics';
 import {
   renderChapter1Verdict,
@@ -40,6 +38,11 @@ import {
   renderChapter8Narrative,
   renderDeltaPacketSummary,
 } from '@/lib/speed1Prose';
+import {
+  LensLink,
+  StatusWord,
+  type StatusTone,
+} from '@/components/equity-report/EditorialPrimitives';
 import type {
   DeltaPacket,
   EquityReportBundle,
@@ -92,34 +95,11 @@ export const SECTION_KEY_OPTIONS: readonly {
   { key: 'skill_vs_luck_regime', label: 'Regime Skill & Diff' },
 ];
 
-const SENTIMENT_STYLES: Record<
-  string,
-  { border: string; badge: string; badgeText: string; label: string }
-> = {
-  positive: {
-    border: 'border-l-[3px] border-l-success',
-    badge: 'bg-success/10',
-    badgeText: 'text-success',
-    label: 'Positive',
-  },
-  neutral: {
-    border: 'border-l-[3px] border-l-primary',
-    badge: 'bg-mint/10',
-    badgeText: 'text-primary',
-    label: 'Neutral',
-  },
-  caution: {
-    border: 'border-l-[3px] border-l-warning',
-    badge: 'bg-warning/10',
-    badgeText: 'text-warning',
-    label: 'Caution',
-  },
-  warning: {
-    border: 'border-l-[3px] border-l-destructive',
-    badge: 'bg-alert/10',
-    badgeText: 'text-alert',
-    label: 'Warning',
-  },
+const SENTIMENT_META: Record<string, { tone: StatusTone; label: string }> = {
+  positive: { tone: 'good', label: 'Positive' },
+  neutral: { tone: 'muted', label: 'Neutral' },
+  caution: { tone: 'warn', label: 'Caution' },
+  warning: { tone: 'bad', label: 'Warning' },
 };
 
 function computeFallbackSpeed1Prose(
@@ -246,13 +226,8 @@ function LiveSpeed2Body({
   if (isLoading) {
     return (
       <div className="space-y-2" data-testid="speed2-loading">
-        <div className="flex items-center gap-2">
-          <Badge
-            variant="outline"
-            className="border-hairline-strong bg-surface-2 font-mono text-[10px] text-text-2"
-          >
-            Loading Speed-2 (gpt_luna)…
-          </Badge>
+        <div className="font-mono text-[11px] text-text-2">
+          Loading live summary…
         </div>
         <Skeleton className="h-3 w-full" />
         <Skeleton className="h-3 w-[88%]" />
@@ -270,55 +245,33 @@ function LiveSpeed2Body({
         role="status"
         aria-live="polite"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="outline"
-            className="border-warn/50 bg-warn/10 font-mono text-[10px] text-text"
-          >
-            Live Speed-2 unavailable ({statusText})
-          </Badge>
-          <span className="font-mono text-[10px] text-text-2">
-            Showing deterministic Speed-1
-          </span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-text-2">
+          <StatusWord tone="warn">Live Speed-2 unavailable ({statusText})</StatusWord>
+          <span>· Showing deterministic Speed-1</span>
         </div>
-        <p className="text-xs leading-relaxed text-text-2">{fallbackProse}</p>
+        <p className="text-[13.5px] leading-[1.65] text-text-2">{fallbackProse}</p>
       </div>
     );
   }
 
-  const style = SENTIMENT_STYLES[data.sentiment] ?? SENTIMENT_STYLES.neutral;
+  const meta = SENTIMENT_META[data.sentiment] ?? SENTIMENT_META.neutral;
 
   return (
     <div
-      className={`rounded-md border border-hairline bg-surface-2/30 p-3 space-y-1.5 ${style.border}`}
+      className="space-y-2"
       data-testid="speed2-live-insight"
       role="note"
-      aria-label={`Speed-2 AI insight: ${style.label}`}
+      aria-label={`Speed-2 AI insight: ${meta.label}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3 w-3 text-mint" aria-hidden="true" />
-          <span className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-            Speed-2 · gpt_luna
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Badge
-            variant="outline"
-            className="border-hairline-strong font-mono text-[10px] text-text-2"
-          >
-            {data.cached ? 'Cached' : 'Fresh'}
-          </Badge>
-          <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge} ${style.badgeText}`}
-          >
-            {style.label}
-          </span>
-        </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-text-2">
+        <span>Live · gpt_luna</span>
+        <span>· {data.cached ? 'Cached' : 'Fresh'}</span>
+        <span>·</span>
+        <StatusWord tone={meta.tone}>{meta.label}</StatusWord>
       </div>
-      <p className="text-xs leading-relaxed text-text">{data.summary}</p>
+      <p className="text-[13.5px] leading-[1.65] text-text">{data.summary}</p>
       {viewMode === 'evidence' && (
-        <div className="font-mono text-[10px] text-text-2 pt-1 border-t border-hairline">
+        <div className="font-mono text-[11px] text-text-2 pt-2 border-t border-hairline">
           app_key=insight:backtest_section · section={sectionKey} · cached=
           {String(data.cached)}
         </div>
@@ -376,89 +329,77 @@ export function Speed2NarrativePanel({
   return (
     <aside
       data-testid="speed2-narrative-panel"
-      aria-label="Interactive Speed-2 narration"
-      className={`rounded-lg border border-hairline-strong bg-surface ${compact ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3 h-full flex flex-col justify-between'} ${className}`}
+      aria-label="Report summary"
+      className={`${compact ? 'border-b border-hairline pb-4 space-y-2' : 'space-y-2.5'} ${className}`}
     >
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="h-3.5 w-3.5 text-mint shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-              {isLive ? 'Speed-2 Narration' : 'Narrative & Explainer'}
-            </span>
-            {lensOn && onInspectLens && (
-              <button
-                type="button"
-                onClick={() => onInspectLens('chrome.wall')}
-                className="inline-flex items-center gap-1 rounded-full border border-mint/40 bg-mint/10 px-2 py-0.5 font-mono text-[10px] uppercase text-mint"
-              >
-                <Eye className="h-2.5 w-2.5" aria-hidden="true" />
-                Speed-1/2
-              </button>
-            )}
-          </div>
-
-          <Select
-            value={selectedSectionKey}
-            onValueChange={(val) => setSelectedSectionKey(val as ValidSectionKey)}
-          >
-            <SelectTrigger
-              aria-label="Narration section topic"
-              className={`${compact ? 'w-[220px]' : 'w-full sm:w-[200px]'} h-7 text-[11px] font-mono`}
-            >
-              <SelectValue placeholder="Choose topic">{activeOptionLabel}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {SECTION_KEY_OPTIONS.map((opt) => (
-                <SelectItem
-                  key={opt.key}
-                  value={opt.key}
-                  className="text-[11px] font-mono"
-                >
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+            {isLive ? 'Summary' : 'Reading Notes'}
+          </span>
+          {lensOn && onInspectLens && (
+            <LensLink
+              lensId="chrome.wall"
+              label="Speed-1/2"
+              lensOn={lensOn}
+              onInspect={onInspectLens}
+            />
+          )}
         </div>
 
-        {isLive ? (
-          <LiveSpeed2Body
-            jobId={bundle.summary.job_id}
-            sectionKey={selectedSectionKey}
-            viewMode={viewMode}
-            fallbackProse={fallbackProse}
-          />
-        ) : (
-          <div className="space-y-2" data-testid="speed2-fixture-mode">
-            <Badge
-              variant="outline"
-              className="border-warn/50 bg-warn/10 font-mono text-[10px] text-text whitespace-normal h-auto py-1 text-left leading-snug max-w-full"
-            >
-              Deterministic Speed-1 · Connect Live API for gpt_luna Speed-2
-            </Badge>
-            <p className="text-xs leading-relaxed text-text-2">{fallbackProse}</p>
-          </div>
-        )}
+        <Select
+          value={selectedSectionKey}
+          onValueChange={(val) => setSelectedSectionKey(val as ValidSectionKey)}
+        >
+          <SelectTrigger
+            aria-label="Narration section topic"
+            className="h-7 w-auto min-w-[160px] border-0 bg-transparent px-1 font-mono text-[11px] text-text-2 shadow-none hover:text-text focus:ring-0"
+          >
+            <SelectValue placeholder="Choose topic">{activeOptionLabel}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {SECTION_KEY_OPTIONS.map((opt) => (
+              <SelectItem
+                key={opt.key}
+                value={opt.key}
+                className="text-[11px] font-mono"
+              >
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+
+      {isLive ? (
+        <LiveSpeed2Body
+          jobId={bundle.summary.job_id}
+          sectionKey={selectedSectionKey}
+          viewMode={viewMode}
+          fallbackProse={fallbackProse}
+        />
+      ) : (
+        <div className="space-y-2" data-testid="speed2-fixture-mode">
+          <div className="font-mono text-[11px] text-text-2">
+            Deterministic Speed-1 · Connect Live API for gpt_luna Speed-2
+          </div>
+          <p className="text-[13.5px] leading-[1.65] text-text-2">{fallbackProse}</p>
+        </div>
+      )}
 
       {(reactiveSummary || deltaSummary) && (
         <div
           data-testid="speed2-reactive-callout"
           role="status"
           aria-live="polite"
-          className="rounded-md border border-mint/45 bg-mint/10 px-3 py-2 space-y-1"
+          className="border-t border-hairline pt-2.5 text-xs leading-relaxed text-text"
         >
-          <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-mint">
-            <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Reactive Explanation
-          </div>
-          {reactiveSummary && (
-            <p className="text-xs leading-relaxed text-text">{reactiveSummary}</p>
-          )}
-          {deltaSummary && (
-            <p className="text-xs leading-relaxed text-text">{deltaSummary}</p>
-          )}
+          <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2 mr-2">
+            Updated
+          </span>
+          {reactiveSummary && <span>{reactiveSummary}</span>}
+          {reactiveSummary && deltaSummary && <span className="mx-1.5 text-text-2">·</span>}
+          {deltaSummary && <span>{deltaSummary}</span>}
         </div>
       )}
     </aside>

@@ -191,7 +191,7 @@ describe('Speed2NarrativePanel & live preview toggle (Item 2)', () => {
     ).toBe(true);
     expect(requestedUrls.some((u) => u.includes('executive_summary'))).toBe(false);
     expect(screen.getByText(/Live gpt_luna readout/i)).toBeInTheDocument();
-    expect(screen.getByText('Cached')).toBeInTheDocument();
+    expect(screen.getByText(/Cached/)).toBeInTheDocument();
     expect(screen.getByText('Caution')).toBeInTheDocument();
 
     // Switching chapter triggers valid section key; HTTP 503 falls back cleanly to Speed-1
@@ -278,7 +278,7 @@ describe('Speed2NarrativePanel & live preview toggle (Item 2)', () => {
     });
     await user.click(screen.getByRole('button', { name: 'Switch to AB-413 Fixtures' }));
     await waitFor(() => {
-      expect(screen.getByTestId('speed2-narrative-panel')).toBeInTheDocument();
+      expect(screen.getByTestId('chapter-8-handoff')).toBeInTheDocument();
     });
   });
 });

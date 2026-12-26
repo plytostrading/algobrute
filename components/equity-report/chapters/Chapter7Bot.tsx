@@ -16,26 +16,23 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Activity,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  Gauge,
-  LineChart as LineChartIcon,
-  Lock,
   Pause,
   Play,
-  RefreshCw,
-  ShieldAlert,
   SkipBack,
   SkipForward,
-  Table as TableIcon,
-  Wrench,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
+import {
+  ChapterLead,
+  EditorialExhibit,
+  EditorialNote,
+  LensLink,
+  StatusWord,
+  ToggleTextButton,
+  type StatusTone,
+} from '@/components/equity-report/EditorialPrimitives';
 import {
   REGIME_PALETTE,
   SERIES_PALETTE,
@@ -108,86 +105,36 @@ const REVERSIBLE_THROTTLE_RULES = [
   },
 ] as const;
 
-function LensChip({
-  lensId,
-  label,
-  tone = 'yellow',
-  lensOn,
-  onInspect,
-}: {
-  lensId: string;
-  label: string;
-  tone?: 'yellow' | 'amber';
-  lensOn: boolean;
-  onInspect: (id: string) => void;
-}) {
-  if (!lensOn) return null;
-  const toneClass =
-    tone === 'amber'
-      ? 'border-alert/40 bg-alert/10 text-alert hover:bg-alert/20'
-      : 'border-warn/50 bg-warn/15 text-text hover:bg-warn/25';
-  return (
-    <button
-      type="button"
-      onClick={() => onInspect(lensId)}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider transition-colors ${toneClass}`}
-    >
-      <Eye className="h-2.5 w-2.5" aria-hidden="true" />
-      {label}
-    </button>
-  );
-}
-
-function RegimeBadge({ regime }: { regime: RegimeId | null }) {
+function RegimeInline({ regime }: { regime: RegimeId | null }) {
   if (regime == null) {
-    return (
-      <Badge variant="outline" className="font-mono text-[10px] text-text-2">
-        — · UNKNOWN
-      </Badge>
-    );
+    return <span className="font-mono text-[11px] text-text-2">— · UNKNOWN</span>;
   }
   const entry = REGIME_PALETTE[regime];
   return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded border border-hairline-strong px-2 py-0.5 font-mono text-[11px] font-medium text-text"
-      style={{ backgroundColor: `${entry.color}26` }}
-    >
+    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-text">
       <span
-        className="inline-flex h-4 w-4 items-center justify-center rounded-sm text-[10px] font-bold text-bg"
+        className="inline-block h-2 w-2 shrink-0"
         style={{ backgroundColor: entry.color }}
-      >
-        {entry.code}
-      </span>
-      {entry.name}
+        aria-hidden="true"
+      />
+      {entry.code} · {entry.name}
     </span>
   );
 }
 
-function shStatusBadge(status: (typeof SH_CAPABILITIES)[number]['status']): {
+function shStatusMeta(status: (typeof SH_CAPABILITIES)[number]['status']): {
   label: string;
-  className: string;
+  tone: StatusTone;
 } {
   switch (status) {
     case 'active':
-      return {
-        label: 'active',
-        className: 'border-mint-2/50 bg-mint/10 text-mint-2',
-      };
+      return { label: 'active', tone: 'good' };
     case 'deleted':
-      return {
-        label: 'deleted 2026-08-06',
-        className: 'border-alert/45 bg-alert/10 text-alert',
-      };
+      return { label: 'deleted 2026-08-06', tone: 'bad' };
     case 'retired':
-      return {
-        label: 'retired — operator recovery',
-        className: 'border-warn/50 bg-warn/15 text-text',
-      };
+      return { label: 'retired — operator recovery', tone: 'warn' };
     case 'source_needed':
-      return {
-        label: 'source needed',
-        className: 'border-hairline-strong bg-surface-2 text-text-2',
-      };
+      return { label: 'source needed', tone: 'muted' };
   }
 }
 
@@ -451,62 +398,42 @@ export function Chapter7Bot({
     if (frames.length === 0) return [];
     const start = Math.max(0, safeFrameIdx - 5);
     const end = Math.min(frames.length - 1, safeFrameIdx + 5);
-    const slice = frames.slice(start, end + 1);
-    return slice;
+    return frames.slice(start, end + 1);
   }, [frames, safeFrameIdx]);
 
   const finalSprtState =
-    sprt && sprt.points.length > 0
-      ? sprt.points[sprt.points.length - 1].state
-      : 'unavailable';
+    sprt && sprt.points.length > 0 ? sprt.points[sprt.points.length - 1].state : 'unavailable';
+
+  const transportBtnClass =
+    'inline-flex items-center gap-1 border border-hairline-strong bg-surface px-2.5 py-1 font-mono text-[11px] text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
-    <div className="space-y-6" data-testid="chapter-7-bot">
-      {/* Chapter Header & Speed-1 Narrative (1 eyebrow here) */}
-      <section className="rounded-lg border border-hairline-strong bg-surface p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="eyebrow !text-text-2 !mb-0">
-            Chapter 07 · The Bot — What will it do without me?
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-            >
-              In-sample replay — NOT live broker fills
-            </Badge>
-            <LensChip
-              lensId="ch7.monitors"
-              label="YELLOW · T1"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </div>
-        </div>
+    <div className="space-y-10" data-testid="chapter-7-bot">
+      <ChapterLead
+        eyebrow="Chapter 07 · The Bot — What will it do without me?"
+        headline={`Causal replay spans ${frames.length.toLocaleString()} sessions with ${cusumAlarms} CUSUM alarm${cusumAlarms === 1 ? '' : 's'} and SPRT state “${finalSprtState}”.`}
+        narrative={narrative}
+        meta={<StatusWord tone="warn">In-sample replay — NOT live broker fills</StatusWord>}
+        lens={{
+          id: 'ch7.monitors',
+          label: 'YELLOW · T1',
+          lensOn,
+          onInspect: onInspectLens,
+        }}
+      />
 
-        <h2 className="font-display text-3xl leading-tight font-normal text-text">
-          Causal replay spans {frames.length.toLocaleString()} sessions with {cusumAlarms} CUSUM
-          alarm{cusumAlarms === 1 ? '' : 's'} and SPRT state &ldquo;{finalSprtState}&rdquo;.
-        </h2>
-
-        <p
-          className="max-w-4xl text-sm leading-relaxed text-text-2"
-          aria-live={isPlaying ? 'off' : 'polite'}
-        >
-          {narrative}
-        </p>
-      </section>
-
-      {/* 12-Col Cockpit Playback Stage with Docked Transport Bar */}
-      <section className="space-y-4">
-        {/* Docked Transport Bar */}
-        <div className="rounded-lg border border-hairline-strong bg-surface p-3.5 space-y-3">
+      {/* Playback Stage: Hairline Transport Bar + 9/3 Timeline & Telemetry HUD */}
+      <section className="space-y-6">
+        <div className="border-y border-hairline py-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Replay transport controls">
-              <Button
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Replay transport controls"
+            >
+              <button
                 type="button"
-                size="xs"
-                variant="outline"
+                className={transportBtnClass}
                 onClick={() => {
                   setIsPlaying(false);
                   setFrameIdx(0);
@@ -514,24 +441,26 @@ export function Chapter7Bot({
                 disabled={safeFrameIdx === 0 || frames.length === 0}
                 aria-label="Jump to first bar"
               >
-                <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+                <SkipBack className="h-3 w-3" aria-hidden="true" />
                 Start
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                size="xs"
-                variant="outline"
+                className={transportBtnClass}
                 onClick={() => handleStep(-1)}
                 disabled={safeFrameIdx === 0 || frames.length === 0}
                 aria-label="Step back 1 bar"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-3 w-3" aria-hidden="true" />
                 -1
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                size="xs"
-                variant={isPlaying ? 'secondary' : 'default'}
+                className={`inline-flex items-center gap-1 border px-3 py-1 font-mono text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  isPlaying
+                    ? 'border-hairline-strong bg-surface text-text hover:border-text'
+                    : 'border-text bg-text text-bg hover:opacity-90'
+                }`}
                 onClick={handleTogglePlay}
                 disabled={prefersReducedMotion || frames.length <= 1}
                 aria-pressed={isPlaying}
@@ -539,31 +468,29 @@ export function Chapter7Bot({
               >
                 {isPlaying ? (
                   <>
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Pause className="h-3 w-3" aria-hidden="true" />
                     Pause
                   </>
                 ) : (
                   <>
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Play className="h-3 w-3" aria-hidden="true" />
                     Play
                   </>
                 )}
-              </Button>
-              <Button
+              </button>
+              <button
                 type="button"
-                size="xs"
-                variant="outline"
+                className={transportBtnClass}
                 onClick={() => handleStep(1)}
                 disabled={safeFrameIdx >= maxIdx || frames.length === 0}
                 aria-label="Step forward 1 bar"
               >
                 +1
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-              <Button
+                <ChevronRight className="h-3 w-3" aria-hidden="true" />
+              </button>
+              <button
                 type="button"
-                size="xs"
-                variant="outline"
+                className={transportBtnClass}
                 onClick={() => {
                   setIsPlaying(false);
                   setFrameIdx(maxIdx);
@@ -572,40 +499,40 @@ export function Chapter7Bot({
                 aria-label="Jump to last bar"
               >
                 End
-                <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
+                <SkipForward className="h-3 w-3" aria-hidden="true" />
+              </button>
             </div>
 
-            {/* Speed Selector */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1" role="group" aria-label="Playback speed">
-                <span className="font-mono text-[10px] uppercase text-text-2 mr-1">Speed</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-1.5" role="group" aria-label="Playback speed">
+                <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2 mr-1">
+                  Speed
+                </span>
                 {SPEED_OPTIONS.map((opt) => (
                   <button
                     key={opt}
                     type="button"
                     onClick={() => setSpeed(opt)}
                     aria-pressed={speed === opt}
-                    className={`rounded border px-2 py-0.5 font-mono text-[11px] transition-colors ${
+                    className={`border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors ${
                       speed === opt
-                        ? 'border-text bg-text text-bg font-semibold'
-                        : 'border-hairline-strong bg-surface text-text-2 hover:text-text hover:bg-surface-2'
+                        ? 'border-text bg-text text-bg font-medium'
+                        : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
                     }`}
                   >
                     {opt} bars/s
                   </button>
                 ))}
               </div>
-              <div className="font-mono text-xs text-text numeric-data">
+              <div className="font-mono text-xs text-text tabular-nums">
                 Bar {frames.length > 0 ? safeFrameIdx + 1 : 0} / {frames.length} ·{' '}
                 <span className="text-text-2">{currentFrame?.bar.date ?? '—'}</span>
               </div>
             </div>
           </div>
 
-          {/* Day Scrubber */}
           <div className="flex items-center gap-3">
-            <span className="font-mono text-[10px] text-text-2 shrink-0">
+            <span className="font-mono text-[10px] tabular-nums text-text-2 shrink-0">
               {frames[0]?.bar.date ?? '—'}
             </span>
             <Slider
@@ -623,55 +550,34 @@ export function Chapter7Bot({
               }}
               disabled={frames.length <= 1}
             />
-            <span className="font-mono text-[10px] text-text-2 shrink-0">
+            <span className="font-mono text-[10px] tabular-nums text-text-2 shrink-0">
               {frames[maxIdx]?.bar.date ?? '—'}
             </span>
           </div>
 
           {prefersReducedMotion && (
-            <p className="text-[11px] font-mono text-text-2">
-              Reduced-motion preference active: continuous playback is disabled; use Step -1 / +1
-              or the day scrubber to inspect bars.
-            </p>
+            <EditorialNote label="Reduced-motion preference active:">
+              Continuous playback is disabled; use Step -1 / +1 or the day scrubber to inspect bars.
+            </EditorialNote>
           )}
         </div>
 
-        {/* 9/3 Timeline Chart & Live Bot Telemetry HUD */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* 9-col Equity & Drawdown Timeline */}
-          <V3Card className="lg:col-span-9">
-            <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-text">
-                  Equity curve & underwater drawdown replay
-                </h3>
-                <p className="text-xs text-text-2 mt-0.5">
-                  Solid trace reflects data dated on or before {currentFrame?.bar.date ?? '—'};
-                  ~10% capital deployed per trade.
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
+        {/* 9/3 Timeline Chart & Strictly Causal Bot Telemetry HUD */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <EditorialExhibit
+            className="lg:col-span-9"
+            title="Equity curve & underwater drawdown replay"
+            subtitle={`Solid trace reflects data dated on or before ${currentFrame?.bar.date ?? '—'}; ~10% capital deployed per trade.`}
+            actions={
+              <ToggleTextButton
+                active={showTimelineTable}
                 onClick={() => setShowTimelineTable((prev) => !prev)}
-                aria-pressed={showTimelineTable}
               >
-                {showTimelineTable ? (
-                  <>
-                    <LineChartIcon className="h-3 w-3" aria-hidden="true" />
-                    View as chart
-                  </>
-                ) : (
-                  <>
-                    <TableIcon className="h-3 w-3" aria-hidden="true" />
-                    View as table
-                  </>
-                )}
-              </Button>
-            </V3CardHead>
-
-            <V3CardBody className="space-y-3">
+                {showTimelineTable ? 'View as chart' : 'View as table'}
+              </ToggleTextButton>
+            }
+          >
+            <div className="space-y-3">
               {frames.length === 0 ? (
                 <p className="py-12 text-center text-xs text-text-2">
                   No time-series bars available for playback.
@@ -680,46 +586,40 @@ export function Chapter7Bot({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                        <th className="py-2 pr-3">Bar</th>
-                        <th className="py-2 pr-3">Date</th>
-                        <th className="py-2 pr-3">Regime</th>
-                        <th className="py-2 pr-3">Close (Pre-Split)</th>
-                        <th className="py-2 pr-3">Equity (start = 1.0)</th>
-                        <th className="py-2 pr-3">Drawdown</th>
-                        <th className="py-2">Closed Trades</th>
+                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                        <th className="py-2 pr-3 font-normal">Bar</th>
+                        <th className="py-2 pr-3 font-normal">Date</th>
+                        <th className="py-2 pr-3 font-normal">Regime</th>
+                        <th className="py-2 pr-3 font-normal">Close (Pre-Split)</th>
+                        <th className="py-2 pr-3 font-normal">Equity (start = 1.0)</th>
+                        <th className="py-2 pr-3 font-normal">Drawdown</th>
+                        <th className="py-2 font-normal">Closed Trades</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-hairline font-mono tabular-nums">
                       {timelineTableSample.map((f) => {
                         const active = f.bar.idx === safeFrameIdx;
                         const reg = f.bar.regime != null ? REGIME_PALETTE[f.bar.regime] : null;
                         return (
                           <tr
                             key={f.bar.idx}
-                            className={`border-b border-hairline ${
-                              active ? 'bg-surface-2/80 font-semibold' : ''
-                            }`}
+                            className={active ? 'bg-bg-2 font-semibold' : undefined}
                           >
-                            <td className="py-2 pr-3 font-mono text-text-2">{f.bar.idx + 1}</td>
-                            <td className="py-2 pr-3 font-mono text-text">{f.bar.date}</td>
-                            <td className="py-2 pr-3 font-mono text-text-2">
+                            <td className="py-2 pr-3 text-text-2">{f.bar.idx + 1}</td>
+                            <td className="py-2 pr-3 text-text">{f.bar.date}</td>
+                            <td className="py-2 pr-3 text-text-2">
                               {reg ? `${reg.code} · ${reg.name}` : '—'}
                             </td>
-                            <td className="py-2 pr-3 font-mono text-text-2 numeric-data">
-                              {fmtUsd(f.bar.close)}
-                            </td>
-                            <td className="py-2 pr-3 font-mono text-text numeric-data">
+                            <td className="py-2 pr-3 text-text-2">{fmtUsd(f.bar.close)}</td>
+                            <td className="py-2 pr-3 text-text">
                               {f.bar.equity != null && Number.isFinite(f.bar.equity)
                                 ? f.bar.equity.toFixed(4)
                                 : '—'}
                             </td>
-                            <td className="py-2 pr-3 font-mono text-alert numeric-data">
+                            <td className="py-2 pr-3 text-alert">
                               {f.drawdownPct != null ? fmtPct(f.drawdownPct, 2, false) : '—'}
                             </td>
-                            <td className="py-2 font-mono text-text-2 numeric-data">
-                              {f.tradesClosed}
-                            </td>
+                            <td className="py-2 text-text-2">{f.tradesClosed}</td>
                           </tr>
                         );
                       })}
@@ -888,412 +788,349 @@ export function Chapter7Bot({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2 text-[11px] font-mono text-text-2">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] font-mono text-text-2">
+                <div className="flex flex-wrap items-center gap-3">
                   {([0, 1, 2, 3] as const).map((r) => (
-                    <span key={r} className="inline-flex items-center gap-1">
+                    <span key={r} className="inline-flex items-center gap-1.5">
                       <span
-                        className="inline-block h-2.5 w-2.5 rounded-sm border border-text-2/40"
+                        className="inline-block h-2.5 w-2.5 border border-hairline-strong"
                         style={{ backgroundColor: `${REGIME_PALETTE[r].color}40` }}
+                        aria-hidden="true"
                       />
                       {REGIME_PALETTE[r].code} {REGIME_PALETTE[r].name}
                     </span>
                   ))}
                 </div>
-                <span>
+                <span className="tabular-nums">
                   n = {frames.length.toLocaleString()} sessions · Interval not available (single
                   path_id=0 in-sample replay)
                 </span>
               </div>
-            </V3CardBody>
-          </V3Card>
+            </div>
+          </EditorialExhibit>
 
           {/* 3-col Strictly Causal Bot Telemetry HUD */}
-          <V3Card className="lg:col-span-3 flex flex-col">
-            <V3CardHead className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <Gauge className="h-4 w-4 text-text-2" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-text">Bot Telemetry HUD</h3>
-              </div>
-              <Badge variant="outline" className="font-mono text-[10px] text-text-2">
-                Causal
-              </Badge>
-            </V3CardHead>
-
-            <V3CardBody className="flex-1 flex flex-col justify-between space-y-3">
-              <dl className="space-y-2.5 text-xs" aria-live="off">
-                <HudRow label="Date" value={currentFrame?.bar.date ?? '—'} />
-                <HudRow
-                  label="Close (Pre-Split)"
-                  value={fmtUsd(currentFrame?.bar.close)}
-                  sub="USD, pre-2020-split share basis"
-                />
-                <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
-                  <dt className="font-mono text-[11px] text-text-2">Regime</dt>
-                  <dd>
-                    <RegimeBadge regime={currentFrame?.bar.regime ?? null} />
-                  </dd>
-                </div>
-                <HudRow
-                  label="Equity (start = 1.0)"
-                  value={
-                    currentFrame?.bar.equity != null &&
-                    Number.isFinite(currentFrame.bar.equity)
-                      ? currentFrame.bar.equity.toFixed(4)
-                      : '—'
-                  }
-                />
-                <HudRow
-                  label="Drawdown"
-                  value={
-                    currentFrame?.drawdownPct != null
-                      ? fmtPct(currentFrame.drawdownPct, 2, false)
-                      : '—'
-                  }
-                  valueClass={
-                    (currentFrame?.drawdownPct ?? 0) < -1 ? 'text-alert' : 'text-text'
-                  }
-                />
-                <HudRow
-                  label="Trades Closed"
-                  value={`${currentFrame?.tradesClosed ?? 0} / ${totalClosedTrades}`}
-                />
-                <HudRow
-                  label="Position"
-                  value={
-                    currentFrame?.openTradeId
-                      ? `Open (${currentFrame.openTradeId.slice(0, 10)})`
-                      : 'Flat'
-                  }
-                  valueClass={currentFrame?.openTradeId ? 'text-mint-2' : 'text-text-2'}
-                />
-                <HudRow
-                  label="CUSUM S⁺ / S⁻"
-                  value={
-                    currentFrame?.cusum
-                      ? `${currentFrame.cusum.sPos.toFixed(2)} / ${currentFrame.cusum.sNeg.toFixed(2)}`
-                      : '0.00 / 0.00'
-                  }
-                  sub={
-                    currentFrame?.cusum?.alarm
-                      ? `Alarm triggered (${currentFrame.cusum.alarm})`
-                      : 'Threshold h = 5.0'
-                  }
-                />
-                <HudRow
-                  label="SPRT Λ & State"
-                  value={
-                    currentFrame
-                      ? currentFrame.sprtLlr != null
-                        ? `${currentFrame.sprtLlr.toFixed(2)} · ${currentFrame.sprtState}`
-                        : 'Unavailable'
-                      : '—'
-                  }
-                  valueClass={
-                    currentFrame?.sprtState === 'degraded'
-                      ? 'text-alert'
-                      : currentFrame?.sprtState === 'healthy'
-                        ? 'text-mint-2'
-                        : 'text-text'
-                  }
-                  last
-                />
-              </dl>
-
-              <p className="border-t border-hairline pt-2 text-[11px] text-text-2">
+          <EditorialExhibit
+            className="lg:col-span-3"
+            title="Bot telemetry"
+            actions={<StatusWord tone="muted">Causal</StatusWord>}
+            footnote={
+              <>
                 Reads only bars and exits dated ≤{' '}
                 <span className="font-mono text-text">{currentFrame?.bar.date ?? '—'}</span>.
-              </p>
-            </V3CardBody>
-          </V3Card>
+              </>
+            }
+          >
+            <dl className="divide-y divide-hairline text-xs" aria-live="off">
+              <HudRow label="Date" value={currentFrame?.bar.date ?? '—'} />
+              <HudRow
+                label="Close (Pre-Split)"
+                value={fmtUsd(currentFrame?.bar.close)}
+                sub="USD, pre-2020-split share basis"
+              />
+              <div className="flex items-center justify-between gap-2 py-2">
+                <dt className="font-mono text-[11px] text-text-2">Regime</dt>
+                <dd>
+                  <RegimeInline regime={currentFrame?.bar.regime ?? null} />
+                </dd>
+              </div>
+              <HudRow
+                label="Equity (start = 1.0)"
+                value={
+                  currentFrame?.bar.equity != null && Number.isFinite(currentFrame.bar.equity)
+                    ? currentFrame.bar.equity.toFixed(4)
+                    : '—'
+                }
+              />
+              <HudRow
+                label="Drawdown"
+                value={
+                  currentFrame?.drawdownPct != null
+                    ? fmtPct(currentFrame.drawdownPct, 2, false)
+                    : '—'
+                }
+                valueClass={(currentFrame?.drawdownPct ?? 0) < -1 ? 'text-alert' : 'text-text'}
+              />
+              <HudRow
+                label="Trades Closed"
+                value={`${currentFrame?.tradesClosed ?? 0} / ${totalClosedTrades}`}
+              />
+              <HudRow
+                label="Position"
+                value={
+                  currentFrame?.openTradeId
+                    ? `Open (${currentFrame.openTradeId.slice(0, 10)})`
+                    : 'Flat'
+                }
+                valueClass={currentFrame?.openTradeId ? 'text-mint' : 'text-text-2'}
+              />
+              <HudRow
+                label="CUSUM S⁺ / S⁻"
+                value={
+                  currentFrame?.cusum
+                    ? `${currentFrame.cusum.sPos.toFixed(2)} / ${currentFrame.cusum.sNeg.toFixed(2)}`
+                    : '0.00 / 0.00'
+                }
+                sub={
+                  currentFrame?.cusum?.alarm
+                    ? `Alarm triggered (${currentFrame.cusum.alarm})`
+                    : 'Threshold h = 5.0'
+                }
+              />
+              <HudRow
+                label="SPRT Λ & State"
+                value={
+                  currentFrame
+                    ? currentFrame.sprtLlr != null
+                      ? `${currentFrame.sprtLlr.toFixed(2)} · ${currentFrame.sprtState}`
+                      : 'Unavailable'
+                    : '—'
+                }
+                valueClass={
+                  currentFrame?.sprtState === 'degraded'
+                    ? 'text-alert'
+                    : currentFrame?.sprtState === 'healthy'
+                      ? 'text-mint'
+                      : 'text-text'
+                }
+              />
+            </dl>
+          </EditorialExhibit>
         </div>
       </section>
 
       {/* 6/6 Monitors: CUSUM & Bernoulli SPRT */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left 6-col: Unit-Size Two-Sided CUSUM */}
-        <V3Card className="lg:col-span-6">
-          <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-text">
-                Unit-size two-sided CUSUM (k = 0.5, h = 5.0)
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                In-sample replay — NOT live broker fills · standardized against backtest μ₀ / σ₀
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                onClick={() => setShowCusumTable((prev) => !prev)}
-                aria-pressed={showCusumTable}
-              >
-                {showCusumTable ? (
-                  <>
-                    <LineChartIcon className="h-3 w-3" aria-hidden="true" />
-                    View as chart
-                  </>
-                ) : (
-                  <>
-                    <TableIcon className="h-3 w-3" aria-hidden="true" />
-                    View as table
-                  </>
-                )}
-              </Button>
-            </div>
-          </V3CardHead>
-
-          <V3CardBody className="space-y-3">
-            {cusum.length === 0 ? (
-              <p className="py-10 text-center text-xs text-text-2">
-                CUSUM requires passport return mean/std and closed trades.
-              </p>
-            ) : showCusumTable ? (
-              <div className="max-h-[260px] overflow-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                      <th className="py-2 pr-3">#</th>
-                      <th className="py-2 pr-3">Exit Date</th>
-                      <th className="py-2 pr-3">z (x)</th>
-                      <th className="py-2 pr-3">S⁺</th>
-                      <th className="py-2 pr-3">S⁻</th>
-                      <th className="py-2">Alarm</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cusum.map((pt) => (
-                      <tr
-                        key={pt.i}
-                        className={`border-b border-hairline ${
-                          pt.i === activeCusumTradeIdx ? 'bg-surface-2/80 font-semibold' : ''
-                        }`}
-                      >
-                        <td className="py-1.5 pr-3 font-mono text-text-2">{pt.i}</td>
-                        <td className="py-1.5 pr-3 font-mono text-text">{pt.date}</td>
-                        <td className="py-1.5 pr-3 font-mono text-text-2 numeric-data">
-                          {pt.x.toFixed(2)}
-                        </td>
-                        <td className="py-1.5 pr-3 font-mono text-text numeric-data">
-                          {pt.sPos.toFixed(2)}
-                        </td>
-                        <td className="py-1.5 pr-3 font-mono text-text numeric-data">
-                          {pt.sNeg.toFixed(2)}
-                        </td>
-                        <td className="py-1.5 font-mono text-alert">
-                          {pt.alarm ?? '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="h-[250px] w-full">
-                <ResponsiveContainer width="100%" height={250}>
-                  <ComposedChart
-                    data={cusum}
-                    margin={{ top: 14, right: 16, left: 14, bottom: 26 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                    <XAxis
-                      dataKey="i"
-                      tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                      label={{
-                        value: 'Closed Trade # (Ordered by Exit Date)',
-                        position: 'insideBottom',
-                        offset: -16,
-                        style: {
-                          fontSize: 10,
-                          fill: 'var(--text-2)',
-                          fontFamily: 'var(--f-mono)',
-                        },
-                      }}
-                    />
-                    <YAxis
-                      domain={[0, (dataMax: number) => Math.max(5.5, Math.ceil(dataMax + 0.5))]}
-                      tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                      label={{
-                        value: 'CUSUM (σ units)',
-                        angle: -90,
-                        position: 'insideLeft',
-                        offset: -2,
-                        style: {
-                          fontSize: 10,
-                          fill: 'var(--text-2)',
-                          textAnchor: 'middle',
-                          fontFamily: 'var(--f-mono)',
-                        },
-                      }}
-                    />
-                    <ReferenceLine
-                      y={5.0}
-                      stroke="var(--alert)"
-                      strokeDasharray="4 3"
-                      label={{
-                        value: 'Alarm h = 5.0',
-                        position: 'insideTopRight',
-                        fill: 'var(--alert)',
-                        fontSize: 10,
-                        fontFamily: 'var(--f-mono)',
-                      }}
-                    />
-                    <ReferenceLine
-                      y={0.5}
-                      stroke="var(--text-2)"
-                      strokeDasharray="2 3"
-                      label={{
-                        value: 'k = 0.5',
-                        position: 'insideBottomRight',
-                        fill: 'var(--text-2)',
-                        fontSize: 10,
-                        fontFamily: 'var(--f-mono)',
-                      }}
-                    />
-                    {activeCusumTradeIdx > 0 && (
-                      <ReferenceLine
-                        x={activeCusumTradeIdx}
-                        stroke="var(--text)"
-                        strokeDasharray="2 2"
-                      />
-                    )}
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--hairline-strong)',
-                        fontSize: 11,
-                        fontFamily: 'var(--f-mono)',
-                      }}
-                      formatter={(val: number, name: string) => [
-                        val.toFixed(3),
-                        name === 'sPos' ? 'S⁺ (Upside)' : 'S⁻ (Downside)',
-                      ]}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="sPos"
-                      name="sPos"
-                      stroke={SERIES_PALETTE.strategy}
-                      strokeWidth={2}
-                      isAnimationActive={false}
-                      dot={(dotProps: {
-                        cx?: number;
-                        cy?: number;
-                        payload?: CusumPoint;
-                      }) => {
-                        const { cx, cy, payload } = dotProps;
-                        if (cx == null || cy == null || payload?.alarm !== 'up') {
-                          return <g key={`sp-${payload?.i ?? 0}`} />;
-                        }
-                        return (
-                          <circle
-                            key={`sp-alarm-${payload.i}`}
-                            cx={cx}
-                            cy={cy}
-                            r={5}
-                            fill="var(--alert)"
-                            stroke="var(--surface)"
-                            strokeWidth={1.5}
-                          />
-                        );
-                      }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="sNeg"
-                      name="sNeg"
-                      stroke="#D55E00"
-                      strokeWidth={2}
-                      strokeDasharray="5 3"
-                      isAnimationActive={false}
-                      dot={(dotProps: {
-                        cx?: number;
-                        cy?: number;
-                        payload?: CusumPoint;
-                      }) => {
-                        const { cx, cy, payload } = dotProps;
-                        if (cx == null || cy == null || payload?.alarm !== 'down') {
-                          return <g key={`sn-${payload?.i ?? 0}`} />;
-                        }
-                        return (
-                          <circle
-                            key={`sn-alarm-${payload.i}`}
-                            cx={cx}
-                            cy={cy}
-                            r={5}
-                            fill="var(--alert)"
-                            stroke="var(--surface)"
-                            strokeWidth={1.5}
-                          />
-                        );
-                      }}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            <p className="border-t border-hairline pt-2 text-[11px] font-mono text-text-2">
-              n = {cusum.length} closed trades · k = 0.5, h = 5.0 (~465 trades false-alarm ARL
-              under normal returns; side resets on alarm). Interval not available (sequential
-              control chart).
-            </p>
-          </V3CardBody>
-        </V3Card>
-
-        {/* Right 6-col: Win-Rate Bernoulli SPRT */}
-        <V3Card className="lg:col-span-6">
-          <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-text">
-                Win-rate Bernoulli SPRT sequential test
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                In-sample replay — NOT live broker fills · H₀ = backtest win rate vs H₁ = breakeven
-                1/(1+b)
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setShowSprtTable((prev) => !prev)}
-              aria-pressed={showSprtTable}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title="Unit-size two-sided CUSUM (k = 0.5, h = 5.0)"
+          subtitle="In-sample replay — NOT live broker fills · standardized against backtest μ₀ / σ₀."
+          actions={
+            <ToggleTextButton
+              active={showCusumTable}
+              onClick={() => setShowCusumTable((prev) => !prev)}
             >
-              {showSprtTable ? (
-                <>
-                  <LineChartIcon className="h-3 w-3" aria-hidden="true" />
-                  View as chart
-                </>
-              ) : (
-                <>
-                  <TableIcon className="h-3 w-3" aria-hidden="true" />
-                  View as table
-                </>
-              )}
-            </Button>
-          </V3CardHead>
+              {showCusumTable ? 'View as chart' : 'View as table'}
+            </ToggleTextButton>
+          }
+          footnote={
+            <span className="font-mono tabular-nums">
+              n = {cusum.length} closed trades · k = 0.5, h = 5.0 (~465 trades false-alarm ARL under
+              normal returns; side resets on alarm). Interval not available (sequential control
+              chart).
+            </span>
+          }
+        >
+          {cusum.length === 0 ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              CUSUM requires passport return mean/std and closed trades.
+            </p>
+          ) : showCusumTable ? (
+            <div className="max-h-[260px] overflow-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="sticky top-0 bg-bg">
+                  <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 font-normal">#</th>
+                    <th className="py-2 pr-3 font-normal">Exit Date</th>
+                    <th className="py-2 pr-3 font-normal">z (x)</th>
+                    <th className="py-2 pr-3 font-normal">S⁺</th>
+                    <th className="py-2 pr-3 font-normal">S⁻</th>
+                    <th className="py-2 font-normal">Alarm</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline font-mono tabular-nums">
+                  {cusum.map((pt) => (
+                    <tr
+                      key={pt.i}
+                      className={pt.i === activeCusumTradeIdx ? 'bg-bg-2 font-semibold' : undefined}
+                    >
+                      <td className="py-1.5 pr-3 text-text-2">{pt.i}</td>
+                      <td className="py-1.5 pr-3 text-text">{pt.date}</td>
+                      <td className="py-1.5 pr-3 text-text-2">{pt.x.toFixed(2)}</td>
+                      <td className="py-1.5 pr-3 text-text">{pt.sPos.toFixed(2)}</td>
+                      <td className="py-1.5 pr-3 text-text">{pt.sNeg.toFixed(2)}</td>
+                      <td className="py-1.5 text-alert">{pt.alarm ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="h-[250px] w-full">
+              <ResponsiveContainer width="100%" height={250}>
+                <ComposedChart data={cusum} margin={{ top: 14, right: 16, left: 14, bottom: 26 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    dataKey="i"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    label={{
+                      value: 'Closed Trade # (Ordered by Exit Date)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: {
+                        fontSize: 10,
+                        fill: 'var(--text-2)',
+                        fontFamily: 'var(--f-mono)',
+                      },
+                    }}
+                  />
+                  <YAxis
+                    domain={[0, (dataMax: number) => Math.max(5.5, Math.ceil(dataMax + 0.5))]}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    label={{
+                      value: 'CUSUM (σ units)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -2,
+                      style: {
+                        fontSize: 10,
+                        fill: 'var(--text-2)',
+                        textAnchor: 'middle',
+                        fontFamily: 'var(--f-mono)',
+                      },
+                    }}
+                  />
+                  <ReferenceLine
+                    y={5.0}
+                    stroke="var(--alert)"
+                    strokeDasharray="4 3"
+                    label={{
+                      value: 'Alarm h = 5.0',
+                      position: 'insideTopRight',
+                      fill: 'var(--alert)',
+                      fontSize: 10,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                  />
+                  <ReferenceLine
+                    y={0.5}
+                    stroke="var(--text-2)"
+                    strokeDasharray="2 3"
+                    label={{
+                      value: 'k = 0.5',
+                      position: 'insideBottomRight',
+                      fill: 'var(--text-2)',
+                      fontSize: 10,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                  />
+                  {activeCusumTradeIdx > 0 && (
+                    <ReferenceLine
+                      x={activeCusumTradeIdx}
+                      stroke="var(--text)"
+                      strokeDasharray="2 2"
+                    />
+                  )}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                    formatter={(val: number, name: string) => [
+                      val.toFixed(3),
+                      name === 'sPos' ? 'S⁺ (Upside)' : 'S⁻ (Downside)',
+                    ]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="sPos"
+                    name="sPos"
+                    stroke={SERIES_PALETTE.strategy}
+                    strokeWidth={2}
+                    isAnimationActive={false}
+                    dot={(dotProps: { cx?: number; cy?: number; payload?: CusumPoint }) => {
+                      const { cx, cy, payload } = dotProps;
+                      if (cx == null || cy == null || payload?.alarm !== 'up') {
+                        return <g key={`sp-${payload?.i ?? 0}`} />;
+                      }
+                      return (
+                        <circle
+                          key={`sp-alarm-${payload.i}`}
+                          cx={cx}
+                          cy={cy}
+                          r={5}
+                          fill="var(--alert)"
+                          stroke="var(--surface)"
+                          strokeWidth={1.5}
+                        />
+                      );
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="sNeg"
+                    name="sNeg"
+                    stroke="#D55E00"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    isAnimationActive={false}
+                    dot={(dotProps: { cx?: number; cy?: number; payload?: CusumPoint }) => {
+                      const { cx, cy, payload } = dotProps;
+                      if (cx == null || cy == null || payload?.alarm !== 'down') {
+                        return <g key={`sn-${payload?.i ?? 0}`} />;
+                      }
+                      return (
+                        <circle
+                          key={`sn-alarm-${payload.i}`}
+                          cx={cx}
+                          cy={cy}
+                          r={5}
+                          fill="var(--alert)"
+                          stroke="var(--surface)"
+                          strokeWidth={1.5}
+                        />
+                      );
+                    }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
 
-          <V3CardBody className="space-y-3">
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title="Win-rate Bernoulli SPRT sequential test"
+          subtitle="In-sample replay — NOT live broker fills · H₀ = backtest win rate vs H₁ = breakeven 1/(1+b)."
+          actions={
+            <ToggleTextButton
+              active={showSprtTable}
+              onClick={() => setShowSprtTable((prev) => !prev)}
+            >
+              {showSprtTable ? 'View as chart' : 'View as table'}
+            </ToggleTextButton>
+          }
+          footnote={
+            <span className="font-mono tabular-nums">
+              n = {sprt?.points.length ?? 0} closed trades · In-sample replay — NOT live broker
+              fills. Sequential error bounds α = 0.05 (A = +{sprt?.upperA.toFixed(3) ?? '2.890'}),
+              β = 0.10 (B = {sprt?.lowerB.toFixed(3) ?? '-2.251'}); ~
+              {sprt?.expectedNHealthy ?? '—'} expected trades to confirm H₀ (confidence interval
+              not applicable for pointwise LLR).
+            </span>
+          }
+        >
+          <div className="space-y-3">
             {sprt && sprtConfig && (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 rounded border border-hairline bg-surface-2/40 px-2.5 py-1.5 font-mono text-[11px] text-text-2">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 border-y border-hairline py-2 font-mono text-[11px] tabular-nums text-text-2">
                 <span>
-                  p₀=<strong className="text-text">{sprtConfig.p0.toFixed(3)}</strong>
+                  p₀=<span className="font-medium text-text">{sprtConfig.p0.toFixed(3)}</span>
                 </span>
                 <span>
-                  p₁=<strong className="text-text">{sprtConfig.p1.toFixed(3)}</strong>
+                  p₁=<span className="font-medium text-text">{sprtConfig.p1.toFixed(3)}</span>
                 </span>
                 <span>α=0.05 · β=0.10</span>
                 <span>
-                  A=<strong className="text-alert">+{sprt.upperA.toFixed(3)}</strong>
+                  A=<span className="font-medium text-alert">+{sprt.upperA.toFixed(3)}</span>
                 </span>
                 <span>
-                  B=<strong className="text-mint-2">{sprt.lowerB.toFixed(3)}</strong>
+                  B=<span className="font-medium text-mint">{sprt.lowerB.toFixed(3)}</span>
                 </span>
                 <span>
-                  E[N|H₀]≈<strong className="text-text">{sprt.expectedNHealthy}</strong> trades
+                  E[N|H₀]≈<span className="font-medium text-text">{sprt.expectedNHealthy}</span>{' '}
+                  trades
                 </span>
               </div>
             )}
@@ -1305,28 +1142,24 @@ export function Chapter7Bot({
             ) : showSprtTable ? (
               <div className="max-h-[220px] overflow-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                      <th className="py-2 pr-3">#</th>
-                      <th className="py-2 pr-3">Exit Date</th>
-                      <th className="py-2 pr-3">LLR (Λ)</th>
-                      <th className="py-2">State</th>
+                  <thead className="sticky top-0 bg-bg">
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">#</th>
+                      <th className="py-2 pr-3 font-normal">Exit Date</th>
+                      <th className="py-2 pr-3 font-normal">LLR (Λ)</th>
+                      <th className="py-2 font-normal">State</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-hairline font-mono tabular-nums">
                     {sprt.points.map((pt) => (
                       <tr
                         key={pt.i}
-                        className={`border-b border-hairline ${
-                          pt.i === activeSprtTradeIdx ? 'bg-surface-2/80 font-semibold' : ''
-                        }`}
+                        className={pt.i === activeSprtTradeIdx ? 'bg-bg-2 font-semibold' : undefined}
                       >
-                        <td className="py-1.5 pr-3 font-mono text-text-2">{pt.i}</td>
-                        <td className="py-1.5 pr-3 font-mono text-text">{pt.date}</td>
-                        <td className="py-1.5 pr-3 font-mono text-text numeric-data">
-                          {pt.llr.toFixed(3)}
-                        </td>
-                        <td className="py-1.5 font-mono text-text-2">{pt.state}</td>
+                        <td className="py-1.5 pr-3 text-text-2">{pt.i}</td>
+                        <td className="py-1.5 pr-3 text-text">{pt.date}</td>
+                        <td className="py-1.5 pr-3 text-text">{pt.llr.toFixed(3)}</td>
+                        <td className="py-1.5 text-text-2">{pt.state}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1385,12 +1218,12 @@ export function Chapter7Bot({
                     <ReferenceLine y={0} stroke="var(--text-2)" strokeDasharray="2 2" />
                     <ReferenceLine
                       y={sprt.lowerB}
-                      stroke="var(--mint-2)"
+                      stroke="var(--mint)"
                       strokeDasharray="4 3"
                       label={{
                         value: `Healthy B = ${sprt.lowerB.toFixed(3)}`,
                         position: 'insideBottomRight',
-                        fill: 'var(--mint-2)',
+                        fill: 'var(--mint)',
                         fontSize: 10,
                         fontFamily: 'var(--f-mono)',
                       }}
@@ -1424,175 +1257,152 @@ export function Chapter7Bot({
                 </ResponsiveContainer>
               </div>
             )}
-
-            <p className="border-t border-hairline pt-2 text-[11px] font-mono text-text-2">
-              n = {sprt?.points.length ?? 0} closed trades · In-sample replay — NOT live broker
-              fills. Sequential error bounds α = 0.05 (A = +{sprt?.upperA.toFixed(3) ?? '2.890'}),
-              β = 0.10 (B = {sprt?.lowerB.toFixed(3) ?? '-2.251'}); ~
-              {sprt?.expectedNHealthy ?? '—'} expected trades to confirm H₀ (confidence interval
-              not applicable for pointwise LLR).
-            </p>
-          </V3CardBody>
-        </V3Card>
-      </section>
-
-      {/* Circuit-Breaker Strip (1 eyebrow allowed here — section 3) */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow !text-text-2">Circuit-Breaker Architecture</div>
-            <h3 className="font-display text-2xl font-normal text-text">
-              Permanent latches halt until cleared; reversible throttles recover automatically
-            </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-            >
-              Thresholds illustrative — risk_rules {riskRuleKeys.length === 0 ? '{}' : `(${riskRuleKeys.length})`} &amp; monitoring_thresholds{' '}
-              {hasMonitoringThresholds ? 'set' : 'null'}
-            </Badge>
-            <LensChip
-              lensId="ch7.breakers"
-              label="AMBER · T2"
-              tone="amber"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </div>
-        </div>
+        </EditorialExhibit>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Permanent Latch */}
-          <V3Card className="border-l-4 border-l-alert">
-            <V3CardHead className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-alert shrink-0" aria-hidden="true" />
-                <h4 className="text-sm font-semibold text-text">
-                  {V8_RELABELS.circuitBreakerLatch}
-                </h4>
-              </div>
-              <Badge
-                variant="outline"
-                className="border-alert/45 bg-alert/10 text-alert font-mono text-[10px]"
-              >
-                Operator Clear
-              </Badge>
-            </V3CardHead>
-            <V3CardBody className="divide-y divide-hairline">
-              {PERMANENT_LATCH_RULES.map((rule) => (
-                <div key={rule.name} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold text-text">{rule.name}</span>
-                    <span className="font-mono text-[11px] text-alert">{rule.threshold}</span>
-                  </div>
-                  <p className="text-xs text-text-2">{rule.action}</p>
-                </div>
-              ))}
-              {viewMode === 'evidence' && (
-                <div className="pt-2.5 font-mono text-[11px] text-text-2 flex items-center gap-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5 text-alert shrink-0" aria-hidden="true" />
-                  SH-003 AUTO_RESUME is retired; latched bots require explicit operator recovery.
-                </div>
-              )}
-            </V3CardBody>
-          </V3Card>
-
-          {/* Reversible Throttle */}
-          <V3Card className="border-l-4 border-l-warn">
-            <V3CardHead className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-warn shrink-0" aria-hidden="true" />
-                <h4 className="text-sm font-semibold text-text">
-                  Reversible throttle: size returns when the condition clears
-                </h4>
-              </div>
-              <Badge
-                variant="outline"
-                className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-              >
-                Auto-Restore
-              </Badge>
-            </V3CardHead>
-            <V3CardBody className="divide-y divide-hairline">
-              {REVERSIBLE_THROTTLE_RULES.map((rule) => (
-                <div key={rule.name} className="py-2.5 first:pt-0 last:pb-0 space-y-0.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold text-text">{rule.name}</span>
-                    <span className="font-mono text-[11px] text-text-2">{rule.threshold}</span>
-                  </div>
-                  <p className="text-xs text-text-2">{rule.action}</p>
-                </div>
-              ))}
-              {viewMode === 'evidence' && (
-                <div className="pt-2.5 font-mono text-[11px] text-text-2 flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5 text-warn shrink-0" aria-hidden="true" />
-                  Passport carries risk_rules=
-                  {riskRuleKeys.length === 0 ? '{}' : `{${riskRuleKeys.join(', ')}}`} and
-                  monitoring_thresholds={hasMonitoringThresholds ? 'configured' : 'null'};
-                  thresholds above are illustrative runtime defaults.
-                </div>
-              )}
-            </V3CardBody>
-          </V3Card>
-        </div>
-      </section>
-
-      {/* Self-Healing Capability Map (SH-001 to SH-008) */}
-      <V3Card>
-        <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-text-2" aria-hidden="true" />
-            <div>
-              <h3 className="text-sm font-semibold text-text">
-                Self-healing capability map (SH-001 through SH-008)
-              </h3>
-              <p className="text-xs text-text-2 mt-0.5">
-                Verified against engine contract SelfHealingEventType; deleted, retired, and
-                unregistered entries surfaced explicitly.
-              </p>
-            </div>
-          </div>
-          <LensChip
-            lensId="ch7.sh_map"
+      {/* Circuit-Breaker Architecture (Clean Hairline Tables) */}
+      <EditorialExhibit
+        title="Permanent latches halt until cleared; reversible throttles recover automatically"
+        subtitle={`Thresholds illustrative — risk_rules ${riskRuleKeys.length === 0 ? '{}' : `(${riskRuleKeys.length})`} & monitoring_thresholds ${hasMonitoringThresholds ? 'set' : 'null'}.`}
+        actions={
+          <LensLink
+            lensId="ch7.breakers"
             label="AMBER · T2"
-            tone="amber"
             lensOn={lensOn}
             onInspect={onInspectLens}
           />
-        </V3CardHead>
-
-        <V3CardBody>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {SH_CAPABILITIES.map((cap) => {
-              const badge = shStatusBadge(cap.status);
-              return (
-                <div
-                  key={cap.id}
-                  className="rounded-md border border-hairline-strong bg-surface-2/30 p-3 flex flex-col justify-between gap-2"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-text">{cap.id}</span>
-                      <Badge
-                        variant="outline"
-                        className={`font-mono text-[9px] ${badge.className}`}
-                      >
-                        {badge.label}
-                      </Badge>
-                    </div>
-                    <div className="font-mono text-xs font-medium text-text">
-                      {cap.name ?? 'Source needed'}
-                    </div>
-                  </div>
-                  <p className="text-xs leading-relaxed text-text-2">{cap.note}</p>
-                </div>
-              );
-            })}
+        }
+      >
+        <div className="space-y-6">
+          {/* Permanent Latch Table */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-xs font-medium text-text">
+                {V8_RELABELS.circuitBreakerLatch}
+              </h4>
+              <StatusWord tone="bad">Operator clear</StatusWord>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-y border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-4 font-normal">Rule</th>
+                    <th className="py-2 pr-4 font-normal">Trigger Threshold</th>
+                    <th className="py-2 font-normal">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {PERMANENT_LATCH_RULES.map((rule) => (
+                    <tr key={rule.name}>
+                      <td className="py-2.5 pr-4 font-medium text-text whitespace-nowrap">
+                        {rule.name}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono text-[11px] text-alert whitespace-nowrap">
+                        {rule.threshold}
+                      </td>
+                      <td className="py-2.5 text-text-2 leading-relaxed">{rule.action}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {viewMode === 'evidence' && (
+              <EditorialNote label="Latch recovery policy:" tone="alert">
+                SH-003 AUTO_RESUME is retired; latched bots require explicit operator recovery.
+              </EditorialNote>
+            )}
           </div>
-        </V3CardBody>
-      </V3Card>
+
+          {/* Reversible Throttle Table */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-xs font-medium text-text">
+                Reversible throttle: size returns when the condition clears
+              </h4>
+              <StatusWord tone="warn">Auto-restore</StatusWord>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-y border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-4 font-normal">Rule</th>
+                    <th className="py-2 pr-4 font-normal">Trigger Threshold</th>
+                    <th className="py-2 font-normal">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {REVERSIBLE_THROTTLE_RULES.map((rule) => (
+                    <tr key={rule.name}>
+                      <td className="py-2.5 pr-4 font-medium text-text whitespace-nowrap">
+                        {rule.name}
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono text-[11px] text-text-2 whitespace-nowrap">
+                        {rule.threshold}
+                      </td>
+                      <td className="py-2.5 text-text-2 leading-relaxed">{rule.action}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {viewMode === 'evidence' && (
+              <EditorialNote label="Passport rules:" tone="warn">
+                Passport carries risk_rules=
+                {riskRuleKeys.length === 0 ? '{}' : `{${riskRuleKeys.join(', ')}}`} and
+                monitoring_thresholds={hasMonitoringThresholds ? 'configured' : 'null'}; thresholds
+                above are illustrative runtime defaults.
+              </EditorialNote>
+            )}
+          </div>
+        </div>
+      </EditorialExhibit>
+
+      {/* Self-Healing Contract Map (SH-001 through SH-008) Hairline Table */}
+      <EditorialExhibit
+        title="Self-healing capability map (SH-001 through SH-008)"
+        subtitle="Verified against engine contract SelfHealingEventType; deleted, retired, and unregistered entries surfaced explicitly."
+        actions={
+          <LensLink
+            lensId="ch7.sh_map"
+            label="AMBER · T2"
+            lensOn={lensOn}
+            onInspect={onInspectLens}
+          />
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                <th className="py-2 pr-4 font-normal">ID</th>
+                <th className="py-2 pr-4 font-normal">Contract Event</th>
+                <th className="py-2 pr-4 font-normal">Status</th>
+                <th className="py-2 font-normal">Contract Note</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {SH_CAPABILITIES.map((cap) => {
+                const status = shStatusMeta(cap.status);
+                return (
+                  <tr key={cap.id}>
+                    <td className="py-2.5 pr-4 font-mono font-medium text-text whitespace-nowrap">
+                      {cap.id}
+                    </td>
+                    <td className="py-2.5 pr-4 font-mono text-text whitespace-nowrap">
+                      {cap.name ?? 'Source needed'}
+                    </td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      <StatusWord tone={status.tone}>{status.label}</StatusWord>
+                    </td>
+                    <td className="py-2.5 text-text-2 leading-relaxed">{cap.note}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </EditorialExhibit>
     </div>
   );
 }
@@ -1602,23 +1412,17 @@ function HudRow({
   value,
   sub,
   valueClass = 'text-text',
-  last = false,
 }: {
   label: string;
   value: string;
   sub?: string;
   valueClass?: string;
-  last?: boolean;
 }) {
   return (
-    <div
-      className={`flex items-start justify-between gap-2 ${
-        last ? '' : 'border-b border-hairline pb-2'
-      }`}
-    >
+    <div className="flex items-start justify-between gap-2 py-2">
       <dt className="font-mono text-[11px] text-text-2 shrink-0">{label}</dt>
       <dd className="text-right min-w-0">
-        <div className={`font-mono text-xs font-semibold numeric-data ${valueClass}`}>{value}</div>
+        <div className={`font-mono text-xs font-medium tabular-nums ${valueClass}`}>{value}</div>
         {sub && <div className="text-[10px] text-text-2 mt-0.5">{sub}</div>}
       </dd>
     </div>

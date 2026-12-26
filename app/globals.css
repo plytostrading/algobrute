@@ -2882,3 +2882,51 @@
   cursor: pointer;
   font: inherit;
 }
+
+/* ========================================
+   Equity Report — Scoped Warm Paper Editorial (v7 Takes)
+   ======================================== */
+.er-paper {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--f-sans);
+  --f-display: "Iowan Old Style", "Instrument Serif", "Palatino Linotype", Georgia, serif;
+}
+
+.er-paper[data-er-theme="paper"] {
+  --bg: #faf9f6;
+  --bg-2: #f3f0e8;
+  --surface: #ffffff;
+  --surface-2: #f3f0e8;
+  --surface-3: #eae5da;
+  --hairline: #e4ded2;
+  --hairline-strong: #cbc3b4;
+  --text: #1a1917;
+  --text-2: #4c4842;
+  --text-3: #6b655c;
+  --mint: #1e7e4f;
+  --mint-2: #1e7e4f;
+  --mint-3: #3f6f8f;
+  --warn: #9a5a14;
+  --alert: #b83232;
+  color-scheme: light;
+}
+
+.er-paper[data-er-theme="charcoal"] {
+  --bg: #100f0d;
+  --bg-2: #171512;
+  --surface: #181613;
+  --surface-2: #221f1b;
+  --surface-3: #2c2823;
+  --hairline: rgba(242, 239, 233, 0.11);
+  --hairline-strong: rgba(242, 239, 233, 0.22);
+  --text: #f2efe9;
+  --text-2: #c6bfb3;
+  --text-3: #9e978b;
+  --mint: #5fb88a;
+  --mint-2: #5fb88a;
+  --mint-3: #7ab0d4;
+  --warn: #e2a457;
+  --alert: #e67474;
+  color-scheme: dark;
+}

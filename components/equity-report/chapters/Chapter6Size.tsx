@@ -12,19 +12,15 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  AlertTriangle,
-  BarChart3,
-  Eye,
-  Info,
-  Scale,
-  SlidersHorizontal,
-  Table as TableIcon,
-} from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
+import {
+  ChapterLead,
+  EditorialExhibit,
+  EditorialNote,
+  LensLink,
+  StatusWord,
+  ToggleTextButton,
+} from '@/components/equity-report/EditorialPrimitives';
 import {
   CAPITAL_STEPS,
   SERIES_PALETTE,
@@ -58,30 +54,6 @@ type SizingKind = SizingMode['kind'];
 const DEFAULT_CAPITAL_IDX = 1; // $100,000 measured baseline
 const CUSTOM_RISK_PRESETS = [0.5, 1.0, 2.0, 5.0] as const;
 
-function LensChip({
-  lensId,
-  label,
-  lensOn,
-  onInspect,
-}: {
-  lensId: string;
-  label: string;
-  lensOn: boolean;
-  onInspect: (id: string) => void;
-}) {
-  if (!lensOn) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => onInspect(lensId)}
-      className="inline-flex items-center gap-1 rounded-full border border-warn/50 bg-warn/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text hover:bg-warn/25 transition-colors"
-    >
-      <Eye className="h-2.5 w-2.5 text-warn" aria-hidden="true" />
-      {label}
-    </button>
-  );
-}
-
 function formatCompactUsd(value: number | null | undefined, signed = false): string {
   if (value == null || !Number.isFinite(value)) return '—';
   const abs = Math.abs(value);
@@ -103,11 +75,6 @@ function formatNotionalMultiple(fraction: number | null | undefined): string {
   const pct = `${(fraction * 100).toFixed(0)}%`;
   return fraction >= 1 ? `${pct} (${fraction.toFixed(2)}×)` : pct;
 }
-
-const MODELED_HATCH_STYLE = {
-  backgroundImage:
-    'repeating-linear-gradient(-45deg, transparent, transparent 6px, color-mix(in srgb, var(--hairline-strong) 45%, transparent) 6px, color-mix(in srgb, var(--hairline-strong) 45%, transparent) 7px)',
-} as const;
 
 export function Chapter6Size({
   bundle,
@@ -285,41 +252,20 @@ export function Chapter6Size({
   const isMeasuredActive = activePoint?.basis === 'measured';
 
   return (
-    <div className="space-y-6" data-testid="chapter-6-size">
-      {/* Chapter Header & Speed-1 Reactive Lead (1 eyebrow in chapter header) */}
-      <section className="rounded-lg border border-hairline-strong bg-surface p-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="eyebrow !text-text-2 !mb-0">
-            Chapter 06 · The Size — How much should I risk?
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className={`font-mono text-[10px] ${
-                isMeasuredActive
-                  ? 'border-mint-2/50 bg-mint/10 text-mint-2'
-                  : 'border-warn/50 bg-warn/15 text-text'
-              }`}
-            >
-              {isMeasuredActive ? 'Measured Baseline ($100K @ 10%)' : 'Modeled √s / s^1.5 Preview'}
-            </Badge>
-          </div>
-        </div>
-
-        <h2 className="font-display text-3xl leading-tight font-normal text-text">
-          {headline}
-        </h2>
-
-        <p className="max-w-4xl text-sm leading-relaxed text-text-2">{narrative}</p>
-
+    <div className="space-y-10" data-testid="chapter-6-size">
+      <ChapterLead
+        eyebrow="Chapter 06 · The Size — How much should I risk?"
+        headline={headline}
+        narrative={narrative}
+        meta={
+          <StatusWord tone={isMeasuredActive ? 'good' : 'warn'}>
+            {isMeasuredActive ? 'Measured Baseline ($100K @ 10%)' : 'Modeled √s / s^1.5 Preview'}
+          </StatusWord>
+        }
+      >
         {liveSizingBlocked && (
-          <div
-            role="note"
-            className="rounded-md border border-alert/40 bg-alert/10 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-text"
-          >
-            <AlertTriangle className="h-4 w-4 text-alert shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <strong className="font-semibold">Live position sizing blocked:</strong>{' '}
+          <div role="note" className="pt-1">
+            <EditorialNote label="Live sizing blocked:" tone="alert">
               {!p
                 ? 'No passport snapshot is attached.'
                 : [
@@ -331,331 +277,295 @@ export function Chapter6Size({
                   ]
                     .filter(Boolean)
                     .join(' · ')}
-              . Outputs below are offline sensitivity diagnostics, not a live allocation recommendation.
-            </div>
+              . Outputs below are offline sensitivity diagnostics, not a live allocation
+              recommendation.
+            </EditorialNote>
           </div>
         )}
-      </section>
+      </ChapterLead>
 
       {/* Calculator Desk: 4-col sticky controls beside 8-col live outputs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* 4-col sticky controls (reorders below chart on mobile < 768px) */}
-        <V3Card className="lg:col-span-4 lg:sticky lg:top-6 order-2 lg:order-1">
-          <V3CardHead className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-text-2" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-text">
-                Capital & position-sizing desk
-              </h3>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <aside className="lg:col-span-4 lg:sticky lg:top-6 order-2 lg:order-1 border-t border-hairline pt-5 space-y-6">
+          <h3 className="font-display text-[22px] leading-[1.25] font-normal tracking-[-0.012em] text-text">
+            Capital &amp; position-sizing desk
+          </h3>
+
+          {/* Capital Tier Selector */}
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <label
+                htmlFor="ch6-capital-slider"
+                className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2"
+              >
+                Allocated Capital
+              </label>
+              <span className="font-mono text-base font-medium text-text tabular-nums">
+                {formatCapitalStep(selectedCapitalUsd)}
+              </span>
             </div>
-          </V3CardHead>
-          <V3CardBody className="space-y-5">
-            {/* Capital Tier Selector */}
-            <div className="space-y-2.5">
+
+            <Slider
+              id="ch6-capital-slider"
+              aria-label="Allocated capital tier"
+              min={0}
+              max={CAPITAL_STEPS.length - 1}
+              step={1}
+              value={[capitalIdx]}
+              onValueChange={(vals) => {
+                const next = vals[0];
+                if (typeof next === 'number' && next >= 0 && next < CAPITAL_STEPS.length) {
+                  setCapitalIdx(next);
+                }
+              }}
+            />
+
+            <div
+              className="flex flex-wrap gap-1.5 pt-0.5"
+              role="group"
+              aria-label="Capital tier quick steps"
+            >
+              {CAPITAL_STEPS.map((cap, idx) => {
+                const active = idx === capitalIdx;
+                const isBaseline = cap === 100_000;
+                return (
+                  <button
+                    key={cap}
+                    type="button"
+                    onClick={() => setCapitalIdx(idx)}
+                    aria-pressed={active}
+                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                      active
+                        ? 'border-text bg-text text-bg font-medium'
+                        : isBaseline
+                          ? 'border-hairline-strong bg-surface text-text underline decoration-dotted underline-offset-4 hover:border-text'
+                          : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
+                    }`}
+                  >
+                    {formatCapitalStep(cap)}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] leading-relaxed text-text-2">
+              <span className="font-mono font-medium text-text">$100K</span> at 10% notional is the
+              sole measured backtest point; all other tiers are modeled.
+            </p>
+          </div>
+
+          {/* Sizing Mode Toggle */}
+          <div className="space-y-2.5 border-t border-hairline pt-5">
+            <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+              Sizing Mode
+            </div>
+            <div
+              className="grid grid-cols-2 gap-1.5"
+              role="group"
+              aria-label="Position sizing mode"
+            >
+              {(
+                [
+                  { kind: 'as_tested', label: 'As Tested (10%)' },
+                  { kind: 'half_kelly', label: 'Half-Kelly' },
+                  { kind: 'kelly', label: 'Full Kelly' },
+                  { kind: 'custom', label: 'Custom Risk %' },
+                ] as const
+              ).map((item) => {
+                const active = sizingKind === item.kind;
+                return (
+                  <button
+                    key={item.kind}
+                    type="button"
+                    onClick={() => setSizingKind(item.kind)}
+                    aria-pressed={active}
+                    className={`border px-2.5 py-2 text-left font-mono text-[11px] transition-colors ${
+                      active
+                        ? 'border-text bg-text text-bg font-medium'
+                        : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Custom Risk % Slider */}
+          {sizingKind === 'custom' && (
+            <div className="space-y-3 border-t border-hairline pt-4">
               <div className="flex items-baseline justify-between gap-2">
                 <label
-                  htmlFor="ch6-capital-slider"
-                  className="font-mono text-[11px] uppercase tracking-wider text-text-2"
+                  htmlFor="ch6-custom-risk-slider"
+                  className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2"
                 >
-                  Allocated Capital
+                  Risk per Trade
                 </label>
-                <span className="font-mono text-base font-semibold text-text numeric-data">
-                  {formatCapitalStep(selectedCapitalUsd)}
+                <span className="font-mono text-sm font-medium text-text tabular-nums">
+                  {customRiskPct.toFixed(2)}%
                 </span>
               </div>
-
               <Slider
-                id="ch6-capital-slider"
-                aria-label="Allocated capital tier"
-                min={0}
-                max={CAPITAL_STEPS.length - 1}
-                step={1}
-                value={[capitalIdx]}
+                id="ch6-custom-risk-slider"
+                aria-label="Custom risk per trade percent"
+                min={0.25}
+                max={5.0}
+                step={0.25}
+                value={[customRiskPct]}
                 onValueChange={(vals) => {
                   const next = vals[0];
-                  if (typeof next === 'number' && next >= 0 && next < CAPITAL_STEPS.length) {
-                    setCapitalIdx(next);
+                  if (typeof next === 'number' && Number.isFinite(next)) {
+                    setCustomRiskPct(Number(next.toFixed(2)));
                   }
                 }}
               />
-
-              <div
-                className="flex flex-wrap gap-1.5 pt-1"
-                role="group"
-                aria-label="Capital tier quick steps"
-              >
-                {CAPITAL_STEPS.map((cap, idx) => {
-                  const active = idx === capitalIdx;
-                  const isBaseline = cap === 100_000;
-                  return (
-                    <button
-                      key={cap}
-                      type="button"
-                      onClick={() => setCapitalIdx(idx)}
-                      aria-pressed={active}
-                      className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
-                        active
-                          ? 'border-text bg-text text-bg font-semibold'
-                          : isBaseline
-                            ? 'border-mint-2/60 bg-surface-2 text-text hover:bg-surface-3'
-                            : 'border-hairline-strong bg-surface text-text-2 hover:text-text hover:bg-surface-2'
-                      }`}
-                    >
-                      {formatCapitalStep(cap)}
-                      {isBaseline && !active ? ' ·' : ''}
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap gap-1.5">
+                {CUSTOM_RISK_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCustomRiskPct(preset)}
+                    aria-pressed={Math.abs(customRiskPct - preset) < 1e-6}
+                    className={`border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors ${
+                      Math.abs(customRiskPct - preset) < 1e-6
+                        ? 'border-text bg-text text-bg font-medium'
+                        : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
+                    }`}
+                  >
+                    {preset.toFixed(2)}%
+                  </button>
+                ))}
               </div>
-              <p className="text-[11px] text-text-2">
-                <span className="font-mono font-medium text-text">$100K</span> at 10% notional is
-                the sole measured backtest point; all other tiers are modeled.
-              </p>
+            </div>
+          )}
+
+          {/* Requested vs Applied (1x Capped) Notional */}
+          <div className="border-t border-hairline pt-5 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                Requested vs. Applied Notional
+              </span>
+              {sizing?.capped && <StatusWord tone="warn">1× Capped</StatusWord>}
             </div>
 
-            {/* Sizing Mode Toggle */}
-            <div className="space-y-2 border-t border-hairline pt-4">
-              <div className="font-mono text-[11px] uppercase tracking-wider text-text-2">
-                Sizing Mode
+            <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Requested</div>
+                <div
+                  className="mt-1 text-sm font-medium text-text"
+                  data-testid="ch6-requested-notional"
+                >
+                  {formatNotionalMultiple(sizing?.requestedNotional)}
+                </div>
               </div>
-              <div
-                className="grid grid-cols-2 gap-1.5"
-                role="group"
-                aria-label="Position sizing mode"
-              >
-                {(
-                  [
-                    { kind: 'as_tested', label: 'As Tested (10%)' },
-                    { kind: 'half_kelly', label: 'Half-Kelly' },
-                    { kind: 'kelly', label: 'Full Kelly' },
-                    { kind: 'custom', label: 'Custom Risk %' },
-                  ] as const
-                ).map((item) => {
-                  const active = sizingKind === item.kind;
-                  return (
-                    <button
-                      key={item.kind}
-                      type="button"
-                      onClick={() => setSizingKind(item.kind)}
-                      aria-pressed={active}
-                      className={`rounded-md border px-2.5 py-2 text-left font-mono text-[11px] transition-colors ${
-                        active
-                          ? 'border-text bg-text text-bg font-semibold'
-                          : 'border-hairline-strong bg-surface text-text-2 hover:bg-surface-2 hover:text-text'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Applied (No Lev.)</div>
+                <div
+                  className="mt-1 text-sm font-medium text-mint"
+                  data-testid="ch6-applied-notional"
+                >
+                  {formatNotionalMultiple(sizing?.appliedNotional)}
+                </div>
               </div>
             </div>
 
-            {/* Custom Risk % Slider */}
-            {sizingKind === 'custom' && (
-              <div className="space-y-2.5 rounded-md border border-hairline-strong bg-surface-2/50 p-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <label
-                    htmlFor="ch6-custom-risk-slider"
-                    className="font-mono text-[11px] uppercase tracking-wider text-text-2"
-                  >
-                    Risk per Trade
-                  </label>
-                  <span className="font-mono text-sm font-semibold text-text numeric-data">
-                    {customRiskPct.toFixed(2)}%
-                  </span>
-                </div>
-                <Slider
-                  id="ch6-custom-risk-slider"
-                  aria-label="Custom risk per trade percent"
-                  min={0.25}
-                  max={5.0}
-                  step={0.25}
-                  value={[customRiskPct]}
-                  onValueChange={(vals) => {
-                    const next = vals[0];
-                    if (typeof next === 'number' && Number.isFinite(next)) {
-                      setCustomRiskPct(Number(next.toFixed(2)));
-                    }
-                  }}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {CUSTOM_RISK_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setCustomRiskPct(preset)}
-                      aria-pressed={Math.abs(customRiskPct - preset) < 1e-6}
-                      className={`rounded border px-2 py-0.5 font-mono text-[10px] ${
-                        Math.abs(customRiskPct - preset) < 1e-6
-                          ? 'border-text bg-text text-bg font-semibold'
-                          : 'border-hairline-strong bg-surface text-text-2 hover:text-text'
-                      }`}
-                    >
-                      {preset.toFixed(2)}%
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <EditorialNote>
+              Because <code className="font-mono text-text">stop_price</code> is{' '}
+              <code className="font-mono text-text">null</code>, &ldquo;risk&rdquo; denotes the
+              average losing trade (
+              <span className="font-mono text-text">
+                {p ? fmtPct(p.backtest_avg_loss_pct, 2, false) : '—'}
+              </span>
+              {(() => {
+                const prefix = '), not a stop-loss distance.';
+                if (!p) {
+                  return `${prefix} Sizing caps at the 1× unlevered ceiling.`;
+                }
+                const halfRes = resolveSizing(p, { kind: 'half_kelly' });
+                const fullRes = resolveSizing(p, { kind: 'kelly' });
+                if (halfRes?.capped && fullRes?.capped) {
+                  return `${prefix} Both Full and Half-Kelly exceed 100% notional and clamp at the 1× unlevered cap.`;
+                }
+                if (fullRes?.capped) {
+                  return `${prefix} Full Kelly exceeds 100% notional and clamps at the 1× unlevered cap; Half-Kelly stays unlevered.`;
+                }
+                return `${prefix} Both Full and Half-Kelly sit within the 1× unlevered cap.`;
+              })()}
+            </EditorialNote>
+          </div>
+        </aside>
 
-            {/* Requested vs Applied (1x Capped) Notional Box */}
-            <div className="rounded-md border border-hairline-strong bg-surface-2/40 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-text-2">
-                  Requested vs. Applied Notional
-                </span>
-                {sizing?.capped && (
-                  <Badge
-                    variant="outline"
-                    className="border-warn/50 bg-warn/15 text-text font-mono text-[10px]"
-                  >
-                    1× Capped
-                  </Badge>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded border border-hairline bg-surface p-2.5">
-                  <div className="font-mono text-[10px] uppercase text-text-2">Requested</div>
-                  <div
-                    className="mt-0.5 font-mono text-sm font-semibold text-text numeric-data"
-                    data-testid="ch6-requested-notional"
-                  >
-                    {formatNotionalMultiple(sizing?.requestedNotional)}
-                  </div>
-                </div>
-                <div className="rounded border border-hairline bg-surface p-2.5">
-                  <div className="font-mono text-[10px] uppercase text-text-2">
-                    Applied (No Lev.)
-                  </div>
-                  <div
-                    className="mt-0.5 font-mono text-sm font-semibold text-mint-2 numeric-data"
-                    data-testid="ch6-applied-notional"
-                  >
-                    {formatNotionalMultiple(sizing?.appliedNotional)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2 text-[11px] leading-relaxed text-text-2">
-                <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-text-2" aria-hidden="true" />
-                <span>
-                  Because <code className="font-mono text-text">stop_price</code> is{' '}
-                  <code className="font-mono text-text">null</code>, &ldquo;risk&rdquo; denotes the
-                  average losing trade (
-                  <span className="font-mono text-text">
-                    {p ? fmtPct(p.backtest_avg_loss_pct, 2, false) : '—'}
-                  </span>
-                  {(() => {
-                    const prefix = '), not a stop-loss distance.';
-                    if (!p) {
-                      return `${prefix} Sizing caps at the 1× unlevered ceiling.`;
-                    }
-                    const halfRes = resolveSizing(p, { kind: 'half_kelly' });
-                    const fullRes = resolveSizing(p, { kind: 'kelly' });
-                    if (halfRes?.capped && fullRes?.capped) {
-                      return `${prefix} Both Full and Half-Kelly exceed 100% notional and clamp at the 1× unlevered cap.`;
-                    }
-                    if (fullRes?.capped) {
-                      return `${prefix} Full Kelly exceeds 100% notional and clamps at the 1× unlevered cap; Half-Kelly stays unlevered.`;
-                    }
-                    return `${prefix} Both Full and Half-Kelly sit within the 1× unlevered cap.`;
-                  })()}
-                </span>
-              </div>
-            </div>
-          </V3CardBody>
-        </V3Card>
-
-        {/* 8-col live outputs split visually at $100K Measured Baseline vs Modeled */}
-        <div className="lg:col-span-8 order-1 lg:order-2 space-y-5">
-          {/* Split comparison rule: $100K Measured Baseline | Selected Modeled Scenario */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-0 rounded-lg border border-hairline-strong overflow-hidden bg-surface">
-            {/* Left: Measured Baseline */}
-            <div className="p-4 space-y-3 border-b md:border-b-0 md:border-r-2 border-hairline-strong">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text">
+        {/* 8-col live outputs */}
+        <div className="lg:col-span-8 order-1 lg:order-2 space-y-8">
+          {/* Clean hairline 2-column comparison strip: Measured Baseline vs Selected Scenario */}
+          <div className="grid grid-cols-1 md:grid-cols-2 border-y border-hairline divide-y md:divide-y-0 md:divide-x divide-hairline">
+            <div className="py-4 md:pr-6 space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
                   $100K Measured Baseline
                 </span>
-                <Badge
-                  variant="outline"
-                  className="border-mint-2/50 bg-mint/10 text-mint-2 font-mono text-[10px]"
-                >
-                  Measured
-                </Badge>
+                <StatusWord tone="good">Measured</StatusWord>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-3 font-mono tabular-nums">
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Net P&L</div>
-                  <div className="font-mono text-sm font-semibold text-text numeric-data mt-0.5">
+                  <div className="text-[10px] uppercase text-text-2">Net P&amp;L</div>
+                  <div className="mt-1 text-base font-medium text-text">
                     {fmtUsd(measuredBaseline?.netUsd, true)}
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Tier 2 ($)</div>
-                  <div className="font-mono text-sm font-semibold text-text numeric-data mt-0.5">
+                  <div className="text-[10px] uppercase text-text-2">Tier 2 ($)</div>
+                  <div className="mt-1 text-base font-medium text-text">
                     {fmtUsd(measuredBaseline?.impactUsd)}
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Impact (bps)</div>
-                  <div className="font-mono text-sm font-semibold text-text numeric-data mt-0.5">
+                  <div className="text-[10px] uppercase text-text-2">Impact (bps)</div>
+                  <div className="mt-1 text-base font-medium text-text">
                     {measuredBaseline ? `${measuredBaseline.impactBps.toFixed(2)} bps` : '—'}
                   </div>
                 </div>
               </div>
-              <div className="font-mono text-[11px] text-text-2">
+              <div className="font-mono text-[11px] tabular-nums text-text-2">
                 Scale <span className="text-text">1.00×</span> · 10% trade notional (~$10K/trade)
               </div>
             </div>
 
-            {/* Right: Selected Capital & Sizing Output */}
-            <div
-              className="p-4 space-y-3"
-              style={isMeasuredActive ? undefined : MODELED_HATCH_STYLE}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text">
+            <div className="py-4 md:pl-6 space-y-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
                   {formatCapitalStep(selectedCapitalUsd)} @ {(appliedNotional * 100).toFixed(0)}%
                   Notional
                 </span>
-                <Badge
-                  variant="outline"
-                  className={`font-mono text-[10px] ${
-                    isMeasuredActive
-                      ? 'border-mint-2/50 bg-mint/10 text-mint-2'
-                      : 'border-dashed border-warn/60 bg-surface text-text'
-                  }`}
-                >
+                <StatusWord tone={isMeasuredActive ? 'good' : 'warn'}>
                   {isMeasuredActive ? 'Measured' : 'Modeled √s / s^1.5'}
-                </Badge>
+                </StatusWord>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-3 font-mono tabular-nums">
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Projected Net</div>
+                  <div className="text-[10px] uppercase text-text-2">Projected Net</div>
                   <div
-                    className={`font-mono text-sm font-semibold numeric-data mt-0.5 ${
-                      (activePoint?.netUsd ?? 0) >= 0 ? 'text-mint-2' : 'text-alert'
+                    className={`mt-1 text-base font-medium ${
+                      (activePoint?.netUsd ?? 0) >= 0 ? 'text-mint' : 'text-alert'
                     }`}
                   >
                     {formatCompactUsd(activePoint?.netUsd, true)}
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Tier 2 ($)</div>
-                  <div className="font-mono text-sm font-semibold text-text numeric-data mt-0.5">
+                  <div className="text-[10px] uppercase text-text-2">Tier 2 ($)</div>
+                  <div className="mt-1 text-base font-medium text-text">
                     {formatCompactUsd(activePoint?.impactUsd)}
                   </div>
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] uppercase text-text-2">Impact (bps)</div>
-                  <div className="font-mono text-sm font-semibold text-text numeric-data mt-0.5">
+                  <div className="text-[10px] uppercase text-text-2">Impact (bps)</div>
+                  <div className="mt-1 text-base font-medium text-text">
                     {activePoint ? `${activePoint.impactBps.toFixed(2)} bps` : '—'}
                   </div>
                 </div>
               </div>
-              <div className="font-mono text-[11px] text-text-2">
+              <div className="font-mono text-[11px] tabular-nums text-text-2">
                 Scale{' '}
                 <span className="text-text">
                   {activePoint ? `${activePoint.scale.toFixed(2)}×` : '—'}
@@ -674,47 +584,28 @@ export function Chapter6Size({
             </div>
           </div>
 
-          {/* Capital Scaling Curve Chart / Table Card */}
-          <V3Card>
-            <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-text">
-                  Capital scaling curve: projected net P&L and square-root impact
-                </h3>
-                <p className="text-xs text-text-2 mt-0.5">
-                  Modeled (square-root bps / s^1.5 $ impact — not 2000 linear Almgren–Chriss)
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <LensChip
+          {/* Capital Scaling Curve Exhibit */}
+          <EditorialExhibit
+            title="Capital scaling curve: projected net P&L and square-root impact"
+            subtitle="Modeled (square-root bps / s^1.5 $ impact — not 2000 linear Almgren–Chriss)."
+            actions={
+              <>
+                <ToggleTextButton
+                  active={showCurveTable}
+                  onClick={() => setShowCurveTable((prev) => !prev)}
+                >
+                  {showCurveTable ? 'View as chart' : 'View as table'}
+                </ToggleTextButton>
+                <LensLink
                   lensId="ch6.capital_scaling"
                   label="YELLOW · T2"
                   lensOn={lensOn}
                   onInspect={onInspectLens}
                 />
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  onClick={() => setShowCurveTable((prev) => !prev)}
-                  aria-pressed={showCurveTable}
-                >
-                  {showCurveTable ? (
-                    <>
-                      <BarChart3 className="h-3 w-3" aria-hidden="true" />
-                      View as chart
-                    </>
-                  ) : (
-                    <>
-                      <TableIcon className="h-3 w-3" aria-hidden="true" />
-                      View as table
-                    </>
-                  )}
-                </Button>
-              </div>
-            </V3CardHead>
-
-            <V3CardBody className="space-y-3">
+              </>
+            }
+          >
+            <div className="space-y-3">
               {curvePoints.length === 0 ? (
                 <p className="py-10 text-center text-xs text-text-2">
                   Itemized Tier 0–2 trade cost records are required to compute capital scaling.
@@ -723,45 +614,39 @@ export function Chapter6Size({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                        <th className="py-2 pr-3">Capital (USD)</th>
-                        <th className="py-2 pr-3">Basis</th>
-                        <th className="py-2 pr-3">Scale (s)</th>
-                        <th className="py-2 pr-3">Net P&L (USD)</th>
-                        <th className="py-2 pr-3">Tier 2 Impact (USD)</th>
-                        <th className="py-2">Impact (bps)</th>
+                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                        <th className="py-2 pr-3 font-normal">Capital (USD)</th>
+                        <th className="py-2 pr-3 font-normal">Basis</th>
+                        <th className="py-2 pr-3 font-normal">Scale (s)</th>
+                        <th className="py-2 pr-3 font-normal">Net P&amp;L (USD)</th>
+                        <th className="py-2 pr-3 font-normal">Tier 2 Impact (USD)</th>
+                        <th className="py-2 font-normal">Impact (bps)</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-hairline font-mono tabular-nums">
                       {curvePoints.map((pt, idx) => {
                         const selected = idx === capitalIdx;
                         return (
                           <tr
                             key={pt.capitalUsd}
-                            className={`border-b border-hairline ${
-                              selected ? 'bg-surface-2/80 font-semibold' : ''
-                            }`}
+                            className={selected ? 'bg-bg-2 font-semibold' : undefined}
                           >
-                            <td className="py-2 pr-3 font-mono text-text">{pt.label}</td>
-                            <td className="py-2 pr-3 font-mono text-[11px] text-text-2">
-                              {pt.basis === 'measured' ? 'Measured' : 'Modeled'}
+                            <td className="py-2 pr-3 text-text">{pt.label}</td>
+                            <td className="py-2 pr-3 text-[11px]">
+                              <StatusWord tone={pt.basis === 'measured' ? 'good' : 'muted'}>
+                                {pt.basis === 'measured' ? 'Measured' : 'Modeled'}
+                              </StatusWord>
                             </td>
-                            <td className="py-2 pr-3 font-mono text-text-2 numeric-data">
-                              {pt.scale.toFixed(2)}×
-                            </td>
+                            <td className="py-2 pr-3 text-text-2">{pt.scale.toFixed(2)}×</td>
                             <td
-                              className={`py-2 pr-3 font-mono numeric-data ${
-                                pt.netUsd >= 0 ? 'text-mint-2' : 'text-alert'
+                              className={`py-2 pr-3 ${
+                                pt.netUsd >= 0 ? 'text-mint' : 'text-alert'
                               }`}
                             >
                               {fmtUsd(pt.netUsd, true)}
                             </td>
-                            <td className="py-2 pr-3 font-mono text-text-2 numeric-data">
-                              {fmtUsd(pt.impactUsd)}
-                            </td>
-                            <td className="py-2 font-mono text-text-2 numeric-data">
-                              {pt.impactBps.toFixed(2)} bps
-                            </td>
+                            <td className="py-2 pr-3 text-text-2">{fmtUsd(pt.impactUsd)}</td>
+                            <td className="py-2 text-text-2">{pt.impactBps.toFixed(2)} bps</td>
                           </tr>
                         );
                       })}
@@ -945,31 +830,44 @@ export function Chapter6Size({
               )}
 
               {/* Chart legend + n= & uncertainty caption */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] text-text-2">
-                <div className="flex flex-wrap items-center gap-4 font-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] font-mono text-text-2">
+                <div className="flex flex-wrap items-center gap-4">
                   <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: SERIES_PALETTE.strategy }}
-                    />
+                    <svg width="10" height="10" aria-hidden="true">
+                      <circle cx="5" cy="5" r="4" fill={SERIES_PALETTE.strategy} />
+                    </svg>
                     Solid dot = Measured ($100K @ 10%)
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-0.5 w-4 border-t-2 border-dashed"
-                      style={{ borderColor: SERIES_PALETTE.strategy }}
-                    />
-                    Net P&L (Modeled)
+                    <svg width="16" height="6" aria-hidden="true">
+                      <line
+                        x1="0"
+                        y1="3"
+                        x2="16"
+                        y2="3"
+                        stroke={SERIES_PALETTE.strategy}
+                        strokeWidth="2"
+                        strokeDasharray="4 2"
+                      />
+                    </svg>
+                    Net P&amp;L (Modeled)
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-0.5 w-4 border-t-2 border-dashed"
-                      style={{ borderColor: '#D55E00' }}
-                    />
+                    <svg width="16" height="6" aria-hidden="true">
+                      <line
+                        x1="0"
+                        y1="3"
+                        x2="16"
+                        y2="3"
+                        stroke="#D55E00"
+                        strokeWidth="2"
+                        strokeDasharray="4 2"
+                      />
+                    </svg>
                     Impact bps (√s)
                   </span>
                 </div>
-                <span className="font-mono">
+                <span className="tabular-nums">
                   n = {closedTrades.length} trades ({waterfall?.nUsed ?? 0}/
                   {waterfall?.nTotal ?? 0} costed) · 95% trade-return CI:{' '}
                   {capacity?.edgeCiPct
@@ -977,47 +875,47 @@ export function Chapter6Size({
                     : 'interval not available'}
                 </span>
               </div>
-            </V3CardBody>
-          </V3Card>
+            </div>
+          </EditorialExhibit>
 
-          {/* Derived Fallbacks Strip (transparently replaces 0.0 passport defaults) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-lg border border-hairline-strong bg-surface p-3.5 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
+          {/* Derived Fallbacks Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-hairline border-y border-hairline">
+            <div className="bg-surface p-4 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
                 Derived Median Trade Notional
               </div>
-              <div className="font-mono text-lg font-semibold text-text numeric-data">
+              <div className="font-mono text-lg font-medium text-text tabular-nums">
                 {fmtUsd(derivedMedianNotionalUsd)}
               </div>
-              <p className="text-[11px] text-text-2">
+              <p className="text-[11px] leading-relaxed text-text-2">
                 Computed from closed fills (passport{' '}
                 <code className="font-mono text-text">median_trade_notional</code> ={' '}
                 {p ? p.median_trade_notional.toFixed(1) : '—'}).
               </p>
             </div>
 
-            <div className="rounded-lg border border-hairline-strong bg-surface p-3.5 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
+            <div className="bg-surface p-4 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
                 Derived Mean-Curve Max DD
               </div>
-              <div className="font-mono text-lg font-semibold text-text numeric-data">
+              <div className="font-mono text-lg font-medium text-text tabular-nums">
                 {derivedMaxDdPct != null ? `-${derivedMaxDdPct.toFixed(2)}%` : '—'}
               </div>
-              <p className="text-[11px] text-text-2">
+              <p className="text-[11px] leading-relaxed text-text-2">
                 Peak-to-trough on mean equity curve (passport{' '}
                 <code className="font-mono text-text">bootstrap_max_dd_ci_upper</code> ={' '}
                 {p ? p.bootstrap_max_dd_ci_upper.toFixed(1) : '—'}).
               </p>
             </div>
 
-            <div className="rounded-lg border border-hairline-strong bg-surface p-3.5 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
+            <div className="bg-surface p-4 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
                 Observed Tier-2 Impact
               </div>
-              <div className="font-mono text-lg font-semibold text-text numeric-data">
+              <div className="font-mono text-lg font-medium text-text tabular-nums">
                 {observedTier2Bps != null ? `${observedTier2Bps.toFixed(2)} bps` : '—'}
               </div>
-              <p className="text-[11px] text-text-2">
+              <p className="text-[11px] leading-relaxed text-text-2">
                 From Tier-2 fills (passport{' '}
                 <code className="font-mono text-text">breakeven_slippage_bps</code> ={' '}
                 {p ? p.breakeven_slippage_bps.toFixed(1) : '—'},{' '}
@@ -1028,61 +926,53 @@ export function Chapter6Size({
         </div>
       </div>
 
-      {/* Full-Width Capacity & Kelly Comparison Strip (1 eyebrow across bottom strip) */}
-      <V3Card>
-        <V3CardHead className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow !text-text-2">Capacity & Kelly Diagnostics</div>
-            <h3 className="font-display text-2xl font-normal text-text">
-              Point-estimate capacity versus uncertainty-adjusted sizing
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            <Scale className="h-4 w-4 text-text-2" aria-hidden="true" />
-            <LensChip
-              lensId="ch6.kelly"
-              label="YELLOW · T2"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </div>
-        </V3CardHead>
-
-        <V3CardBody className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Bottom Full-Width Exhibit: Capacity & Kelly Diagnostics */}
+      <EditorialExhibit
+        title="Point-estimate capacity versus uncertainty-adjusted sizing"
+        subtitle="Capacity & Kelly diagnostics under square-root impact and Wilson lower-bound sizing."
+        actions={
+          <LensLink
+            lensId="ch6.kelly"
+            label="YELLOW · T2"
+            lensOn={lensOn}
+            onInspect={onInspectLens}
+          />
+        }
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Capacity Summary (5 cols) */}
-          <div className="lg:col-span-5 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-md border border-hairline bg-surface-2/40 p-3">
+          <div className="lg:col-span-5 space-y-5">
+            <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline">
+              <div className="bg-surface p-3.5">
                 <div className="font-mono text-[10px] uppercase text-text-2">
                   Breakeven Capital (Point Est.)
                 </div>
-                <div className="font-mono text-base font-semibold text-text numeric-data mt-1">
+                <div className="font-mono text-base font-medium text-text tabular-nums mt-1">
                   {formatCompactUsd(capacity?.breakevenUsd)}
                 </div>
                 <div className="text-[11px] text-text-2 mt-0.5">
                   Where s^1.5 impact wipes edge
                 </div>
               </div>
-              <div className="rounded-md border border-hairline bg-surface-2/40 p-3">
+              <div className="bg-surface p-3.5">
                 <div className="font-mono text-[10px] uppercase text-text-2">
                   Max-Dollar Capital (4/9 · C_be)
                 </div>
-                <div className="font-mono text-base font-semibold text-text numeric-data mt-1">
+                <div className="font-mono text-base font-medium text-text tabular-nums mt-1">
                   {formatCompactUsd(capacity?.maxDollarUsd)}
                 </div>
                 <div className="text-[11px] text-text-2 mt-0.5">Peak net-profit scale</div>
               </div>
             </div>
 
-            <div className="rounded-md border border-warn/40 bg-warn/10 p-3 text-xs leading-relaxed text-text">
-              <strong className="font-semibold">Why point-estimate capacity looks large:</strong>{' '}
+            <EditorialNote label="Why point-estimate capacity looks large:" tone="warn">
               Observed Tier-2 impact averages only{' '}
-              <span className="font-mono">
+              <span className="font-mono text-text">
                 {observedTier2Bps != null ? `${observedTier2Bps.toFixed(2)} bps` : '—'}
               </span>{' '}
               and average daily volume (ADV) participation data is absent. Because the 95% mean
               trade-return interval{' '}
-              <span className="font-mono">
+              <span className="font-mono text-text">
                 {capacity?.edgeCiPct
                   ? `[${capacity.edgeCiPct[0].toFixed(2)}%, ${capacity.edgeCiPct[1].toFixed(2)}%]`
                   : '—'}
@@ -1094,13 +984,13 @@ export function Chapter6Size({
                 </>
               ) : (
                 <>
-                  includes zero, capacity is <strong className="font-semibold">not established</strong>.
+                  includes zero, capacity is <span className="font-medium text-text">not established</span>.
                 </>
               )}
-            </div>
+            </EditorialNote>
 
             {viewMode === 'evidence' && p && (
-              <div className="rounded-md border border-hairline bg-bg/50 p-3 font-mono text-[11px] text-text-2 space-y-1">
+              <div className="border-t border-hairline pt-3 font-mono text-[11px] tabular-nums text-text-2 space-y-1">
                 <div>
                   win_rate={fmtNum(p.backtest_win_rate, 4)} · payoff=
                   {fmtNum(p.backtest_payoff_ratio, 4)} · avg_loss_pct=
@@ -1118,24 +1008,19 @@ export function Chapter6Size({
           <div className="lg:col-span-7 overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-2">
-                  <th className="py-2 pr-3">Sizing Mode</th>
-                  <th className="py-2 pr-3">Risk Fraction (f)</th>
-                  <th className="py-2 pr-3">Requested</th>
-                  <th className="py-2 pr-3">Applied (1× Cap)</th>
-                  <th className="py-2">Note</th>
+                <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                  <th className="py-2 pr-3 font-normal">Sizing Mode</th>
+                  <th className="py-2 pr-3 font-normal">Risk Fraction (f)</th>
+                  <th className="py-2 pr-3 font-normal">Requested</th>
+                  <th className="py-2 pr-3 font-normal">Applied (1× Cap)</th>
+                  <th className="py-2 font-normal">Note</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-hairline">
                 {sizingComparison.map((row) => {
                   const isCurrent = row.selectable && row.id === sizingKind;
                   return (
-                    <tr
-                      key={row.id}
-                      className={`border-b border-hairline ${
-                        isCurrent ? 'bg-surface-2/80' : ''
-                      }`}
-                    >
+                    <tr key={row.id} className={isCurrent ? 'bg-bg-2' : undefined}>
                       <td className="py-2.5 pr-3 font-medium text-text">
                         {row.selectable ? (
                           <button
@@ -1149,15 +1034,15 @@ export function Chapter6Size({
                           <span>{row.label}</span>
                         )}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-text-2 numeric-data">
+                      <td className="py-2.5 pr-3 font-mono text-text-2 tabular-nums">
                         {row.result?.riskFraction != null
                           ? fmtPct(row.result.riskFraction * 100, 1, false)
                           : '—'}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-text numeric-data">
+                      <td className="py-2.5 pr-3 font-mono text-text tabular-nums">
                         {formatNotionalMultiple(row.result?.requestedNotional)}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-mint-2 numeric-data">
+                      <td className="py-2.5 pr-3 font-mono font-medium text-mint tabular-nums">
                         {formatNotionalMultiple(row.result?.appliedNotional)}
                       </td>
                       <td className="py-2.5 text-[11px] text-text-2">{row.status}</td>
@@ -1167,8 +1052,8 @@ export function Chapter6Size({
               </tbody>
             </table>
           </div>
-        </V3CardBody>
-      </V3Card>
+        </div>
+      </EditorialExhibit>
     </div>
   );
 }

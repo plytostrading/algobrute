@@ -14,9 +14,12 @@ import {
   ComposedChart,
   Line,
 } from 'recharts';
-import { CheckCircle2, XCircle, MinusCircle, Eye } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
+import {
+  ChapterLead,
+  EditorialExhibit,
+  LensLink,
+  StatusWord,
+} from '@/components/equity-report/EditorialPrimitives';
 import {
   aggregateMonthlyPnl,
   buildCumulativeTradeWaterfall,
@@ -36,30 +39,6 @@ interface Chapter1TakeProps {
   onInspectLens: (lensId: string) => void;
 }
 
-function LensChip({
-  lensId,
-  label,
-  lensOn,
-  onInspect,
-}: {
-  lensId: string;
-  label: string;
-  lensOn: boolean;
-  onInspect: (id: string) => void;
-}) {
-  if (!lensOn) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => onInspect(lensId)}
-      className="inline-flex items-center gap-1 rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-warn hover:bg-warn/20 transition-colors"
-    >
-      <Eye className="h-2.5 w-2.5" />
-      {label}
-    </button>
-  );
-}
-
 export function Chapter1Take({
   bundle,
   viewMode,
@@ -77,264 +56,251 @@ export function Chapter1Take({
   const evidenceChecks = allGates.filter((g) => g.group === 'evidence');
   const promotionGates = allGates.filter((g) => g.group === 'promotion');
 
-  const toneBorder =
-    verdict.tone === 'mint'
-      ? 'border-l-mint'
-      : verdict.tone === 'warn'
-        ? 'border-l-warn'
-        : 'border-l-alert';
+  const p = bundle.passport;
+  const verdictMeta = p ? (
+    <span className="tabular-nums">
+      {p.n_trades_total} trades · SR {p.sharpe_mean.toFixed(2)}
+    </span>
+  ) : undefined;
 
   return (
-    <div className="space-y-6" data-testid="chapter-1-take">
-      {/* Verdict editorial lead */}
-      <section
-        className={`rounded-lg border border-hairline-strong border-l-4 ${toneBorder} bg-surface p-6`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="eyebrow">Chapter 01 · The Take — Should I trust this?</span>
-          <LensChip
-            lensId="ch1.verdict"
-            label="YELLOW · T1"
-            lensOn={lensOn}
-            onInspect={onInspectLens}
-          />
-        </div>
-        <h2 className="font-display text-3xl leading-tight font-normal text-text">
-          {verdict.headline}
-        </h2>
-        <p className="mt-3 max-w-4xl text-sm leading-relaxed text-text-2">
-          {verdict.body}
-        </p>
-        {viewMode === 'evidence' && bundle.passport && (
-          <div className="mt-4 flex flex-wrap gap-3 font-mono text-[11px] text-text-2 border-t border-hairline pt-3">
-            <span>sharpe_mean={bundle.passport.sharpe_mean.toFixed(4)}</span>
-            <span>psr={bundle.passport.psr.toFixed(4)}</span>
-            <span>dsr={bundle.passport.dsr.toFixed(4)}</span>
-            <span>
-              boot_ci95=[{bundle.passport.bootstrap_sharpe_ci_lower.toFixed(3)},{' '}
-              {bundle.passport.bootstrap_sharpe_ci_upper.toFixed(3)}]
-            </span>
-            <span>
-              min_trl={bundle.passport.actual_trl_observations}/
-              {bundle.passport.min_trl_observations}
-            </span>
-          </div>
-        )}
-      </section>
+    <div className="space-y-10" data-testid="chapter-1-take">
+      {/* Frameless editorial lead — zero left accent bar */}
+      <ChapterLead
+        eyebrow="Chapter 01 · The Take — Should I trust this?"
+        headline={verdict.headline}
+        narrative={verdict.body}
+        meta={verdictMeta}
+        lens={{
+          id: 'ch1.verdict',
+          label: 'YELLOW · T1',
+          onInspect: onInspectLens,
+          lensOn,
+        }}
+        evidenceStrip={
+          viewMode === 'evidence' && p ? (
+            <>
+              <span>sharpe_mean={p.sharpe_mean.toFixed(4)}</span>
+              <span>psr={p.psr.toFixed(4)}</span>
+              <span>dsr={p.dsr.toFixed(4)}</span>
+              <span>
+                boot_ci95=[{p.bootstrap_sharpe_ci_lower.toFixed(3)},{' '}
+                {p.bootstrap_sharpe_ci_upper.toFixed(3)}]
+              </span>
+              <span>
+                min_trl={p.actual_trl_observations}/{p.min_trl_observations}
+              </span>
+            </>
+          ) : undefined
+        }
+      />
 
-      {/* Dual-column charts */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Monthly P&L */}
-        <V3Card className="xl:col-span-6">
-          <V3CardHead className="flex items-center justify-between gap-2">
-            <div>
-              <div className="eyebrow">Profit Cadence</div>
-              <h3 className="text-sm font-medium text-text">Monthly Net P&L (USD)</h3>
-            </div>
-            <LensChip
+      {/* Dual-column profit cadence & sequential edge exhibits */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
+        <EditorialExhibit
+          className="xl:col-span-6"
+          title="Monthly Net P&L (USD)"
+          subtitle="Realized profit cadence aggregated by closed-trade exit month."
+          actions={
+            <LensLink
               lensId="ch1.monthly_pnl"
               label="GREEN · T1"
               lensOn={lensOn}
               onInspect={onInspectLens}
             />
-          </V3CardHead>
-          <V3CardBody>
-            {monthlyData.length === 0 ? (
-              <p className="text-xs text-text-3 py-10 text-center">
-                No closed trades available for monthly aggregation.
-              </p>
-            ) : (
-              <div className="h-[260px] w-full">
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart
-                    data={monthlyData}
-                    margin={{ top: 10, right: 16, left: 14, bottom: 26 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                    <XAxis
-                      dataKey="month"
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      interval="preserveStartEnd"
-                      label={{
-                        value: 'Exit Month (YYYY-MM)',
-                        position: 'insideBottom',
-                        offset: -16,
-                        style: { fontSize: 10, fill: 'var(--text-2)' },
-                      }}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      tickFormatter={(v: number) => `$${Math.round(v)}`}
-                      label={{
-                        value: 'Net P&L (USD)',
-                        angle: -90,
-                        position: 'insideLeft',
-                        offset: -4,
-                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                      }}
-                    />
-                    <ReferenceLine y={0} stroke="var(--text-3)" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--hairline-strong)',
-                        fontSize: 11,
-                      }}
-                      formatter={(val: number) => [fmtUsd(val, true), 'Net P&L']}
-                    />
-                    <Bar dataKey="pnlUsd" name="Monthly Net P&L">
-                      {monthlyData.map((entry) => (
-                        <Cell
-                          key={entry.month}
-                          fill={entry.pnlUsd >= 0 ? 'var(--mint)' : 'var(--alert)'}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </V3CardBody>
-        </V3Card>
-
-        {/* Cumulative Trade P&L Waterfall */}
-        <V3Card className="xl:col-span-6">
-          <V3CardHead className="flex items-center justify-between gap-2">
-            <div>
-              <div className="eyebrow">Sequential Edge</div>
-              <h3 className="text-sm font-medium text-text">
-                Cumulative Trade P&L Waterfall
-              </h3>
+          }
+        >
+          {monthlyData.length === 0 ? (
+            <p className="text-xs text-text-2 py-10 text-center">
+              No closed trades available for monthly aggregation.
+            </p>
+          ) : (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart
+                  data={monthlyData}
+                  margin={{ top: 10, right: 16, left: 14, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    interval="preserveStartEnd"
+                    label={{
+                      value: 'Exit Month (YYYY-MM)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => `$${Math.round(v)}`}
+                    label={{
+                      value: 'Net P&L (USD)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text-2)" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number) => [fmtUsd(val, true), 'Net P&L']}
+                  />
+                  <Bar dataKey="pnlUsd" name="Monthly Net P&L">
+                    {monthlyData.map((entry) => (
+                      <Cell
+                        key={entry.month}
+                        fill={entry.pnlUsd >= 0 ? 'var(--mint)' : 'var(--alert)'}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <LensChip
+          )}
+        </EditorialExhibit>
+
+        <EditorialExhibit
+          className="xl:col-span-6"
+          title="Cumulative Trade P&L Waterfall"
+          subtitle="Sequential edge showing per-trade bars beneath cumulative realized P&L."
+          actions={
+            <LensLink
               lensId="ch1.trade_waterfall"
               label="GREEN · T1"
               lensOn={lensOn}
               onInspect={onInspectLens}
             />
-          </V3CardHead>
-          <V3CardBody>
-            {waterfallData.length === 0 ? (
-              <p className="text-xs text-text-3 py-10 text-center">
-                No closed trades available for waterfall chart.
-              </p>
-            ) : (
-              <div className="h-[260px] w-full">
-                <ResponsiveContainer width="100%" height={260}>
-                  <ComposedChart
-                    data={waterfallData}
-                    margin={{ top: 10, right: 16, left: 14, bottom: 26 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                    <XAxis
-                      dataKey="idx"
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      label={{
-                        value: 'Closed Trade # (Chronological)',
-                        position: 'insideBottom',
-                        offset: -16,
-                        style: { fontSize: 10, fill: 'var(--text-2)' },
-                      }}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      tickFormatter={(v: number) => `$${Math.round(v)}`}
-                      label={{
-                        value: 'Cumulative / Trade P&L (USD)',
-                        angle: -90,
-                        position: 'insideLeft',
-                        offset: -4,
-                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                      }}
-                    />
-                    <ReferenceLine y={0} stroke="var(--text-3)" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--surface)',
-                        borderColor: 'var(--hairline-strong)',
-                        fontSize: 11,
-                      }}
-                      formatter={(val: number, name: string) => [
-                        fmtUsd(val, true),
-                        name === 'cumulativePnlUsd' ? 'Cumulative Net P&L' : 'Trade P&L',
-                      ]}
-                    />
-                    <Bar dataKey="tradePnlUsd" name="tradePnlUsd" opacity={0.45}>
-                      {waterfallData.map((entry) => (
-                        <Cell
-                          key={entry.idx}
-                          fill={entry.tradePnlUsd >= 0 ? 'var(--mint)' : 'var(--alert)'}
-                        />
-                      ))}
-                    </Bar>
-                    <Line
-                      type="monotone"
-                      dataKey="cumulativePnlUsd"
-                      name="cumulativePnlUsd"
-                      stroke="var(--text)"
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </V3CardBody>
-        </V3Card>
+          }
+        >
+          {waterfallData.length === 0 ? (
+            <p className="text-xs text-text-2 py-10 text-center">
+              No closed trades available for waterfall chart.
+            </p>
+          ) : (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height={260}>
+                <ComposedChart
+                  data={waterfallData}
+                  margin={{ top: 10, right: 16, left: 14, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="idx"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: 'Closed Trade # (Chronological)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => `$${Math.round(v)}`}
+                    label={{
+                      value: 'Cumulative / Trade P&L (USD)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text-2)" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number, name: string) => [
+                      fmtUsd(val, true),
+                      name === 'cumulativePnlUsd' ? 'Cumulative Net P&L' : 'Trade P&L',
+                    ]}
+                  />
+                  <Bar dataKey="tradePnlUsd" name="tradePnlUsd" opacity={0.45}>
+                    {waterfallData.map((entry) => (
+                      <Cell
+                        key={entry.idx}
+                        fill={entry.tradePnlUsd >= 0 ? 'var(--mint)' : 'var(--alert)'}
+                      />
+                    ))}
+                  </Bar>
+                  <Line
+                    type="monotone"
+                    dataKey="cumulativePnlUsd"
+                    name="cumulativePnlUsd"
+                    stroke="var(--text)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
       </div>
 
-      {/* Drop-Best-k fragility */}
-      <V3Card>
-        <V3CardHead className="flex items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow">Concentration Check</div>
-            <h3 className="text-sm font-medium text-text">
-              Drop-Best-k Fragility Stress (Computed From Real Trades)
-            </h3>
-          </div>
-          <LensChip
+      {/* Drop-Best-k concentration check */}
+      <EditorialExhibit
+        title="Drop-Best-k Fragility Stress"
+        subtitle="Concentration check computed directly from realized closed trades."
+        actions={
+          <LensLink
             lensId="ch1.fragility"
             label="GREEN · T1"
             lensOn={lensOn}
             onInspect={onInspectLens}
           />
-        </V3CardHead>
-        <V3CardBody className="overflow-x-auto">
+        }
+      >
+        <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase text-text-3">
-                <th className="py-2 pr-4">Scenario</th>
-                <th className="py-2 pr-4">Remaining Trades</th>
-                <th className="py-2 pr-4">Net P&L (USD)</th>
-                <th className="py-2 pr-4">% of Total Profit</th>
-                <th className="py-2 pr-4">Avg Trade %</th>
-                {viewMode === 'evidence' && <th className="py-2">Removed Trades</th>}
+              <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                <th className="py-2 pr-4 font-normal">Scenario</th>
+                <th className="py-2 pr-4 text-right font-normal">Remaining Trades</th>
+                <th className="py-2 pr-4 text-right font-normal">Net P&L (USD)</th>
+                <th className="py-2 pr-4 text-right font-normal">% of Total Profit</th>
+                <th className="py-2 pr-4 text-right font-normal">Avg Trade %</th>
+                {viewMode === 'evidence' && (
+                  <th className="py-2 pl-2 font-normal">Removed Trades</th>
+                )}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-hairline">
               {dropRows.map((row) => (
-                <tr key={row.k} className="border-b border-hairline">
+                <tr key={row.k}>
                   <td className="py-2.5 pr-4 font-medium text-text">
                     {row.k === 0 ? 'All trades (baseline)' : `Drop best ${row.k}`}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-text-2">
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-text-2">
                     {row.remainingTrades}
                   </td>
                   <td
-                    className={`py-2.5 pr-4 font-mono font-medium ${
+                    className={`py-2.5 pr-4 text-right font-mono tabular-nums font-medium ${
                       row.netPnlUsd >= 0 ? 'text-mint' : 'text-alert'
                     }`}
                   >
                     {fmtUsd(row.netPnlUsd, true)}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-text-2">
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-text-2">
                     {row.pctOfTotalPnl != null ? `${row.pctOfTotalPnl.toFixed(1)}%` : '—'}
                   </td>
-                  <td className="py-2.5 pr-4 font-mono text-text-2">
+                  <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-text-2">
                     {fmtPct(row.avgTradePct, 2)}
                   </td>
                   {viewMode === 'evidence' && (
-                    <td className="py-2.5 font-mono text-[10px] text-text-3">
+                    <td className="py-2.5 pl-2 font-mono text-[11px] text-text-2">
                       {row.droppedTickersOrDates.length > 0
                         ? row.droppedTickersOrDates.join(' · ')
                         : '—'}
@@ -344,104 +310,94 @@ export function Chapter1Take({
               ))}
             </tbody>
           </table>
-        </V3CardBody>
-      </V3Card>
+        </div>
+      </EditorialExhibit>
 
-      {/* Separated Evidence Checks vs 9 Promotion Gates */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow">Governance Boundary</div>
-            <h3 className="font-display text-2xl font-normal text-text">
-              {V8_RELABELS.gatesSeparation}
-            </h3>
-          </div>
-          <LensChip
+      {/* Governance boundary: Evidence Checks vs 9 Promotion Gates */}
+      <EditorialExhibit
+        title={V8_RELABELS.gatesSeparation}
+        subtitle="Discovery evidence checks are audited separately from paper-to-live promotion gates."
+        actions={
+          <LensLink
             lensId="ch1.gates"
             label="AMBER · T2"
             lensOn={lensOn}
             onInspect={onInspectLens}
           />
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          {/* Evidence checks */}
-          <V3Card className="xl:col-span-6">
-            <V3CardHead className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text">
+        }
+      >
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
+          {/* 10 Statistical Evidence Checks */}
+          <div className="xl:col-span-6 space-y-2">
+            <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-hairline-strong">
+              <h4 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
                 10 Statistical Evidence Checks
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px]">
-                Discovery
-              </Badge>
-            </V3CardHead>
-            <V3CardBody className="divide-y divide-hairline">
-              {evidenceChecks.map((g) => (
-                <GateRowItem key={g.id} gate={g} showDetail={viewMode === 'evidence'} />
-              ))}
-            </V3CardBody>
-          </V3Card>
+              </h4>
+              <span className="font-mono text-[11px] text-text-2">Discovery</span>
+            </div>
+            <GateListTable rows={evidenceChecks} showDetail={viewMode === 'evidence'} />
+          </div>
 
-          {/* 9 promotion gates */}
-          <V3Card className="xl:col-span-6">
-            <V3CardHead className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-text">
+          {/* 9 Paper-to-Live Promotion Gates */}
+          <div className="xl:col-span-6 space-y-2">
+            <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-hairline-strong">
+              <h4 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
                 9 Paper-to-Live Promotion Gates
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px] border-warn/40 text-warn">
-                {V8_RELABELS.pendingLeg2}
-              </Badge>
-            </V3CardHead>
-            <V3CardBody className="divide-y divide-hairline">
-              {promotionGates.map((g) => (
-                <GateRowItem key={g.id} gate={g} showDetail={viewMode === 'evidence'} />
-              ))}
-            </V3CardBody>
-          </V3Card>
+              </h4>
+              <StatusWord tone="warn">{V8_RELABELS.pendingLeg2}</StatusWord>
+            </div>
+            <GateListTable rows={promotionGates} showDetail={viewMode === 'evidence'} />
+          </div>
         </div>
-      </div>
+      </EditorialExhibit>
     </div>
   );
 }
 
-function GateRowItem({
-  gate,
+function GateListTable({
+  rows,
   showDetail,
 }: {
-  gate: ReturnType<typeof buildGateRows>[number];
+  rows: ReturnType<typeof buildGateRows>;
   showDetail: boolean;
 }) {
   return (
-    <div className="py-2.5 flex items-start justify-between gap-3">
-      <div className="flex items-start gap-2 min-w-0">
-        {gate.passed === true ? (
-          <CheckCircle2 className="h-4 w-4 text-mint shrink-0 mt-0.5" aria-label="Pass" />
-        ) : gate.passed === false ? (
-          <XCircle className="h-4 w-4 text-alert shrink-0 mt-0.5" aria-label="Fail" />
-        ) : (
-          <MinusCircle
-            className="h-4 w-4 text-text-3 shrink-0 mt-0.5"
-            aria-label="Not evaluated"
-          />
-        )}
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-text">{gate.label}</div>
-          {showDetail && (
-            <div className="text-[11px] text-text-3 mt-0.5">{gate.detail}</div>
-          )}
-        </div>
-      </div>
-      <span
-        className={`font-mono text-[11px] shrink-0 ${
-          gate.passed === true
-            ? 'text-mint'
-            : gate.passed === false
-              ? 'text-alert'
-              : 'text-text-3'
-        }`}
-      >
-        {gate.displayValue}
-      </span>
-    </div>
+    <table className="w-full border-collapse text-left text-xs">
+      <thead>
+        <tr className="border-b border-hairline font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+          <th className="py-1.5 pr-3 font-normal">Check</th>
+          <th className="py-1.5 px-3 text-right font-normal">Reading</th>
+          <th className="py-1.5 pl-3 text-right font-normal">Status</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-hairline">
+        {rows.map((gate) => {
+          const statusTone =
+            gate.passed === true ? 'good' : gate.passed === false ? 'bad' : 'muted';
+          const statusText =
+            gate.passed === true ? 'Pass' : gate.passed === false ? 'Fail' : 'Not evaluated';
+          const reading = gate.displayValue === 'Not evaluated' ? '—' : gate.displayValue;
+
+          return (
+            <tr key={gate.id}>
+              <td className="py-2.5 pr-3 align-top">
+                <div className="font-medium text-text">{gate.label}</div>
+                {showDetail && (
+                  <div className="text-[11px] text-text-2 mt-0.5 leading-snug">
+                    {gate.detail}
+                  </div>
+                )}
+              </td>
+              <td className="py-2.5 px-3 text-right align-top font-mono text-[11px] tabular-nums text-text-2 whitespace-nowrap">
+                {reading}
+              </td>
+              <td className="py-2.5 pl-3 text-right align-top">
+                <StatusWord tone={statusTone}>{statusText}</StatusWord>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
