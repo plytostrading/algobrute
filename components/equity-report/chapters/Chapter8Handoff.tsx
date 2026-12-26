@@ -427,9 +427,9 @@ export function Chapter8Handoff({
     if (!deploymentApproved) {
       reasons.add('deployment_approved=false');
       if (p?.stage2_certification_verdict === 'fail') {
-        reasons.add('leg-2 replay failed');
+        reasons.add('second-stage holdout replay failed');
       } else if (p?.stage2_certification_verdict !== 'pass') {
-        reasons.add('leg-2 replay pending');
+        reasons.add('second-stage holdout replay pending');
       }
     }
     if (p?.assurance_decisions) {
@@ -471,7 +471,7 @@ export function Chapter8Handoff({
       },
       {
         id: 'leg2',
-        title: '3. Paper-Soak Leg-2 Replay Certification',
+        title: '3. Paper-Soak Second-Stage Holdout Replay Certification',
         status:
           leg2Verdict === 'pass'
             ? 'Passed'
@@ -484,7 +484,7 @@ export function Chapter8Handoff({
         detail:
           leg2Verdict === 'pass'
             ? 'Out-of-sample paper replay matched backtest expectations.'
-            : 'Requires fresh leg-2 paper-soak replay before live routing eligibility.',
+            : 'Requires fresh second-stage holdout paper-soak replay before live routing eligibility.',
       },
       {
         id: 'signoff',
@@ -518,7 +518,7 @@ export function Chapter8Handoff({
   };
 
   const headline = isNoParent404
-    ? 'No parent run linked — root passport awaits leg-2 replay.'
+    ? 'No parent run linked — root passport awaits second-stage holdout replay.'
     : packet
       ? !alignedCiEvaluated
         ? 'Paired bootstrap confidence interval not evaluated — promotion sign-off remains locked.'
@@ -624,8 +624,14 @@ export function Chapter8Handoff({
 
         <EditorialExhibit
           id="er-exhibit-ch8_frontier_lorenz"
-          title="Strategy comparison, risk-return frontier & trade profit concentration"
-        subtitle="Annualized return vs. volatility against constant-Sharpe isolines, paired with the winning-trade Lorenz curve and Gini coefficient."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Strategy Comparison, Risk-Return Frontier &amp; Profit Concentration</span>
+              <GlossaryTerm termKey="volatility" iconOnly />
+              <GlossaryTerm termKey="lorenz_gini" iconOnly />
+            </span>
+          }
+        subtitle="Annualized return vs. volatility against constant-Sharpe reference lines, paired with the winning-trade Lorenz curve and Gini coefficient."
         footnote={
           <>
             Frontier isolines trace constant Sharpe ratios (0.25, 0.50, 1.00, 1.50, 2.00). Lorenz
@@ -641,14 +647,28 @@ export function Chapter8Handoff({
               <thead>
                 <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
                   <th className="py-2 pr-3 font-normal">Strategy</th>
-                  <th className="py-2 px-2 text-right font-normal">Ann. Ret</th>
-                  <th className="py-2 px-2 text-right font-normal">Ann. Vol</th>
-                  <th className="py-2 px-2 text-right font-normal">Sharpe</th>
-                  <th className="py-2 px-2 text-right font-normal">Max DD</th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Annual Return <GlossaryTerm termKey="cagr" iconOnly />
+                  </th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Annual Volatility <GlossaryTerm termKey="volatility" iconOnly />
+                  </th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Sharpe <GlossaryTerm termKey="sharpe" iconOnly />
+                  </th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Max Drawdown <GlossaryTerm termKey="max_drawdown" iconOnly />
+                  </th>
                   <th className="py-2 px-2 text-right font-normal">Win Rate</th>
-                  <th className="py-2 px-2 text-right font-normal">PF</th>
-                  <th className="py-2 px-2 text-right font-normal">DSR</th>
-                  <th className="py-2 px-2 text-right font-normal">Gini</th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Profit Factor <GlossaryTerm termKey="profit_factor" iconOnly />
+                  </th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Deflated Sharpe <GlossaryTerm termKey="dsr" iconOnly />
+                  </th>
+                  <th className="py-2 px-2 text-right font-normal">
+                    Gini <GlossaryTerm termKey="lorenz_gini" iconOnly />
+                  </th>
                   <th className="py-2 pl-2 text-right font-normal">Frontier</th>
                 </tr>
               </thead>
@@ -669,10 +689,10 @@ export function Chapter8Handoff({
                         frontierTip.showTooltip(e, {
                           title: `${pt.label}${isActive ? ' (Active)' : isSelectedPeer ? ' (MBB Peer)' : ''}`,
                           rows: [
-                            { label: 'Ann. Return', value: pt.annReturnPct != null ? fmtPct(pt.annReturnPct, 2) : '—' },
-                            { label: 'Ann. Volatility', value: pt.annVolPct != null ? `${pt.annVolPct.toFixed(2)}%` : '—' },
-                            { label: 'Sharpe / DSR', value: `${fmtNum(pt.sharpe, 2)} / ${fmtNum(pt.dsr, 3)}` },
-                            { label: 'Max DD / Gini', value: `${pt.maxDdPct != null ? `−${pt.maxDdPct.toFixed(2)}%` : '—'} · Gini ${pt.gini != null ? pt.gini.toFixed(2) : '—'}` },
+                            { label: 'Annualized Return', value: pt.annReturnPct != null ? fmtPct(pt.annReturnPct, 2) : '—' },
+                            { label: 'Annualized Volatility', value: pt.annVolPct != null ? `${pt.annVolPct.toFixed(2)}%` : '—' },
+                            { label: 'Sharpe / Deflated Sharpe', value: `${fmtNum(pt.sharpe, 2)} / ${fmtNum(pt.dsr, 3)}` },
+                            { label: 'Maximum Drawdown / Gini', value: `${pt.maxDdPct != null ? `−${pt.maxDdPct.toFixed(2)}%` : '—'} · Gini ${pt.gini != null ? pt.gini.toFixed(2) : '—'}` },
                           ],
                           context: rowContext,
                         })
@@ -799,7 +819,7 @@ export function Chapter8Handoff({
                             stroke="var(--hairline-strong)"
                             strokeDasharray="3 3"
                             label={{
-                              value: `SR ${iso.sharpe}`,
+                              value: `Sharpe ${iso.sharpe}`,
                               position: 'insideTopRight',
                               fill: 'var(--text-3)',
                               fontSize: 9,
@@ -818,11 +838,11 @@ export function Chapter8Handoff({
                             <div className="er-chart-tip max-w-[260px]">
                               <div className="er-chart-tip-title">{pt.label}</div>
                               <div className="er-chart-tip-row">
-                                <span>Ann. Return / Vol</span>
+                                <span>Annualized Return / Volatility</span>
                                 <span>{fmtPct(pt.retPct, 2)} / {pt.volPct.toFixed(2)}%</span>
                               </div>
                               <div className="er-chart-tip-row">
-                                <span>Sharpe / Max DD</span>
+                                <span>Sharpe / Maximum Drawdown</span>
                                 <span>{fmtNum(pt.sharpe, 2)} / {pt.maxDdPct != null ? `−${pt.maxDdPct.toFixed(2)}%` : '—'}</span>
                               </div>
                               <div className="er-chart-tip-ctx">
@@ -1049,7 +1069,13 @@ export function Chapter8Handoff({
             <ExhibitNarrativeSetup text={navSlot('ch8_metric_deltas')?.setup ?? ''} />
             <EditorialExhibit
               id="er-exhibit-ch8_metric_deltas"
-              title="Metric deltas — aligned OOS bootstrap versus mean CPCV paths"
+              title={
+                <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                  <span>Metric Deltas — Out-of-Sample Aligned Bootstrap vs. Mean CPCV Paths</span>
+                  <GlossaryTerm termKey="moving_block_bootstrap" iconOnly />
+                  <GlossaryTerm termKey="cpcv" iconOnly />
+                </span>
+              }
             subtitle="OOS Aligned Sharpe (MBB 95% CI) and Mean CPCV Path Sharpe (point delta) are reported as two separate rows and never merged."
             actions={
               <>
@@ -1497,7 +1523,12 @@ export function Chapter8Handoff({
         <ExhibitNarrativeSetup text={navSlot('ch8_governance_handoff')?.setup ?? ''} />
         <EditorialExhibit
           id="er-exhibit-ch8_governance_handoff"
-          title={V8_RELABELS.gatesSeparation}
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>{V8_RELABELS.gatesSeparation}</span>
+              <GlossaryTerm termKey="promotion_gates" iconOnly />
+            </span>
+          }
         subtitle="Paper-soak readiness checklist, dollar risk statement at active capital, promotion gates, and auditable exports."
         actions={
           <>
@@ -1525,8 +1556,13 @@ export function Chapter8Handoff({
               <LiveNum tone="warn">
                 {maxDdDollars != null ? `−${formatCompactUsd(maxDdDollars)}` : '—'}
               </LiveNum>{' '}
-              ({derivedMaxDdPct != null ? `−${derivedMaxDdPct.toFixed(2)}%` : '—'}), an average
-              worst-5% losing day (CVaR-95) near{' '}
+              ({derivedMaxDdPct != null ? `−${derivedMaxDdPct.toFixed(2)}%` : '—'}), an average{' '}
+              <GlossaryTerm
+                termKey="var_cvar"
+                label="worst-5% losing day (CVaR-95)"
+                liveValue={cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
+              />{' '}
+              near{' '}
               <LiveNum tone="bad">
                 {cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
               </LiveNum>
@@ -1645,7 +1681,7 @@ export function Chapter8Handoff({
               <p id="ch8-signoff-reason" className="font-mono text-[11px] text-text-2">
                 {deploymentApproved
                   ? 'deployment_approved=true — passport eligible for live routing.'
-                  : `deployment_approved=false; leg-2 replay pending${
+                  : `deployment_approved=false; second-stage holdout replay pending${
                       blockingReasons.length > 2
                         ? ` (${blockingReasons.slice(2).join(', ')})`
                         : ''
@@ -1829,7 +1865,7 @@ export function Chapter8Handoff({
             <p>
               Passport field <code className="font-mono text-text">deployment_approved</code>{' '}
               defaults to <code className="font-mono text-text">false</code> until all 9 promotion
-              gates pass and stage-2 leg-2 replay certifies execution fidelity. Active blocking
+              gates pass and second-stage holdout replay certifies execution fidelity. Active blocking
               reasons:{' '}
               <span className="font-mono text-text">
                 {blockingReasons.length > 0 ? blockingReasons.join('; ') : 'None'}

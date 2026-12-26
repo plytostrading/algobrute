@@ -225,7 +225,7 @@ function formatBlockReasons(
   }
   const entries = Object.entries(counts).filter(([, count]) => count > 0);
   if (entries.length === 0) {
-    return `No halt tripped — max DD stayed below ${(ddHaltPct * 100).toFixed(0)}% threshold`;
+    return `No halt tripped — maximum drawdown stayed below ${(ddHaltPct * 100).toFixed(0)}% threshold`;
   }
   return entries.map(([reason, count]) => `${reason}: ${count}`).join(', ');
 }
@@ -865,7 +865,7 @@ export function Chapter7Bot({
     }
   }, [bundle.summary.job_id, safeFrameIdx, isPlaying, legacyNarrative, onFrameChange]);
 
-  // Compute live book, MTM, OMS action & 5 guardrail meters at safeFrameIdx
+  // Compute live book, Mark-to-Market, OMS action & 5 guardrail meters at safeFrameIdx
   const capitalScale = scenario.capitalUsd / 100_000;
   const holdoutScale = holdoutBaseEquity > 0 ? scenario.capitalUsd / holdoutBaseEquity : capitalScale;
   const liveBook = useMemo(() => {
@@ -1110,7 +1110,7 @@ export function Chapter7Bot({
 
     const closeSuffix =
       currentFrame?.bar.close != null && Number.isFinite(currentFrame.bar.close)
-        ? ` · Close ${fmtUsd(currentFrame.bar.close)} (fwd-adj)`
+        ? ` · Close ${fmtUsd(currentFrame.bar.close)} (split-adjusted)`
         : '';
 
     const anyBad =
@@ -1653,9 +1653,9 @@ export function Chapter7Bot({
                     · Close {fmtUsd(currentFrame.bar.close)}{' '}
                     <span
                       className="text-[10px] text-text-3"
-                      title="Pre-2020 split-adjusted forward-adjusted close price"
+                      title="Forward split-adjusted historical close price"
                     >
-                      (fwd-adj)
+                      (split-adjusted)
                     </span>
                   </>
                 )}
@@ -1749,7 +1749,13 @@ export function Chapter7Bot({
 
         {/* Fixed-Height Animated Replay Charts immediately beneath Transport Bar (Zero-Jitter Lock) */}
         <EditorialExhibit
-          title="Capital & cash shield replay with underwater drawdown"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Capital &amp; Cash Shield Replay with Underwater Drawdown</span>
+              <GlossaryTerm termKey="mark_to_market" iconOnly />
+              <GlossaryTerm termKey="time_in_market" iconOnly />
+            </span>
+          }
           subtitle={`Stacked invested capital vs. idle cash shield scaled to ${formatCompactUsd(scenario.capitalUsd)} through ${currentFrame?.bar.date ?? '—'}; entry fills marked on curve.`}
           actions={
             <ToggleTextButton
@@ -1773,7 +1779,7 @@ export function Chapter7Bot({
                       <th className="py-2 pr-3 font-normal">Bar</th>
                       <th className="py-2 pr-3 font-normal">Date</th>
                       <th className="py-2 pr-3 font-normal">Regime</th>
-                      <th className="py-2 pr-3 font-normal">Close (fwd-adj)</th>
+                      <th className="py-2 pr-3 font-normal">Close (split-adjusted)</th>
                       <th className="py-2 pr-3 font-normal">Equity ($)</th>
                       <th className="py-2 pr-3 font-normal">Drawdown</th>
                       <th className="py-2 font-normal">Closed Trades</th>
@@ -2224,12 +2230,13 @@ export function Chapter7Bot({
                   <span className="font-mono">
                     {fmtUsd(liveBook.enteredToday[0].entry_price)}
                   </span>{' '}
-                  <span className="font-mono text-[10.5px] text-text-3">(fwd-adj)</span>.
+                  <span className="font-mono text-[10.5px] text-text-3">(split-adjusted)</span>.
                 </>
               ) : liveBook.openTrade ? (
                 <>
                   Holding open <span className="font-mono">{liveBook.openTrade.ticker}</span> from{' '}
-                  <span className="font-mono">{liveBook.openTrade.entry_date}</span> (MTM{' '}
+                  <span className="font-mono">{liveBook.openTrade.entry_date}</span> · Mark-to-Market
+                  (MTM{' '}
                   <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
                     {fmtUsd(liveBook.unrealizedUsd, true)}
                   </LiveNum>
@@ -2240,7 +2247,7 @@ export function Chapter7Bot({
                 </>
               ) : liveBook.positionOpen ? (
                 <>
-                  Position open (MTM{' '}
+                  Position open · Mark-to-Market (MTM{' '}
                   <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
                     {fmtUsd(liveBook.unrealizedUsd, true)}
                   </LiveNum>
@@ -2291,9 +2298,14 @@ export function Chapter7Bot({
           id="er-exhibit-ch7_cusum"
           className="lg:col-span-6"
           title={
-            cusumMode === 'variance'
-              ? 'Variance CUSUM monitor (k = 0.5, h = 4.5)'
-              : 'Mean CUSUM monitor (k = 0.5, h = 5.0)'
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                {cusumMode === 'variance'
+                  ? 'Variance Cumulative Sum (CUSUM) Monitor (k = 0.5, h = 4.5)'
+                  : 'Mean Cumulative Sum (CUSUM) Monitor (k = 0.5, h = 5.0)'}
+              </span>
+              <GlossaryTerm termKey="cusum" iconOnly />
+            </span>
           }
           subtitle="Tracks cumulative standardized upside/downside surprises in per-trade return mean or variance."
           actions={
@@ -2510,9 +2522,14 @@ export function Chapter7Bot({
           id="er-exhibit-ch7_sprt"
           className="lg:col-span-6"
           title={
-            sprtMode === 'payoff'
-              ? 'Payoff-ratio Gaussian SPRT sequential test'
-              : 'Win-rate Bernoulli SPRT sequential test'
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                {sprtMode === 'payoff'
+                  ? 'Payoff-Ratio Gaussian Sequential Probability Ratio Test (SPRT)'
+                  : 'Win-Rate Bernoulli Sequential Probability Ratio Test (SPRT)'}
+              </span>
+              <GlossaryTerm termKey="sprt" iconOnly />
+            </span>
           }
           subtitle={
             sprtMode === 'payoff'
@@ -2601,7 +2618,7 @@ export function Chapter7Bot({
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
                       <th className="py-2 pr-3 font-normal">#</th>
                       <th className="py-2 pr-3 font-normal">Exit Date</th>
-                      <th className="py-2 pr-3 font-normal">Win LLR (Λ)</th>
+                      <th className="py-2 pr-3 font-normal">Win Log-Likelihood (Λ)</th>
                       <th className="py-2 font-normal">State</th>
                     </tr>
                   </thead>
@@ -2747,9 +2764,14 @@ export function Chapter7Bot({
           id="er-exhibit-ch7_rolling_drift"
           className="lg:col-span-6"
           title={
-            rollingMode === 'zscore'
-              ? 'Rolling 63d / 126d mean-return Z-score'
-              : 'Rolling 63d / 126d annualized Sharpe'
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                {rollingMode === 'zscore'
+                  ? 'Rolling 63-Day / 126-Day Mean-Return Z-Score'
+                  : 'Rolling 63-Day / 126-Day Annualized Sharpe Ratio'}
+              </span>
+              <GlossaryTerm termKey="sharpe" iconOnly />
+            </span>
           }
           subtitle="Tracks medium-term performance stability against the full-sample daily mean."
           actions={
@@ -2776,8 +2798,8 @@ export function Chapter7Bot({
           }
           footnote={
             <span className="font-mono tabular-nums">
-              Latest 63d SR={driftSuite.latestSharpe63?.toFixed(2) ?? '—'} (z=
-              {driftSuite.latestZScore63?.toFixed(2) ?? '—'}) · 126d SR=
+              Latest 63-day Sharpe={driftSuite.latestSharpe63?.toFixed(2) ?? '—'} (z=
+              {driftSuite.latestZScore63?.toFixed(2) ?? '—'}) · 126-day Sharpe=
               {driftSuite.latestSharpe126?.toFixed(2) ?? '—'} (z=
               {driftSuite.latestZScore126?.toFixed(2) ?? '—'}).
             </span>
@@ -2794,10 +2816,10 @@ export function Chapter7Bot({
                 <thead className="sticky top-0 bg-bg">
                   <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
                     <th className="py-2 pr-3 font-normal">Date</th>
-                    <th className="py-2 px-2 text-right font-normal">SR 63d</th>
-                    <th className="py-2 px-2 text-right font-normal">SR 126d</th>
-                    <th className="py-2 px-2 text-right font-normal">Z 63d</th>
-                    <th className="py-2 pl-2 text-right font-normal">Z 126d</th>
+                    <th className="py-2 px-2 text-right font-normal">Sharpe 63d</th>
+                    <th className="py-2 px-2 text-right font-normal">Sharpe 126d</th>
+                    <th className="py-2 px-2 text-right font-normal">Z-Score 63d</th>
+                    <th className="py-2 pl-2 text-right font-normal">Z-Score 126d</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
@@ -2904,7 +2926,12 @@ export function Chapter7Bot({
         <EditorialExhibit
           id="er-exhibit-ch7_psi"
           className="lg:col-span-6"
-          title="Regime-occupancy Population Stability Index (PSI)"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Regime-Occupancy Population Stability Index (PSI)</span>
+              <GlossaryTerm termKey="psi" iconOnly />
+            </span>
+          }
           subtitle="Compares recent regime mix vs. full discovery baseline (<0.10 stable · 0.10–0.25 moderate · >0.25 severe)."
           actions={
             <div className="flex flex-wrap items-center gap-3">
@@ -2965,7 +2992,7 @@ export function Chapter7Bot({
                       <th className="py-2 pr-3 font-normal">Regime / Cell</th>
                       <th className="py-2 px-2 text-right font-normal">Baseline %</th>
                       <th className="py-2 px-2 text-right font-normal">Recent %</th>
-                      <th className="py-2 pl-2 text-right font-normal">PSI Contrib</th>
+                      <th className="py-2 pl-2 text-right font-normal">PSI Contribution</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
@@ -3055,7 +3082,12 @@ export function Chapter7Bot({
           <ExhibitNarrativeSetup text={narrative.exhibits.ch7_brake_counterfactual?.setup} />
           <EditorialExhibit
             id="er-exhibit-ch7_brake_counterfactual"
-            title="Engine-Native Paired Live-Brake Counterfactual"
+            title={
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <span>Engine-Native Paired Live-Brake Counterfactual</span>
+                <GlossaryTerm termKey="circuit_breaker_counterfactual" iconOnly />
+              </span>
+            }
           subtitle={`${
             brakeCf.mode === 'kernel_paired'
               ? 'Verified Rust kernel-paired replay (kernel_paired)'
@@ -3079,11 +3111,11 @@ export function Chapter7Bot({
                     <th className="py-2 pr-3 font-normal">Policy Leg</th>
                     <th className="py-2 px-2 text-right font-normal">Return %</th>
                     <th className="py-2 px-2 text-right font-normal">Sharpe</th>
-                    <th className="py-2 px-2 text-right font-normal">Max DD %</th>
+                    <th className="py-2 px-2 text-right font-normal">Max Drawdown %</th>
                     <th className="py-2 px-2 text-right font-normal">Trades</th>
                     <th className="py-2 px-2 text-right font-normal">% Halted</th>
-                    <th className="py-2 px-2 text-right font-normal">Avoided DD</th>
-                    <th className="py-2 px-2 text-right font-normal">Forgone Ret</th>
+                    <th className="py-2 px-2 text-right font-normal">Avoided Drawdown</th>
+                    <th className="py-2 px-2 text-right font-normal">Forgone Return</th>
                     <th className="py-2 pl-2 font-normal">Rust Block Reasons</th>
                   </tr>
                 </thead>
@@ -3123,10 +3155,10 @@ export function Chapter7Bot({
                           {`${leg.pct_sessions_halted.toFixed(1)}%`}
                         </td>
                         <td className="py-2.5 px-2 text-right align-top text-mint">
-                          {`${leg.avoided_dd_pct >= 0 ? '+' : ''}${leg.avoided_dd_pct.toFixed(2)} pp`}
+                          {`${leg.avoided_dd_pct >= 0 ? '+' : ''}${leg.avoided_dd_pct.toFixed(2)}%`}
                         </td>
                         <td className="py-2.5 px-2 text-right align-top text-text-2">
-                          {`${leg.forgone_return_pct >= 0 ? '+' : ''}${leg.forgone_return_pct.toFixed(2)} pp`}
+                          {`${leg.forgone_return_pct >= 0 ? '+' : ''}${leg.forgone_return_pct.toFixed(2)}%`}
                         </td>
                         <td className="py-2.5 pl-2 align-top font-sans text-[11px] text-text-2">
                           {reasonsText}
@@ -3144,7 +3176,7 @@ export function Chapter7Bot({
               (l) => Object.keys(l.block_reason_counts).length === 0 && l.pct_sessions_halted === 0,
             ) && (
               <EditorialNote label="Counterfactual parity:">
-                No halt tripped — max DD stayed below {(brakeCf.dd_halt_pct * 100).toFixed(0)}%
+                No halt tripped — maximum drawdown stayed below {(brakeCf.dd_halt_pct * 100).toFixed(0)}%
                 threshold (peak −{Math.max(...brakeCf.legs.map((l) => l.max_dd_pct)).toFixed(2)}%)
                 and cold streaks stayed below {brakeCf.loss_streak_halt} losses, so all three
                 normalized curves overlap identically.
@@ -3165,7 +3197,12 @@ export function Chapter7Bot({
         <ExhibitNarrativeSetup text={narrative.exhibits.ch7_edge_decay?.setup} />
         <EditorialExhibit
           id="er-exhibit-ch7_edge_decay"
-          title="Interactive auto-brake edge-decay simulator"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Interactive Auto-Brake Edge-Decay Simulator</span>
+              <GlossaryTerm termKey="cusum" iconOnly />
+            </span>
+          }
         subtitle="Injects 0%–70% per-trade edge decay and compares unbraked equity against automatic CUSUM/SPRT halting."
         actions={
           <StatusWord
@@ -3365,7 +3402,13 @@ export function Chapter7Bot({
       {/* Exhibit 6: Projected 3-Year Forward Fan & Terminal 3-Year Return Histogram */}
       <EditorialExhibit
         id="er-exhibit-ch7_forward_fan"
-        title="Projected 3-year forward fan & terminal return distribution"
+        title={
+          <span className="inline-flex flex-wrap items-baseline gap-1.5">
+            <span>Projected 3-Year Forward Fan &amp; Terminal Return Distribution</span>
+            <GlossaryTerm termKey="markov_regime_sim" iconOnly />
+            <GlossaryTerm termKey="stationary_block_bootstrap" iconOnly />
+          </span>
+        }
         subtitle={
           usingEngineFan && engineForwardFan
             ? `${engineForwardFan.horizon_sessions} trading sessions · ${engineForwardFan.n_paths.toLocaleString()} regime-Markov paths (${engineForwardFan.mode}, start=${engineForwardFan.starting_regime ?? 'calm'}, avg block ${engineForwardFan.avg_block_len}d, seed=${engineForwardFan.seed}) scaled to ${formatCompactUsd(scenario.capitalUsd)}.`

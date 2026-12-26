@@ -1053,8 +1053,15 @@ export function Chapter5Trade({
         <EditorialExhibit
           id="er-exhibit-ch5_cost_bridge"
           className="lg:col-span-9"
-          title="Gross-to-net P&L bridge across Tier 0–2 execution friction"
-          subtitle="Gross − Tier 0 Reg − Tier 1 Spread − Tier 2 Impact − Borrow + Dividend = Net P&L."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Gross-to-Net Profit &amp; Loss (P&amp;L) Bridge Across Execution Cost Tiers</span>
+              <GlossaryTerm termKey="tier0_regulatory" iconOnly />
+              <GlossaryTerm termKey="tier1_spread" iconOnly />
+              <GlossaryTerm termKey="tier2_impact" iconOnly />
+            </span>
+          }
+          subtitle="Gross Profit − Tier 0 Regulatory − Tier 1 Bid-Ask Spread − Tier 2 Market Impact − Borrow + Dividend = Net Profit & Loss (P&L)."
           actions={
             <>
               <ToggleTextButton
@@ -1230,8 +1237,14 @@ export function Chapter5Trade({
 
         <EditorialExhibit
           id="er-exhibit-ch5_mae_mfe"
-          title="MAE vs. MFE excursion scatter & edge-leakage profile"
-        subtitle="Inspects unrealized heat vs. peak gain and compares realized trade returns against the 100% capture diagonal (Realized = MFE)."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Maximum Adverse Excursion (MAE) vs. Maximum Favorable Excursion (MFE) Scatter</span>
+              <GlossaryTerm termKey="mae" iconOnly />
+              <GlossaryTerm termKey="mfe" iconOnly />
+            </span>
+          }
+        subtitle="Inspects unrealized mid-trade dip (MAE) vs. peak unrealized gain (MFE) and compares realized returns against the 100% capture diagonal (Realized = MFE)."
         actions={
           excursionStats.populatedCount > 0 ? (
             <div className="flex flex-wrap items-center gap-3">
@@ -1281,13 +1294,19 @@ export function Chapter5Trade({
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
               <div className="bg-surface px-3.5 py-2.5">
-                <div className="text-[10px] uppercase text-text-2">Avg MFE</div>
+                <div className="text-[10px] uppercase text-text-2 inline-flex items-baseline gap-1">
+                  <span>Average MFE</span>
+                  <GlossaryTerm termKey="mfe" iconOnly />
+                </div>
                 <div className="mt-1 text-sm font-medium text-mint">
                   {tailRibbon.avgMfePct != null ? fmtPct(tailRibbon.avgMfePct, 2) : '—'}
                 </div>
               </div>
               <div className="bg-surface px-3.5 py-2.5">
-                <div className="text-[10px] uppercase text-text-2">Avg MAE</div>
+                <div className="text-[10px] uppercase text-text-2 inline-flex items-baseline gap-1">
+                  <span>Average MAE</span>
+                  <GlossaryTerm termKey="mae" iconOnly />
+                </div>
                 <div className="mt-1 text-sm font-medium text-alert">
                   {tailRibbon.avgMaePct != null ? fmtPct(tailRibbon.avgMaePct, 2) : '—'}
                 </div>
@@ -1316,8 +1335,12 @@ export function Chapter5Trade({
                   <thead className="sticky top-0 bg-bg">
                     <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
                       <th className="py-2 pr-3 text-left font-normal">Exit Date</th>
-                      <th className="py-2 px-3 text-right font-normal">MAE %</th>
-                      <th className="py-2 px-3 text-right font-normal">MFE %</th>
+                      <th className="py-2 px-3 text-right font-normal">
+                        MAE % <GlossaryTerm termKey="mae" iconOnly />
+                      </th>
+                      <th className="py-2 px-3 text-right font-normal">
+                        MFE % <GlossaryTerm termKey="mfe" iconOnly />
+                      </th>
                       <th className="py-2 px-3 text-right font-normal">Realized %</th>
                       <th className="py-2 pl-3 text-right font-normal">Giveback %</th>
                     </tr>
@@ -1512,7 +1535,7 @@ export function Chapter5Trade({
                 <thead className="sticky top-0 bg-bg">
                   <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
                     <th className="py-2 pr-2.5 text-left font-normal">Exit Date</th>
-                    <th className="py-2 px-2.5 text-right font-normal">Hold (b)</th>
+                    <th className="py-2 px-2.5 text-right font-normal">Hold (bars)</th>
                     <th className="py-2 px-2.5 text-right font-normal">Return %</th>
                     <th className="py-2 px-2.5 text-right font-normal">Net P&amp;L</th>
                     <th className="py-2 px-2.5 text-left font-normal">Regime</th>
@@ -2087,7 +2110,7 @@ export function Chapter5Trade({
                   <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
                     <th className="py-2 pr-3 text-left font-normal">Exit Reason</th>
                     <th className="py-2 px-3 text-right font-normal">Trades</th>
-                    <th className="py-2 px-3 text-right font-normal">Mean Ret %</th>
+                    <th className="py-2 px-3 text-right font-normal">Mean Return %</th>
                     <th className="py-2 pl-3 text-right font-normal">Net P&amp;L</th>
                   </tr>
                 </thead>
@@ -2193,10 +2216,14 @@ export function Chapter5Trade({
                 <th className="py-2 px-3 text-right font-normal">Trades</th>
                 <th className="py-2 px-3 text-right font-normal">Share</th>
                 <th className="py-2 px-3 text-right font-normal">Win Rate</th>
-                <th className="py-2 px-3 text-right font-normal">Avg Return</th>
-                <th className="py-2 px-3 text-right font-normal">Profit Factor</th>
+                <th className="py-2 px-3 text-right font-normal">Average Return</th>
+                <th className="py-2 px-3 text-right font-normal">
+                  Profit Factor <GlossaryTerm termKey="profit_factor" iconOnly />
+                </th>
                 <th className="py-2 px-3 text-right font-normal">Gross P&amp;L</th>
-                <th className="py-2 pl-3 text-right font-normal">Net P&amp;L</th>
+                <th className="py-2 pl-3 text-right font-normal">
+                  Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline font-mono tabular-nums">

@@ -16,6 +16,7 @@ import {
   ChapterFooterNav,
   DEFAULT_SCENARIO_STATE,
   EquityReportScenarioProvider,
+  GlossaryTerm,
   isScenarioModified,
   LensLink,
   ScenarioBar,
@@ -23,6 +24,7 @@ import {
   type ScenarioState,
 } from '@/components/equity-report/EditorialPrimitives';
 import { AskReportDrawer } from '@/components/equity-report/AskReportDrawer';
+import { GlossaryDrawer } from '@/components/equity-report/GlossaryDrawer';
 import {
   ChapterJitComposer,
   JitLayoutEngine,
@@ -367,6 +369,8 @@ export function EquityReportShell({
   const [selectedLensId, setSelectedLensId] = useState<string | null>(null);
   const [shortlistOpen, setShortlistOpen] = useState(false);
   const [askDrawerOpen, setAskDrawerOpen] = useState(false);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [glossaryFocusKey, setGlossaryFocusKey] = useState<string | null>(null);
   const [mobileRailExpanded, setMobileRailExpanded] = useState(true);
   const [sourcePreference, setSourcePreference] = useState<'auto' | 'live' | 'fixture'>(
     forceFixture ? 'fixture' : 'auto',
@@ -559,6 +563,11 @@ export function EquityReportShell({
     setScenarioState(DEFAULT_SCENARIO_STATE);
   }, []);
 
+  const openGlossary = useCallback((termKey?: string) => {
+    setGlossaryFocusKey(termKey ?? null);
+    setGlossaryOpen(true);
+  }, []);
+
   const scenarioContextValue = useMemo<EquityReportScenarioContextValue>(
     () => ({
       scenario,
@@ -568,8 +577,9 @@ export function EquityReportShell({
       resetScenario,
       evidenceMode: viewMode === 'evidence',
       navigateToCollateral,
+      openGlossary,
     }),
-    [scenario, defaultTrialsN, setScenario, resetScenario, viewMode, navigateToCollateral],
+    [scenario, defaultTrialsN, setScenario, resetScenario, viewMode, navigateToCollateral, openGlossary],
   );
 
   const jitSectionsRef = useRef<JitReportSectionSpec[]>(jitSections);
@@ -835,17 +845,17 @@ export function EquityReportShell({
       : Math.max(1, completedLive.length);
     return {
       0: `${stratCount} ${stratCount === 1 ? 'run' : 'runs'}`,
-      1: `SR ${fmtNum(sr, 2)}`,
-      2: `${wallAnalytics.closedCount} trd`,
-      3: wallAnalytics.topRegime ? wallAnalytics.topRegime.name.slice(0, 4) : '4 reg',
+      1: `Sharpe ${fmtNum(sr, 2)}`,
+      2: `${wallAnalytics.closedCount} trades`,
+      3: wallAnalytics.topRegime ? wallAnalytics.topRegime.name : '4 regimes',
       4: `DSR ${fmtNum(p?.dsr, 2)}`,
       5: p ? `${p.backtest_cost_pct_per_trade.toFixed(2)}%` : '—',
       6:
         wallAnalytics.maxDdPct != null
           ? `-${wallAnalytics.maxDdPct.toFixed(1)}%`
           : '—',
-      7: `${wallAnalytics.barsCount}d`,
-      8: `${wallAnalytics.promoEval}/${wallAnalytics.promoTotal}`,
+      7: `${wallAnalytics.barsCount} bars`,
+      8: `${wallAnalytics.promoEval}/${wallAnalytics.promoTotal} gates`,
     };
   }, [bundle, wallAnalytics, useFixtureMode, fixtureStrategies.length, completedLive.length]);
 
@@ -973,6 +983,7 @@ export function EquityReportShell({
     return [
       {
         chapterId: 1 as ReportChapterId,
+        termKey: 'sharpe',
         label: sharpeTile?.label ?? 'Mean CPCV Path Sharpe',
         value: sharpeTile?.value ?? fmtNum(p?.sharpe_mean, 2),
         sub: sharpeTile?.sub ?? `${trustState} · ${promotionStatus}`,
@@ -989,7 +1000,8 @@ export function EquityReportShell({
       },
       {
         chapterId: 2 as ReportChapterId,
-        label: 'Discovery Net P&L',
+        termKey: 'pnl',
+        label: 'Discovery Net Profit & Loss (P&L)',
         value: pnlTile?.value ?? fmtUsd(0, true),
         sub:
           pnlTile?.sub ??
@@ -1002,11 +1014,12 @@ export function EquityReportShell({
       },
       {
         chapterId: 3 as ReportChapterId,
-        label: 'Regime Weather',
+        termKey: 'market_regime',
+        label: 'Market Volatility Regimes',
         value: wallAnalytics?.topRegime?.name ?? '4 Regimes',
         sub: wallAnalytics?.topRegime
-          ? `${wallAnalytics.topRegime.nTrades} trades in ${wallAnalytics.topRegime.name} · ${wallAnalytics.barsCount} bars`
-          : 'v2.5 Shadow weather regimes',
+          ? `${wallAnalytics.topRegime.nTrades} trades in ${wallAnalytics.topRegime.name} · ${wallAnalytics.barsCount} sessions`
+          : 'v2.5 Shadow (Research Preview — Not Live Trading Authority)',
         tone: 'neutral' as const,
         lensId: 'ch3.regime_series',
         visual: (
@@ -1017,11 +1030,12 @@ export function EquityReportShell({
       },
       {
         chapterId: 4 as ReportChapterId,
-        label: dsrTile?.label ?? 'Deflated Sharpe (DSR)',
+        termKey: 'dsr',
+        label: 'Deflated Sharpe Ratio (DSR)',
         value: dsrTile?.value ?? fmtNum(p?.dsr, 3),
         sub:
           dsrTile?.sub ??
-          `Holdout SR ${holdoutTile?.value ?? '—'} · N=${trialsCount ?? '—'}`,
+          `Holdout Sharpe ${holdoutTile?.value ?? '—'} · ${trialsCount ?? '—'} trials`,
         tone: dsrTile?.tone ?? 'alert',
         lensId: 'ch4.surface',
         visual: (
@@ -1037,11 +1051,12 @@ export function EquityReportShell({
       },
       {
         chapterId: 5 as ReportChapterId,
+        termKey: 'tier1_spread',
         label: costTile?.label ?? 'Round-Trip Cost Drag',
         value: costTile?.value ?? '—',
         sub:
           fragilityTile?.sub ??
-          `ex-Best: ${fragilityTile?.value ?? '—'}`,
+          `Excluding best trade: ${fragilityTile?.value ?? '—'}`,
         tone: fragilityTile?.tone ?? 'neutral',
         lensId: 'ch5.cost_waterfall',
         visual: (
@@ -1060,12 +1075,13 @@ export function EquityReportShell({
       },
       {
         chapterId: 6 as ReportChapterId,
-        label: 'Max Drawdown & Size',
+        termKey: 'max_drawdown',
+        label: 'Max Drawdown & Position Size',
         value:
           wallAnalytics?.maxDdPct != null
             ? `-${wallAnalytics.maxDdPct.toFixed(1)}%`
             : '—',
-        sub: `Holdout SR ${holdoutTile?.value ?? '—'} · $100k baseline`,
+        sub: `Holdout Sharpe ${holdoutTile?.value ?? '—'} · $100K baseline`,
         tone:
           (wallAnalytics?.maxDdPct ?? 0) > 12
             ? ('alert' as const)
@@ -1082,9 +1098,10 @@ export function EquityReportShell({
       },
       {
         chapterId: 7 as ReportChapterId,
+        termKey: 'circuit_breaker_counterfactual',
         label: 'Live Bot Guardrails',
-        value: `${wallAnalytics?.shActiveCount ?? 5} Active SH`,
-        sub: `${wallAnalytics?.barsCount ?? 0} replay bars · Permanent latch`,
+        value: `${wallAnalytics?.shActiveCount ?? 5} Active Safeguards`,
+        sub: `${wallAnalytics?.barsCount ?? 0} replay sessions · Permanent latch`,
         tone: 'neutral' as const,
         lensId: 'ch7.monitors',
         visual: (
@@ -1097,9 +1114,10 @@ export function EquityReportShell({
       },
       {
         chapterId: 8 as ReportChapterId,
+        termKey: 'promotion_gates',
         label: promoTile?.label ?? 'Promotion Gates',
         value: promoTile?.value ?? '0 / 9 eval',
-        sub: `Evidence ${evidenceTile?.value ?? '—'} · ${promotionStatus}`,
+        sub: `Discovery Evidence ${evidenceTile?.value ?? '—'} · ${promotionStatus}`,
         tone: evidenceTile?.tone ?? 'neutral',
         lensId: 'ch8.delta_packet',
         visual: (
@@ -1229,7 +1247,7 @@ export function EquityReportShell({
                           value={s.strategy_id}
                           className="text-xs font-mono"
                         >
-                          {s.strategy_id} · SR {s.mean_sharpe.toFixed(2)}
+                          {s.strategy_id} · Sharpe {s.mean_sharpe.toFixed(2)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1375,6 +1393,14 @@ export function EquityReportShell({
                 className="text-text hover:text-mint underline underline-offset-4 transition-colors cursor-pointer"
               >
                 Ask Report
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openGlossary()}
+                className="text-text-2 hover:text-text underline-offset-4 hover:underline transition-colors cursor-pointer"
+              >
+                Glossary
               </button>
 
               <div className="flex items-center gap-2">
@@ -1724,7 +1750,7 @@ export function EquityReportShell({
                                 <div className="grid grid-cols-4 gap-2 pt-1 border-t border-hairline font-mono text-[11px] tabular-nums">
                                   <div>
                                     <div className="text-[9.5px] uppercase text-text-3">
-                                      Sharpe
+                                      Sharpe Ratio
                                     </div>
                                     <div className="text-text font-medium">
                                       {fmtNum(item.sharpe, 2)}
@@ -1732,7 +1758,7 @@ export function EquityReportShell({
                                   </div>
                                   <div>
                                     <div className="text-[9.5px] uppercase text-text-3">
-                                      Max DD
+                                      Max Drawdown
                                     </div>
                                     <div className="text-text">
                                       {item.maxDd != null
@@ -1750,7 +1776,7 @@ export function EquityReportShell({
                                   </div>
                                   <div>
                                     <div className="text-[9.5px] uppercase text-text-3">
-                                      DSR
+                                      Deflated Sharpe
                                     </div>
                                     <div
                                       className={
@@ -1804,12 +1830,17 @@ export function EquityReportShell({
                                 className="bg-surface hover:bg-surface-2/45 transition-colors flex flex-col justify-between"
                               >
                                 <div className="px-4 pt-3.5 flex items-center justify-between gap-2">
-                                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-text-3">
-                                    Ch. {card.chapterId} · {chMeta.title}
+                                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-text-3 inline-flex items-baseline gap-1.5">
+                                    <span>Ch. {card.chapterId} · {chMeta.title}</span>
+                                    <GlossaryTerm
+                                      termKey={card.termKey}
+                                      iconOnly
+                                      liveValue={card.value}
+                                    />
                                   </span>
                                   <LensLink
                                     lensId={card.lensId}
-                                    label="Src"
+                                    label="Source"
                                     lensOn={lensOn}
                                     onInspect={openLens}
                                   />
@@ -2035,6 +2066,17 @@ export function EquityReportShell({
           activeChapter={activeChapter}
           onSelectEntry={setSelectedLensId}
           paperTheme={paperTheme}
+        />
+
+        <GlossaryDrawer
+          open={glossaryOpen}
+          onOpenChange={setGlossaryOpen}
+          focusTermKey={glossaryFocusKey}
+          paperTheme={paperTheme}
+          onJumpToChapter={(ch) => {
+            selectChapter(ch);
+            setGlossaryOpen(false);
+          }}
         />
       </div>
     </EquityReportScenarioProvider>

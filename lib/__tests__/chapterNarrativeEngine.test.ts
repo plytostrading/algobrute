@@ -13,6 +13,36 @@ import {
   fetchLiveChapterNarrative,
   mergeChapterNarrative,
 } from '@/lib/equityReportApi';
+import {
+  buildBotFrames,
+  buildDsrCurve,
+  buildFixturePeerPacket,
+  buildWeatherSeries,
+  computeCapacity,
+  computeCostWaterfall,
+  computeCusum,
+  computeRegimeMetrics,
+  computeSetupFunnel,
+  computeSprt,
+  computeTotalTradeNotionalUsd,
+  diagnoseGrid,
+  resolveSizing,
+  scaleCapital,
+} from '@/lib/equityReportAnalytics';
+import { runLocalJitQuery } from '@/lib/jitLayoutEngine';
+import {
+  buildGateRows,
+  renderChapter1Verdict,
+  renderChapter2Narrative,
+  renderChapter3Narrative,
+  renderChapter4Narrative,
+  renderChapter5Narrative,
+  renderChapter6Narrative,
+  renderChapter7Narrative,
+  renderChapter8Narrative,
+  renderPromotionStatusLabel,
+  V8_RELABELS,
+} from '@/lib/speed1Prose';
 import type { EquityReportBundle } from '@/types/equityReport';
 
 const STRATEGIES = [
@@ -134,11 +164,11 @@ describe('chapterNarrativeEngine (v10.2) — All 8 Chapters × All 3 AB-413 Stra
     const connors = bundles.get('ref_mr_connors_rsi2')!;
     const dualSma = bundles.get('ref_mom_dual_sma_50_200')!;
 
-    // Ch. 1 Donchian: Same Axis %, Pending leg-2 replay, ZERO /narrow/i
+    // Ch. 1 Donchian: Same Axis %, Second-Stage Holdout Certification Pending, ZERO /narrow/i
     const dCh1 = buildChapterNarrative(1, donchian, DEFAULT_NARRATIVE_SCENARIO);
     const dCh1All = JSON.stringify(dCh1);
     expect(dCh1All).toContain('Same Axis %');
-    expect(dCh1All).toContain('Pending leg-2 replay');
+    expect(dCh1All).toContain('Second-Stage Holdout Certification Pending');
     expect(dCh1All).not.toMatch(/narrow/i);
 
     // Ch. 3: v2.5 Shadow (not live authority) and n < 30 cautions
@@ -471,6 +501,166 @@ describe('chapterNarrativeEngine (v10.2) — All 8 Chapters × All 3 AB-413 Stra
     expect(networkErr).toBeNull();
   });
 
+  it('enforces zero bare cryptic shorthand leaks across all 8 chapters × all 3 strategies', () => {
+    const allBundleList = STRATEGIES.map((id) => bundles.get(id)!);
+    const forbiddenPatterns: ReadonlyArray<{ name: string; re: RegExp }> = [
+      { name: 'bare pp', re: /\bpp\b/ },
+      { name: 'fwd-adj', re: /\bfwd-adj\b/i },
+      { name: 'B&H', re: /\bB&H\b/ },
+      { name: 'leg-2', re: /\bleg-2\b/i },
+      { name: 'p01', re: /\bp01\b/i },
+      { name: 'standalone SR', re: /\bSR\b/ },
+      { name: 'standalone PF', re: /\bPF\b/ },
+      { name: 'standalone MTM', re: /\bMTM\b/ },
+    ];
+
+    for (const strategyId of STRATEGIES) {
+      const bundle = bundles.get(strategyId)!;
+      const peers = allBundleList.filter((b) => b.summary.strategy_id !== strategyId);
+
+      for (const chapterId of ALL_CHAPTERS) {
+        const spec = buildChapterNarrative(chapterId, bundle, DEFAULT_NARRATIVE_SCENARIO, peers);
+        const proseChunks: string[] = [spec.chapter_synthesis, spec.next_chapter_bridge];
+        for (const anchor of spec.exhibit_order) {
+          const slot = spec.exhibits[anchor];
+          proseChunks.push(slot.exhibit_title, slot.setup, slot.reading, slot.cross_reference);
+        }
+        const combined = proseChunks.join('\n');
+
+        for (const { name, re } of forbiddenPatterns) {
+          expect(
+            combined,
+            `${strategyId} Ch.${chapterId} leaked forbidden shorthand (${name})`,
+          ).not.toMatch(re);
+        }
+      }
+    }
+  });
+
+  it('enforces zero banned shorthand leaks in speed1Prose.ts and jitLayoutEngine.ts rendered prose', () => {
+    const allBundleList = STRATEGIES.map((id) => bundles.get(id)!);
+    const forbiddenPatterns: ReadonlyArray<{ name: string; re: RegExp }> = [
+      { name: 'bare pp', re: /\bpp\b/ },
+      { name: 'fwd-adj', re: /\bfwd-adj\b/i },
+      { name: 'B&H', re: /\bB&H\b/ },
+      { name: 'leg-2', re: /\bleg-2\b/i },
+      { name: 'p01', re: /\bp01\b/i },
+      { name: 'standalone SR', re: /\bSR\b/ },
+      { name: 'standalone PF', re: /\bPF\b/ },
+      { name: 'standalone MTM', re: /\bMTM\b/ },
+      { name: 'ann. vol', re: /\bann\.\s*vol\b/i },
+      { name: 'max DD', re: /\bmax\s+DD\b/i },
+    ];
+
+    // 1. V8_RELABELS & speed1Prose rendered prose across all 3 strategies
+    const relabelText = Object.values(V8_RELABELS).join('\n');
+    for (const { name, re } of forbiddenPatterns) {
+      expect(relabelText, `V8_RELABELS leaked ${name}`).not.toMatch(re);
+    }
+
+    for (const strategyId of STRATEGIES) {
+      const bundle = bundles.get(strategyId)!;
+      const peer = allBundleList.find((b) => b.summary.strategy_id !== strategyId)!;
+      const bars = buildWeatherSeries(bundle.chartData);
+      const metrics = computeRegimeMetrics(bundle.trades, bundle.passport, bars);
+      const grid = bundle.sensitivityGrid ? diagnoseGrid(bundle.sensitivityGrid) : null;
+      const dsr =
+        bundle.passport && bundle.receiptStrategy
+          ? buildDsrCurve(bundle.passport, bundle.receiptStrategy.dsr_trials)
+          : null;
+      const wf = computeCostWaterfall(bundle.trades);
+      const funnel = computeSetupFunnel(
+        bundle.setupAttribution,
+        bundle.setupAttributionTotal,
+        6,
+        2,
+        bundle.trades.length,
+      );
+      const cap = wf ? computeCapacity(wf, bundle.trades, 0.1) : null;
+      const pt = wf
+        ? scaleCapital(wf, computeTotalTradeNotionalUsd(bundle.trades), 100_000, 0.1)
+        : null;
+      const sizing = bundle.passport ? resolveSizing(bundle.passport, { kind: 'kelly' }) : null;
+      const cusum = bundle.passport
+        ? computeCusum(bundle.trades, {
+            mean: bundle.passport.backtest_avg_return,
+            std: bundle.passport.backtest_return_std,
+          })
+        : [];
+      const sprt = bundle.passport
+        ? computeSprt(bundle.trades, {
+            p0: bundle.passport.backtest_win_rate,
+            p1: 1 / (1 + bundle.passport.backtest_payoff_ratio),
+            alpha: 0.05,
+            beta: 0.1,
+          })
+        : null;
+      const frames = buildBotFrames(bars, bundle.trades, cusum, sprt);
+      const packet = buildFixturePeerPacket(bundle, peer);
+      const gates = buildGateRows(bundle);
+      const verdict = renderChapter1Verdict(bundle);
+
+      const speed1Text = [
+        renderPromotionStatusLabel(bundle),
+        verdict.headline,
+        verdict.body,
+        renderChapter2Narrative(bundle),
+        renderChapter3Narrative(bundle, bars, metrics),
+        renderChapter4Narrative(bundle, grid, dsr),
+        renderChapter5Narrative(bundle, wf, funnel),
+        renderChapter6Narrative(bundle, pt, cap, sizing),
+        renderChapter7Narrative(bundle, frames[frames.length - 1] ?? null, sprt),
+        renderChapter8Narrative(bundle, packet, true),
+        ...gates.map((g) => `${g.label} ${g.displayValue} ${g.detail}`),
+      ].join('\n');
+
+      for (const { name, re } of forbiddenPatterns) {
+        expect(speed1Text, `${strategyId} speed1Prose leaked ${name}`).not.toMatch(re);
+      }
+
+      // 2. jitLayoutEngine rendered narrative prose & caveats across Tier A + Tier B tools
+      const jitPrompts: Array<{ question: string; chapterScope: NarrativeChapterId }> = [
+        { question: 'Which months drove our worst drawdown?', chapterScope: 1 },
+        { question: 'What if we skipped Crisis and Elevated days?', chapterScope: 3 },
+        { question: 'How did it behave in the 2020 COVID Crash?', chapterScope: 3 },
+        { question: 'What happens if edge decays 35% or we halt after 3 consecutive losses?', chapterScope: 7 },
+        { question: 'Show a 5-year projected return fan.', chapterScope: 4 },
+        { question: 'Are returns carried by a few lucky trades or leaving profit on the table?', chapterScope: 5 },
+        { question: 'Compare this strategy against peers.', chapterScope: 8 },
+        { question: 'How sensitive is net profit to +5 bps extra slippage?', chapterScope: 6 },
+        { question: 'What if we tighten stop loss to 1.5% and set profit target to 3%?', chapterScope: 5 },
+        { question: 'Cap holding period to 10 bars', chapterScope: 2 },
+        { question: 'Change RSI threshold to 15', chapterScope: 2 },
+      ];
+
+      for (const jp of jitPrompts) {
+        const spec = runLocalJitQuery({
+          question: jp.question,
+          chapterScope: jp.chapterScope,
+          bundle,
+          peerBundles: allBundleList.filter((b) => b.summary.strategy_id !== strategyId),
+        });
+        const jitChunks: string[] = [spec.title, ...spec.caveats];
+        for (const block of spec.blocks) {
+          if (block.type === 'narrative') {
+            jitChunks.push(block.heading ?? '', block.body);
+          } else if (block.type === 'tier_b_handoff') {
+            jitChunks.push(block.title, block.reason, block.previewCaveat ?? '');
+          } else if (block.type === 'appendix') {
+            for (const item of block.items) jitChunks.push(item.label, item.detail);
+          }
+        }
+        const jitText = jitChunks.join('\n');
+        for (const { name, re } of forbiddenPatterns) {
+          expect(
+            jitText,
+            `${strategyId} jitLayoutEngine (${spec.toolUsed}) leaked ${name}`,
+          ).not.toMatch(re);
+        }
+      }
+    }
+  });
+
   it('enforces Warm Paper visual discipline, zero runtime randomness, and 100% DOM anchor wiring', () => {
     const repoRoot = process.cwd();
 
@@ -495,6 +685,7 @@ describe('chapterNarrativeEngine (v10.2) — All 8 Chapters × All 3 AB-413 Stra
       'components/equity-report/EditorialPrimitives.tsx',
       'components/equity-report/JitLayoutEngine.tsx',
       'components/equity-report/EquityReportShell.tsx',
+      'components/equity-report/GlossaryDrawer.tsx',
     ];
 
     for (const ch of ALL_CHAPTERS) {

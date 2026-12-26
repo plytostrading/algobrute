@@ -310,7 +310,7 @@ describe('Stream E.2 — Tier 2 Engine-Native Wiring & Live JIT CRUD', () => {
     expect(brakeTable.textContent).toContain('live_braked_latch');
     expect(brakeTable.textContent).toContain('live_braked_cooldown');
     expect(brakeTable.textContent).toContain(
-      'No halt tripped — max DD stayed below 10% threshold',
+      'No halt tripped — maximum drawdown stayed below 10% threshold',
     );
     expect(brakeSvg.querySelector('svg')).not.toBeNull();
 

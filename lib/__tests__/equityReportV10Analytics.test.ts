@@ -20,12 +20,15 @@ import {
   dailyReturns,
   exportFullTradesCsv,
   GLOSSARY_BY_KEY,
+  GLOSSARY_CATEGORIES,
   GLOSSARY_TERMS,
+  MBB_BOOTSTRAP_DRAWS,
   normInv,
   simulateEdgeDecayBrake,
   WATERCOLOR_AVATARS,
   type ClimateDayObservation,
   type DatedValue,
+  type GlossaryCategoryId,
 } from '@/lib/equityReportAnalytics';
 import type { BacktestJobSummary, CPCVChartData, EquityFanPoint } from '@/types/api';
 import type {
@@ -654,35 +657,123 @@ describe('equityReportAnalytics v10 expansion', () => {
       expect(csv.split('\r\n')).toHaveLength(3);
     });
 
-    it('exports all 21 plain-English glossary terms and chapter 0..8 watercolor avatars', () => {
-      expect(GLOSSARY_TERMS).toHaveLength(21);
-      const requiredKeys = [
-        'sharpe',
-        'sortino',
-        'calmar',
-        'omega',
-        'profit_factor',
-        'expectancy',
-        'payoff_ratio',
-        'dsr',
-        'psr',
-        'min_trl',
-        'pbo',
-        'cpcv',
-        'bootstrap_ci',
-        'mae',
-        'mfe',
-        'var_cvar',
-        'cusum',
-        'sprt',
-        'psi',
-        'stationary_block_bootstrap',
-        'wilson_ci',
-      ];
-      for (const k of requiredKeys) {
-        expect(GLOSSARY_BY_KEY[k]).toBeDefined();
-        expect(GLOSSARY_BY_KEY[k].plainEnglish.length).toBeGreaterThan(20);
+    it('exports all 51 4-part plain-English glossary terms across 5 categories and chapter 0..8 watercolor avatars', () => {
+      expect(GLOSSARY_TERMS).toHaveLength(51);
+      expect(GLOSSARY_CATEGORIES).toHaveLength(5);
+      expect(GLOSSARY_CATEGORIES.map((c) => c.id)).toEqual([
+        'returns_risk',
+        'statistical_proof',
+        'market_weather',
+        'execution_costs',
+        'sizing_live_bot',
+      ]);
+
+      const expectedByCategory: Record<GlossaryCategoryId, readonly string[]> = {
+        returns_risk: [
+          'sharpe',
+          'sortino',
+          'calmar',
+          'omega',
+          'cagr',
+          'max_drawdown',
+          'volatility',
+          'alpha_beta',
+          'buy_and_hold',
+          'time_in_market',
+          'pnl',
+          'basis_points',
+        ],
+        statistical_proof: [
+          'dsr',
+          'psr',
+          'min_trl',
+          'pbo',
+          'cpcv',
+          'out_of_sample',
+          'bootstrap_ci',
+          'stationary_block_bootstrap',
+          'moving_block_bootstrap',
+          'wilson_ci',
+          'student_t_ci',
+          'spa_mcs',
+          'normal_qq_kde',
+        ],
+        market_weather: [
+          'market_regime',
+          'v25_shadow_matrix',
+          'stress_episode_replay',
+          'climate_mix',
+          'markov_regime_sim',
+          'split_adjusted_price',
+        ],
+        execution_costs: [
+          'profit_factor',
+          'expectancy',
+          'payoff_ratio',
+          'mae',
+          'mfe',
+          'tier0_regulatory',
+          'tier1_spread',
+          'tier2_impact',
+          'adv_liquidity',
+          'lorenz_gini',
+        ],
+        sizing_live_bot: [
+          'var_cvar',
+          'kelly_sizing',
+          'shock_breaking_point',
+          'cusum',
+          'sprt',
+          'psi',
+          'mark_to_market',
+          'circuit_breaker_counterfactual',
+          'promotion_gates',
+          'technical_indicators',
+        ],
+      };
+
+      const allExpectedKeys = Object.values(expectedByCategory).flat();
+      expect(allExpectedKeys).toHaveLength(51);
+      expect(new Set(GLOSSARY_TERMS.map((g) => g.key)).size).toBe(51);
+
+      const seenAbbreviations = new Set<string>();
+      for (const [catId, keys] of Object.entries(expectedByCategory) as Array<
+        [GlossaryCategoryId, readonly string[]]
+      >) {
+        const catEntries = GLOSSARY_TERMS.filter((g) => g.category === catId);
+        expect(catEntries).toHaveLength(keys.length);
+
+        for (const k of keys) {
+          const entry = GLOSSARY_BY_KEY[k];
+          expect(entry, `Missing glossary key ${k}`).toBeDefined();
+          expect(entry.category).toBe(catId);
+          expect(entry.term.length).toBeGreaterThan(3);
+          expect(entry.shortLabel.length).toBeGreaterThan(2);
+          expect(entry.whatItIs.length).toBeGreaterThan(30);
+          expect(entry.whyItMatters.length).toBeGreaterThan(30);
+          expect(entry.howItIsUsed.length).toBeGreaterThan(30);
+          expect(entry.decisionImpact.length).toBeGreaterThan(30);
+          expect(entry.plainEnglish).toBe(entry.whatItIs);
+          expect(entry.formulaHint.length).toBeGreaterThan(5);
+          expect(entry.goodRange.length).toBeGreaterThan(5);
+          expect(entry.chapterRef).toBeGreaterThanOrEqual(0);
+          expect(entry.chapterRef).toBeLessThanOrEqual(8);
+          if (entry.abbreviation) {
+            expect(seenAbbreviations.has(entry.abbreviation)).toBe(false);
+            seenAbbreviations.add(entry.abbreviation);
+          }
+        }
       }
+      expect(seenAbbreviations.size).toBeGreaterThanOrEqual(25);
+
+      // v10.3 audit invariants: P&L dividends, Sortino downside RMS, shock threshold, canonical chapterRef, MBB=2000
+      expect(MBB_BOOTSTRAP_DRAWS).toBe(2000);
+      expect(GLOSSARY_BY_KEY.pnl.formulaHint).toContain('+ Dividends');
+      expect(GLOSSARY_BY_KEY.sortino.formulaHint).toContain('min(r, 0)');
+      expect(GLOSSARY_BY_KEY.shock_breaking_point.goodRange).toContain('≥ 1.5×');
+      expect(GLOSSARY_BY_KEY.time_in_market.chapterRef).toBe(1);
+      expect(GLOSSARY_BY_KEY.basis_points.chapterRef).toBe(5);
+      expect(GLOSSARY_BY_KEY.split_adjusted_price.chapterRef).toBe(2);
 
       const chapters: ReportChapterId[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
       const uniqueImages = new Set<string>();

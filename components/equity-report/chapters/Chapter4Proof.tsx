@@ -400,7 +400,7 @@ export function Chapter4Proof({
             holdoutWinRatePct != null ? fmtPct(holdoutWinRatePct, 1, false) : missingText,
           delta:
             holdoutWinRatePct != null && discWinRatePct != null
-              ? `${holdoutWinRatePct - discWinRatePct >= 0 ? '+' : ''}${(holdoutWinRatePct - discWinRatePct).toFixed(1)} pp`
+              ? `${holdoutWinRatePct - discWinRatePct >= 0 ? '+' : ''}${(holdoutWinRatePct - discWinRatePct).toFixed(1)} percentage points`
               : '—',
           populated: holdoutWinRatePct != null,
         },
@@ -410,7 +410,7 @@ export function Chapter4Proof({
           holdout: holdoutMaxDdPct != null ? `-${holdoutMaxDdPct.toFixed(2)}%` : missingText,
           delta:
             holdoutMaxDdPct != null && discoveryMaxDdPct != null
-              ? `${(holdoutMaxDdPct - discoveryMaxDdPct) >= 0 ? '+' : ''}${(holdoutMaxDdPct - discoveryMaxDdPct).toFixed(2)} pp`
+              ? `${(holdoutMaxDdPct - discoveryMaxDdPct) >= 0 ? '+' : ''}${(holdoutMaxDdPct - discoveryMaxDdPct).toFixed(2)} percentage points`
               : '—',
           populated: holdoutMaxDdPct != null,
         },
@@ -421,7 +421,7 @@ export function Chapter4Proof({
             holdoutExpectancyPct != null ? fmtPct(holdoutExpectancyPct, 2) : missingText,
           delta:
             holdoutExpectancyPct != null && discExpectancyPct != null
-              ? `${holdoutExpectancyPct - discExpectancyPct >= 0 ? '+' : ''}${(holdoutExpectancyPct - discExpectancyPct).toFixed(2)} pp`
+              ? `${holdoutExpectancyPct - discExpectancyPct >= 0 ? '+' : ''}${(holdoutExpectancyPct - discExpectancyPct).toFixed(2)} percentage points`
               : '—',
           populated: holdoutExpectancyPct != null,
         },
@@ -680,7 +680,12 @@ export function Chapter4Proof({
           <EditorialExhibit
             id="er-exhibit-ch4_discovery_holdout"
             className="lg:col-span-7"
-            title="Paired Discovery → Holdout Comparison"
+            title={
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <span>Paired Discovery → Quarantined Holdout Comparison</span>
+                <GlossaryTerm termKey="out_of_sample" iconOnly />
+              </span>
+            }
             subtitle={
               holdoutMetrics.start && holdoutMetrics.end
                 ? `Holdout window ${holdoutMetrics.start} → ${holdoutMetrics.end} (${holdoutMetrics.sessions ?? '—'} sessions).`
@@ -749,8 +754,13 @@ export function Chapter4Proof({
           <EditorialExhibit
             id="er-exhibit-ch4_bootstrap_ci"
             className="lg:col-span-5"
-            title="Block-Bootstrap 95% Sharpe CI ScaleBar"
-            subtitle="Aligned daily return interval anchored against zero — reported separately from Mean CPCV Sharpe."
+            title={
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <span>Block-Bootstrap 95% Sharpe Confidence Interval</span>
+                <GlossaryTerm termKey="bootstrap_ci" iconOnly />
+              </span>
+            }
+            subtitle="Aligned daily return confidence interval anchored against zero — reported separately from Mean Combinatorial Purged Cross-Validation (CPCV) Sharpe."
           >
             <div className="space-y-4">
               <ExhibitNarrativeSetup text={narrative.exhibits.ch4_bootstrap_ci?.setup} />
@@ -782,7 +792,12 @@ export function Chapter4Proof({
           <EditorialExhibit
             id="er-exhibit-ch4_dsr_decay"
             className="lg:col-span-5"
-            title={`Deflated Sharpe decay across N = 1 to ${maxTrials} trials`}
+            title={
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <span>Deflated Sharpe Ratio (DSR) decay across N = 1 to {maxTrials} search trials</span>
+                <GlossaryTerm termKey="dsr" iconOnly />
+              </span>
+            }
             subtitle="Anchored analytical curve (Bailey & López de Prado 2014)."
             actions={
               <>
@@ -1347,7 +1362,13 @@ export function Chapter4Proof({
 
         <EditorialExhibit
           id="er-exhibit-ch4_cpcv_splits"
-          title={`CPCV split Sharpe distribution across ${cpcvSplits.length} overlapping splits`}
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Combinatorial Purged Cross-Validation (CPCV) split Sharpe distribution across {cpcvSplits.length} splits</span>
+              <GlossaryTerm termKey="cpcv" iconOnly />
+              <GlossaryTerm termKey="pbo" iconOnly />
+            </span>
+          }
           subtitle="Bin width 0.25 anchored at 0.00, with individual split rug marks and sequence toggle."
           actions={
             <>
@@ -1731,25 +1752,26 @@ export function Chapter4Proof({
             />
             <TailCell
               label="Daily CVaR-95"
+              termKey="var_cvar"
               value={fmtPct(tailRibbon.cvar95Pct, 2)}
               sub="Mean of worst 5% days"
               tone="bad"
             />
             <TailCell
-              label="P95 Winner"
+              label="95th Pct Winner"
               value={fmtPct(tailRibbon.p95WinnerPct, 2)}
               sub="Top-5% winning trade"
               tone="good"
             />
             <TailCell
-              label="Daily IQR"
+              label="Daily Interquartile Range"
               value={tailRibbon.iqrPct != null ? `${tailRibbon.iqrPct.toFixed(2)}%` : '—'}
               sub="Middle 50% daily spread"
             />
             <TailCell
               label="Tail Ratio"
               value={tailRibbon.tailRatio != null ? `${tailRibbon.tailRatio.toFixed(2)}×` : '—'}
-              sub="|P95| / |P05| daily"
+              sub="|95th| / |5th| daily"
               tone={tailRibbon.tailRatio != null && tailRibbon.tailRatio >= 1 ? 'good' : 'warn'}
             />
             <TailCell
@@ -1771,13 +1793,13 @@ export function Chapter4Proof({
               }
             />
             <TailCell
-              label="Avg MFE"
+              label="Average MFE"
               termKey="mfe"
               value={fmtPct(tailRibbon.avgMfePct, 2)}
               sub={tailRibbon.nMfe > 0 ? `n=${tailRibbon.nMfe} trades` : 'Not persisted'}
             />
             <TailCell
-              label="Avg MAE"
+              label="Average MAE"
               termKey="mae"
               value={fmtPct(tailRibbon.avgMaePct, 2)}
               sub={tailRibbon.nMae > 0 ? `n=${tailRibbon.nMae} trades` : 'Not persisted'}
@@ -1798,9 +1820,14 @@ export function Chapter4Proof({
         <EditorialExhibit
           id="er-exhibit-ch4_trade_portrait"
           title={
-            portraitMode === 'kde'
-              ? 'Trade Return Portrait — Histogram & Silverman KDE'
-              : 'Trade Return Portrait — Wins vs. Losses Split'
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                {portraitMode === 'kde'
+                  ? 'Trade Return Portrait — Histogram & Silverman Kernel Density Estimate (KDE)'
+                  : 'Trade Return Portrait — Wins vs. Losses Split'}
+              </span>
+              <GlossaryTerm termKey="normal_qq_kde" iconOnly />
+            </span>
           }
           subtitle={
             tradeHistKde.n > 0
@@ -1957,8 +1984,13 @@ export function Chapter4Proof({
         <EditorialExhibit
           id="er-exhibit-ch4_normal_qq"
           className="lg:col-span-6"
-          title="Normal Q-Q Plot (Gaussian Tail Check)"
-          subtitle={`Acklam normal quantiles vs. standardized empirical returns · R² = ${activeQQ.rSquared != null ? activeQQ.rSquared.toFixed(3) : '—'}.`}
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Normal Quantile-Quantile (Q-Q) Plot</span>
+              <GlossaryTerm termKey="normal_qq_kde" iconOnly />
+            </span>
+          }
+          subtitle={`Bell-curve quantiles vs. standardized empirical returns · R² = ${activeQQ.rSquared != null ? activeQQ.rSquared.toFixed(3) : '—'}.`}
           actions={
             <div className="flex items-center gap-2.5">
               <ToggleTextButton
@@ -1992,8 +2024,13 @@ export function Chapter4Proof({
         <EditorialExhibit
           id="er-exhibit-ch4_tail_histogram"
           className="lg:col-span-6"
-          title="Daily Return Tail Risk vs. Gaussian Bell Curve"
-          subtitle="Empirical daily return density vs. matched N(μ, σ²) normal curve; red bars mark ≤ VaR-95 left tail."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Daily Return Tail Risk vs. Gaussian Bell Curve</span>
+              <GlossaryTerm termKey="var_cvar" iconOnly />
+            </span>
+          }
+          subtitle="Empirical daily return density vs. matched normal bell curve; red bars mark days at or below Value at Risk (VaR-95)."
           footnote={
             <>
               Daily VaR-95 = {fmtPct(tailRibbon.var95Pct, 2)} · CVaR-95 ={' '}

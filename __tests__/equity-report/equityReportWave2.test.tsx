@@ -103,7 +103,7 @@ describe('EquityReportShell (Wave 2 — Chapters 3–8, AB-417..AB-422)', () => 
     await user.click(screen.getByRole('button', { name: /3 · Weather/i }));
     expect(await screen.findByTestId('chapter-3-weather')).toBeInTheDocument();
     expect(screen.getAllByText(/v2\.5 Shadow, not used by live bots/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Raw p01 hazard score, uncalibrated/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Raw stress-transition hazard score, uncalibrated/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Uncalibrated v2\.5 hazard reading/i)).toBeInTheDocument();
     expect(screen.getAllByText(/bear\.normal/i).length).toBeGreaterThan(0);
 

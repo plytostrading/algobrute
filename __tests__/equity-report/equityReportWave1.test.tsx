@@ -72,7 +72,7 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Fixture Preview · AB-413')).toBeInTheDocument();
     expect(screen.getByTestId('trust-pill')).toHaveTextContent(
-      'Draft · Pending leg-2 replay',
+      'Draft · Pending second-stage holdout verification',
     );
     expect(screen.getByTestId('holdout-badge')).toHaveTextContent(
       'Holdout Pristine · 13 trials',

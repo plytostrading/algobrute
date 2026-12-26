@@ -568,7 +568,7 @@ export function Chapter1Take({
   const drop1 = dropRows.find((r) => r.k === 1) ?? null;
   const drop3 = dropRows.find((r) => r.k === 3) ?? null;
 
-  // 5-Rung Deployment Ladder state (honestly capped at Pending leg-2 replay / Backtest)
+  // 5-Rung Deployment Ladder state (honestly capped at Pending second-stage holdout verification / Backtest)
   const deploymentRungs = useMemo(() => {
     const leg2Verdict = p?.stage2_certification_verdict ?? null;
     const approved = p?.deployment_approved === true;
@@ -598,7 +598,10 @@ export function Chapter1Take({
               ? 'Blocked'
               : V8_RELABELS.pendingLeg2,
         tone: leg2Verdict === 'pass' ? ('good' as const) : ('warn' as const),
-        note: leg2Verdict === 'pass' ? 'Leg-2 replay passed' : 'Capped · leg-2 unverified',
+        note:
+          leg2Verdict === 'pass'
+            ? 'Second-stage holdout passed'
+            : 'Capped · second-stage holdout unverified',
       },
       {
         step: '04',
@@ -637,7 +640,7 @@ export function Chapter1Take({
         meta={
           p ? (
             <span className="tabular-nums">
-              {activeTrades.length} trades · SR {p.sharpe_mean.toFixed(2)} ·{' '}
+              {activeTrades.length} trades · Sharpe {p.sharpe_mean.toFixed(2)} ·{' '}
               {fmtCompactUsd(capitalUsd)}
             </span>
           ) : undefined
@@ -688,9 +691,20 @@ export function Chapter1Take({
             liveValue={p ? p.sharpe_mean.toFixed(2) : fmtNum(scorecard.sharpe, 2)}
           />{' '}
           of{' '}
-          <LiveNum>{p ? p.sharpe_mean.toFixed(2) : fmtNum(scorecard.sharpe, 2)}</LiveNum>, an
-          annualized growth rate (CAGR) of{' '}
-          <LiveNum>{fmtPct(scorecard.cagrPct, 2)}</LiveNum>, and a worst peak-to-trough drawdown of{' '}
+          <LiveNum>{p ? p.sharpe_mean.toFixed(2) : fmtNum(scorecard.sharpe, 2)}</LiveNum>, a{' '}
+          <GlossaryTerm
+            termKey="cagr"
+            label="Compound Annual Growth Rate (CAGR)"
+            liveValue={fmtPct(scorecard.cagrPct, 2)}
+          />{' '}
+          of{' '}
+          <LiveNum>{fmtPct(scorecard.cagrPct, 2)}</LiveNum>, and a{' '}
+          <GlossaryTerm
+            termKey="max_drawdown"
+            label="worst peak-to-trough drawdown"
+            liveValue={meanDdPct != null ? `-${meanDdPct.toFixed(2)}%` : '—'}
+          />{' '}
+          of{' '}
           <LiveNum tone={meanDdPct != null && meanDdPct > 15 ? 'bad' : 'neutral'}>
             {meanDdPct != null ? `-${meanDdPct.toFixed(2)}%` : '—'}
           </LiveNum>
@@ -730,8 +744,8 @@ export function Chapter1Take({
               (gate ≥ 0.50), while the{' '}
               <GlossaryTerm
                 termKey="min_trl"
-                label="MinTRL"
-                liveValue={`${p.actual_trl_observations.toLocaleString()} / ${p.min_trl_observations.toLocaleString()} bars`}
+                label="Minimum Track Record Length (MinTRL)"
+                liveValue={`${p.actual_trl_observations.toLocaleString()} / ${p.min_trl_observations.toLocaleString()} sessions`}
               />{' '}
               requirement calls for{' '}
               <LiveNum>{p.min_trl_observations.toLocaleString()}</LiveNum> daily sessions against{' '}
@@ -791,8 +805,14 @@ export function Chapter1Take({
 
         <EditorialExhibit
           id="er-exhibit-ch1_equity_drawdown"
-          title="Growth of Capital, Underlying Benchmark & Underwater Drawdown"
-          subtitle={`Synced daily equity trajectory (${bundle.dailyReturns?.length ? 'daily_returns.json' : 'CPCV mean curve'}) shaded by 4-state stress regimes.`}
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Growth of Capital, Underlying Benchmark &amp; Underwater Drawdown</span>
+              <GlossaryTerm termKey="buy_and_hold" iconOnly />
+              <GlossaryTerm termKey="max_drawdown" iconOnly />
+            </span>
+          }
+          subtitle={`Synced daily equity trajectory (${bundle.dailyReturns?.length ? 'daily_returns.json' : 'Combinatorial Purged Cross-Validation (CPCV) mean curve'}) shaded by 4-state stress regimes.`}
           actions={
             <>
               <div className="flex items-center gap-2.5 border-r border-hairline pr-3">
@@ -1130,8 +1150,13 @@ export function Chapter1Take({
 
         <EditorialExhibit
           id="er-exhibit-ch1_gate_clearance"
-          title="Discovery Evidence Gate Clearance"
-          subtitle="Sorted tightest-first relative to each check's promotion threshold; full 19-row governance table lives in the Technical Appendix below."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Discovery Evidence Gate Clearance</span>
+              <GlossaryTerm termKey="promotion_gates" iconOnly />
+            </span>
+          }
+          subtitle="Sorted tightest-first relative to each check's discovery threshold; full 19-row governance table lives in the Technical Appendix below."
           actions={
             <LensLink
               lensId="ch1.gates"
@@ -1228,12 +1253,12 @@ export function Chapter1Take({
 
         <EditorialExhibit
           id="er-exhibit-ch1_risk_scorecard"
-          title="10-KPI Risk-Adjusted Scorecard"
-          subtitle="Computed deterministically from daily OOS returns, aligned benchmark closes, and realized closed trades."
+          title="10-Metric Risk-Adjusted Scorecard"
+          subtitle="Computed deterministically from daily Out-of-Sample (OOS) returns, aligned benchmark closes, and realized closed trades."
         >
           <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-hairline border-y border-hairline">
             <KpiCell
-              label="Sharpe"
+              label="Sharpe Ratio"
               termKey="sharpe"
               value={fmtNum(scorecard.sharpe, 2)}
               sub={p ? `CPCV mean ${p.sharpe_mean.toFixed(2)}` : `${scorecard.nDays} daily bars`}
@@ -1258,10 +1283,10 @@ export function Chapter1Take({
               onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
-              label="Sortino"
+              label="Sortino Ratio"
               termKey="sortino"
               value={fmtNum(scorecard.sortino, 2)}
-              sub="Downside-only vol"
+              sub="Downside-only volatility"
               tone={scorecard.sortino != null && scorecard.sortino >= 1.5 ? 'good' : 'neutral'}
               tipPayload={{
                 title: 'Sortino Ratio',
@@ -1276,13 +1301,13 @@ export function Chapter1Take({
               onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
-              label="Calmar"
+              label="Calmar Ratio"
               termKey="calmar"
               value={fmtNum(scorecard.calmar, 2)}
-              sub={`CAGR ${fmtPct(scorecard.cagrPct, 1)} / DD ${scorecard.maxDdPct != null ? `${scorecard.maxDdPct.toFixed(1)}%` : '—'}`}
+              sub={`CAGR ${fmtPct(scorecard.cagrPct, 1)} / Max DD ${scorecard.maxDdPct != null ? `${scorecard.maxDdPct.toFixed(1)}%` : '—'}`}
               tone={scorecard.calmar != null && scorecard.calmar >= 1 ? 'good' : 'neutral'}
               tipPayload={{
-                title: 'Calmar Ratio (CAGR / Max DD)',
+                title: 'Calmar Ratio (CAGR / Max Drawdown)',
                 rows: [
                   { label: 'Calmar', value: fmtNum(scorecard.calmar, 2) },
                   { label: 'CAGR', value: fmtPct(scorecard.cagrPct, 2) },
@@ -1295,7 +1320,7 @@ export function Chapter1Take({
               onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
-              label="Omega"
+              label="Omega Ratio"
               termKey="omega"
               value={fmtNum(scorecard.omega, 2)}
               sub="Gain / loss mass (>1.0)"
@@ -1399,6 +1424,7 @@ export function Chapter1Take({
             />
             <KpiCell
               label="Beta / Alpha / R²"
+              termKey="alpha_beta"
               value={
                 scorecard.beta != null
                   ? `${scorecard.beta.toFixed(2)} / ${fmtPct(scorecard.alphaPct, 1)}`
@@ -1424,8 +1450,9 @@ export function Chapter1Take({
             />
             <KpiCell
               label="Max Loss Streak"
+              termKey="max_drawdown"
               value={`${scorecard.maxLossStreak}`}
-              sub={`Longest DD ${scorecard.longestUnderwaterDays}d`}
+              sub={`Longest underwater ${scorecard.longestUnderwaterDays}d`}
               tone={scorecard.maxLossStreak >= 6 ? 'warn' : 'neutral'}
               tipPayload={{
                 title: 'Pain Persistence & Cold Streak',
@@ -1855,8 +1882,13 @@ export function Chapter1Take({
 
         <EditorialExhibit
           id="er-exhibit-ch1_drop_best_k"
-          title="Drop-Best-k Fragility Stress & Profit Concentration"
-          subtitle="Realized closed-trade sensitivity when top winners are removed, paired with the winning-trade Pareto curve."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Drop-Best-k Fragility Stress &amp; Profit Concentration</span>
+              <GlossaryTerm termKey="lorenz_gini" iconOnly />
+            </span>
+          }
+          subtitle="Realized closed-trade sensitivity when top winners are removed, paired with the winning-trade Lorenz concentration curve."
           actions={
             <LensLink
               lensId="ch1.fragility"
@@ -2009,9 +2041,11 @@ export function Chapter1Take({
                   <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
                     <th className="py-2 pr-4 font-normal">Scenario</th>
                     <th className="py-2 pr-4 text-right font-normal">Remaining Trades</th>
-                    <th className="py-2 pr-4 text-right font-normal">Net P&amp;L (USD)</th>
+                    <th className="py-2 pr-4 text-right font-normal">
+                      Net Profit &amp; Loss (USD) <GlossaryTerm termKey="pnl" iconOnly />
+                    </th>
                     <th className="py-2 pr-4 text-right font-normal">% of Total Profit</th>
-                    <th className="py-2 pr-4 text-right font-normal">Avg Trade %</th>
+                    <th className="py-2 pr-4 text-right font-normal">Average Trade %</th>
                     {isEvidence && <th className="py-2 pl-2 font-normal">Removed Trades</th>}
                   </tr>
                 </thead>
@@ -2078,7 +2112,12 @@ export function Chapter1Take({
 
         <EditorialExhibit
           id="er-exhibit-ch1_deployment_ladder"
-          title="5-Rung Deployment Ladder"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>5-Rung Deployment Ladder</span>
+              <GlossaryTerm termKey="promotion_gates" iconOnly />
+            </span>
+          }
           subtitle="Current governance posture across research, discovery backtest, paper shadow, canary, and full live capital."
         >
           <ol className="grid grid-cols-1 sm:grid-cols-5 gap-px bg-hairline border-y border-hairline">
@@ -2181,7 +2220,7 @@ export function Chapter1Take({
             <EditorialNote label="DSR & MinTRL:">
               Deflated Sharpe Ratio evaluates{' '}
               <span className="font-mono text-text">
-                Φ((SR − E[max SR₀(N)]) / SE(SR))
+                Φ((Sharpe − E[max Sharpe₀(N)]) / SE(Sharpe))
               </span>{' '}
               where the null extreme-value benchmark scales with cumulative search trials{' '}
               <span className="font-mono text-text">N={anchorTrials}</span>. Minimum Track Record

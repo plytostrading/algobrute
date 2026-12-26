@@ -1792,6 +1792,9 @@ function sharpeFloat64(arr: Float64Array): number {
  * Paired Moving-Block Bootstrap comparing annualized Sharpe on date-aligned returns.
  * Applies identical block start indices to BOTH series in every replicate.
  */
+/** Canonical Moving-Block Bootstrap replicate count shared across peer comparison & JIT tools. */
+export const MBB_BOOTSTRAP_DRAWS = 2000;
+
 export function pairedSharpeBootstrap(
   base: DatedValue[],
   cand: DatedValue[],
@@ -1841,7 +1844,7 @@ export function pairedSharpeBootstrap(
     2,
     Math.min(T, Math.round(opts?.blockLength ?? Math.max(2, Math.round(Math.pow(T, 1 / 3))))),
   );
-  const B = Math.max(1, Math.round(opts?.nBootstrap ?? 2000));
+  const B = Math.max(1, Math.round(opts?.nBootstrap ?? MBB_BOOTSTRAP_DRAWS));
   const seed = opts?.seed ?? 413;
   const rng = mulberry32(seed);
   const maxStart = T - L;
@@ -2096,7 +2099,7 @@ function buildPeerGateCheckRows(bundle: EquityReportBundle): GateCheckRow[] {
     { id: 'pg_2', label: '2. Live vs. Backtest Slippage Drift', group: 'promotion', passed: null, displayValue: '', detail: '' },
     { id: 'pg_3', label: '3. Regime Calibration Coverage', group: 'promotion', passed: p && isStage2 ? p.qualified_regime_coverage_pct >= 0.5 : null, displayValue: '', detail: '' },
     { id: 'pg_4', label: '4. Circuit-Breaker Latch Clearance', group: 'promotion', passed: null, displayValue: '', detail: '' },
-    { id: 'pg_5', label: '5. Holdout Leg-2 Replay Verdict', group: 'promotion', passed: isStage2 ? p?.stage2_certification_verdict === 'pass' : null, displayValue: '', detail: '' },
+    { id: 'pg_5', label: '5. Second-Stage Holdout Replay Verdict', group: 'promotion', passed: isStage2 ? p?.stage2_certification_verdict === 'pass' : null, displayValue: '', detail: '' },
     { id: 'pg_6', label: '6. Deflated Sharpe Promotion Gate', group: 'promotion', passed: isStage2 && p ? p.dsr >= 0.5 : null, displayValue: '', detail: '' },
     { id: 'pg_7', label: '7. Sizing & Notional Health', group: 'promotion', passed: isStage2 && p ? p.paper_sizing_health === 'adequate' : null, displayValue: '', detail: '' },
     { id: 'pg_8', label: '8. Multiple-Testing Budget Check', group: 'promotion', passed: isStage2 && p ? p.min_trl_passed : null, displayValue: '', detail: '' },
@@ -2124,7 +2127,7 @@ export function buildFixturePeerPacket(
   const alignedSharpeDelta = pairedSharpeBootstrap(
     dailyReturns(base.chartData),
     dailyReturns(cand.chartData),
-    { nBootstrap: 2000, seed: 413 },
+    { nBootstrap: MBB_BOOTSTRAP_DRAWS, seed: 413 },
   );
 
   const baseMean = base.passport?.sharpe_mean ?? base.summary.sharpe_ratio;
@@ -2176,7 +2179,7 @@ export function buildFixturePeerPacket(
     deployment_approval_changed: baseApproved !== candApproved,
     requires_passport_swap: base.passport?.passport_id !== cand.passport?.passport_id,
     summary:
-      'Peer comparison between different strategies (not a parent and child); both runs remain Pending leg-2 replay with no live capital routing changes.',
+      'Peer comparison between different strategies (not a parent and child); both runs remain Pending second-stage holdout verification with no live capital routing changes.',
   };
 
   const generatedAt = base.receipt?.generated_at_utc ?? '2026-12-25T00:00:00Z';
@@ -2242,7 +2245,7 @@ export function serializeHandoff(
   const slug = (bundle.summary.strategy_id || 'strategy').replace(/[^a-zA-Z0-9_-]+/g, '_');
   const caveats = [
     'OOS Aligned Sharpe (MBB 95% CI) and Mean CPCV Path Sharpe (point delta) are distinct metrics and must not be merged.',
-    '9 promotion gates are separate from statistical evidence checks; AB-413 runs remain Pending leg-2 replay.',
+    '9 promotion gates are separate from statistical evidence checks; AB-413 runs remain Pending second-stage holdout verification.',
     bundle.dataSource === 'fixture'
       ? 'AB-413 Fixture Preview compares peer strategies (not parent/child lineage); bootstrap seed=413.'
       : 'Live API comparison packet; verify parent_passport_id before promotion.',
@@ -4994,231 +4997,1006 @@ export function exportFullTradesCsv(trades: readonly EquityTradeRecord[]): strin
 }
 
 // ---------------------------------------------------------------------------
-// 15. Plain-English Quant Glossary (21 Terms)
+// 15. Plain-English 4-Part Quant Glossary (51 Terms across 5 Categories)
 // ---------------------------------------------------------------------------
+
+export type GlossaryCategoryId =
+  | 'returns_risk'
+  | 'statistical_proof'
+  | 'market_weather'
+  | 'execution_costs'
+  | 'sizing_live_bot';
+
+export interface GlossaryCategoryMeta {
+  id: GlossaryCategoryId;
+  label: string;
+  description: string;
+}
+
+export const GLOSSARY_CATEGORIES: readonly GlossaryCategoryMeta[] = [
+  {
+    id: 'returns_risk',
+    label: 'Returns & Risk',
+    description:
+      'Core growth, volatility, drawdown, benchmark comparison, and unit conventions.',
+  },
+  {
+    id: 'statistical_proof',
+    label: 'Statistical Proof',
+    description:
+      'Selection-bias haircuts, resampling intervals, cross-validation, and distribution tests.',
+  },
+  {
+    id: 'market_weather',
+    label: 'Market Weather',
+    description:
+      'Volatility regimes, historical crash replays, climate weighting, and price adjustment.',
+  },
+  {
+    id: 'execution_costs',
+    label: 'Execution & Costs',
+    description:
+      'Trade-level payoff geometry, intraday excursions, transaction friction tiers, and concentration.',
+  },
+  {
+    id: 'sizing_live_bot',
+    label: 'Sizing & Live Bot',
+    description:
+      'Tail risk, position sizing, drift monitors, circuit breakers, and promotion gates.',
+  },
+] as const;
 
 export interface GlossaryTerm {
   key: string;
   term: string;
+  abbreviation?: string;
   shortLabel: string;
+  category: GlossaryCategoryId;
+  whatItIs: string;
+  whyItMatters: string;
+  howItIsUsed: string;
+  decisionImpact: string;
+  /** Backward-compatible alias populated identically to `whatItIs`. */
   plainEnglish: string;
   formulaHint: string;
   goodRange: string;
   chapterRef: ReportChapterId;
 }
 
-export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
+type GlossaryTermInput = Omit<GlossaryTerm, 'plainEnglish'>;
+
+function defineGlossaryTerm(input: GlossaryTermInput): GlossaryTerm {
+  return {
+    ...input,
+    plainEnglish: input.whatItIs,
+  };
+}
+
+const RAW_GLOSSARY_TERMS: readonly GlossaryTermInput[] = [
+  // =========================================================================
+  // Category 1: Returns & Risk (12)
+  // =========================================================================
   {
     key: 'sharpe',
-    term: 'Sharpe Ratio',
-    shortLabel: 'Sharpe',
-    plainEnglish:
-      'Average annual return per unit of total volatility. Measures how smoothly the equity curve grows relative to its daily swings.',
-    formulaHint: '(mean daily return / daily std) × √252',
+    term: 'Sharpe Ratio (SR)',
+    abbreviation: 'SR',
+    shortLabel: 'Sharpe Ratio',
+    category: 'returns_risk',
+    whatItIs:
+      'Average annual excess return earned for each unit of total daily volatility. It measures how smoothly an equity curve grows relative to its day-to-day swings.',
+    whyItMatters:
+      'Raw profit alone hides how wild the ride was. Two strategies can both return 10% a year, yet one climbs steadily while the other swings violently enough to shake you out at the bottom.',
+    howItIsUsed:
+      'Compare daily Sharpe on the Chapter 1 scorecard with Mean Combinatorial Purged Cross-Validation (CPCV) Path Sharpe, Sortino Ratio, and the Chapter 4 bootstrap confidence interval to see whether smoothness is consistent across time.',
+    decisionImpact:
+      'Look for Sharpe near or above 1.0 after trading costs, backed by a positive confidence interval. Below 0.5, treat the edge as thin unless it provides strong diversification alongside unrelated strategies.',
+    formulaHint: '(mean daily return / daily std dev) × √252',
     goodRange: '≥ 1.0 strong; 0.5–1.0 modest; < 0.5 weak',
     chapterRef: 1,
   },
   {
     key: 'sortino',
     term: 'Sortino Ratio',
-    shortLabel: 'Sortino',
-    plainEnglish:
-      'Like Sharpe, but penalizes only downside volatility (losing days) instead of treating big winning bursts as risk.',
-    formulaHint: '(mean daily return / downside deviation) × √252',
+    shortLabel: 'Sortino Ratio',
+    category: 'returns_risk',
+    whatItIs:
+      'A return-to-risk ratio like Sharpe that penalizes only downside volatility (losing days) instead of treating large winning bursts as risk.',
+    whyItMatters:
+      'Trend-following strategies often produce sudden upside breakouts that inflate standard deviation and unfairly depress Sharpe. Sortino separates welcome upward spikes from harmful downward drops.',
+    howItIsUsed:
+      'Read Sortino directly beside Sharpe on the Chapter 1 risk scorecard and verify the upside/downside skew against the trade return histogram in Chapter 4.',
+    decisionImpact:
+      'A Sortino meaningfully above Sharpe confirms healthy positive skew—good for sizing confidence. If Sortino drops below Sharpe, downside losses are clustered and position size should stay conservative.',
+    formulaHint: '(mean daily return / downside RMS √(mean(min(r, 0)²))) × √252',
     goodRange: '≥ 1.5 healthy; higher than Sharpe signals upside skew',
     chapterRef: 1,
   },
   {
     key: 'calmar',
     term: 'Calmar Ratio',
-    shortLabel: 'Calmar',
-    plainEnglish:
-      'Annualized compounded growth divided by the worst peak-to-trough drawdown. Captures reward per dollar of worst historical pain.',
-    formulaHint: 'CAGR % / Max Drawdown %',
+    shortLabel: 'Calmar Ratio',
+    category: 'returns_risk',
+    whatItIs:
+      'Annualized compounded growth rate (CAGR) divided by the worst historical peak-to-trough percentage drawdown.',
+    whyItMatters:
+      'Real investors rarely abandon a strategy over daily noise—they abandon it during deep, lingering drawdowns. Calmar translates return directly into reward per unit of worst realized pain.',
+    howItIsUsed:
+      'Pair Calmar on the Chapter 1 scorecard with the synced underwater drawdown chart and the longest underwater recovery duration to judge both depth and patience required.',
+    decisionImpact:
+      'Values of 1.0 or higher mean annual growth matches or exceeds the worst historical drop; below 0.5 means waiting more than two full years of average returns just to recover one bad trough.',
+    formulaHint: 'CAGR % / |Max Drawdown %|',
     goodRange: '≥ 1.0 comfortable; ≥ 2.0 institutional grade',
     chapterRef: 1,
   },
   {
     key: 'omega',
     term: 'Omega Ratio',
-    shortLabel: 'Omega',
-    plainEnglish:
-      'Total probability-weighted gains above zero divided by total losses below zero. Captures fat tails and skew that Sharpe misses.',
-    formulaHint: 'Σ max(r, 0) / Σ max(-r, 0)',
+    shortLabel: 'Omega Ratio',
+    category: 'returns_risk',
+    whatItIs:
+      'Total probability-weighted gains above zero divided by total losses below zero across the entire return distribution.',
+    whyItMatters:
+      'Unlike Sharpe, Omega makes no bell-curve assumption and captures skewness and fat tails automatically. An Omega of 1.0 means gains and losses cancel out exactly.',
+    howItIsUsed:
+      'Check Omega on the Chapter 1 scorecard alongside Chapter 4 skewness, excess kurtosis, and the Normal Quantile-Quantile (Q-Q) plot whenever returns depart sharply from a normal bell curve.',
+    decisionImpact:
+      'Require Omega strictly above 1.0 after all costs; values above 1.25 indicate a durable daily gain-to-loss surplus even after accounting for extreme days.',
+    formulaHint: 'Σ max(r, 0) / Σ max(−r, 0)',
     goodRange: '> 1.0 positive edge; ≥ 1.25 solid daily gain/loss balance',
     chapterRef: 1,
   },
   {
-    key: 'profit_factor',
-    term: 'Profit Factor',
-    shortLabel: 'Profit Factor',
-    plainEnglish:
-      'Gross dollars won divided by gross dollars lost across all closed trades. Tells you how many dollars you earn for every dollar lost.',
-    formulaHint: 'Σ winning trade $ / |Σ losing trade $|',
-    goodRange: '≥ 1.5 sturdy; 1.1–1.5 thin cushion after costs',
+    key: 'cagr',
+    term: 'Compound Annual Growth Rate (CAGR)',
+    abbreviation: 'CAGR',
+    shortLabel: 'Annualized Growth (CAGR)',
+    category: 'returns_risk',
+    whatItIs:
+      'The steady yearly percentage rate at which your account would have to compound each year to travel from its starting balance to its ending balance.',
+    whyItMatters:
+      'Simple total return depends on how long the backtest ran. Annualizing into CAGR lets you compare a 3-year strategy fairly against a 7-year strategy or a benchmark stock.',
+    howItIsUsed:
+      'Read CAGR alongside Time in Market on Chapter 1 and the Volatility-vs-Return frontier in Chapter 8—a strategy invested only 10% of the time naturally shows lower unlevered CAGR than a 100%-invested stock.',
+    decisionImpact:
+      'Never chase headline CAGR without checking drawdown, Time in Market, and transaction costs. Use CAGR to compare capital efficiency only after equalizing risk budgets.',
+    formulaHint: '(Ending Equity / Starting Equity)^(252 / N_days) − 1',
+    goodRange: 'Evaluate relative to Time in Market, volatility, and drawdown',
+    chapterRef: 1,
+  },
+  {
+    key: 'max_drawdown',
+    term: 'Maximum Drawdown (Max DD)',
+    abbreviation: 'Max DD',
+    shortLabel: 'Max Drawdown',
+    category: 'returns_risk',
+    whatItIs:
+      'The largest percentage decline from a prior equity peak to a subsequent trough before a new high is reached.',
+    whyItMatters:
+      'Maximum Drawdown measures the worst capital loss an investor would have experienced if they entered at the worst possible moment. Deep losses require disproportionately larger gains to break even.',
+    howItIsUsed:
+      'Inspect the underwater chart beneath the Chapter 1 equity curve, compare strategy drawdown against benchmark drawdown in Chapter 3 crash replays, and check how position scale amplifies drawdown in Chapter 6.',
+    decisionImpact:
+      'Keep expected live drawdown comfortably below your personal or mandate halt threshold (such as the 10% circuit-breaker ceiling in Chapter 7); if historical Max DD already approaches your limit, cut position size.',
+    formulaHint: 'min_t ((Equity_t − Peak_t) / Peak_t) × 100%',
+    goodRange: 'Keep well below the live 10% circuit-breaker threshold',
+    chapterRef: 1,
+  },
+  {
+    key: 'volatility',
+    term: 'Annualized Volatility (Ann. Vol)',
+    abbreviation: 'Ann. Vol',
+    shortLabel: 'Annualized Volatility',
+    category: 'returns_risk',
+    whatItIs:
+      'The annualized standard deviation of daily returns, expressing how widely the strategy’s value typically fluctuates over a year.',
+    whyItMatters:
+      'Volatility sets the daily emotional and margin-budget noise of a portfolio. High volatility requires smaller position sizes to stay inside fixed drawdown limits.',
+    howItIsUsed:
+      'Read Annualized Volatility on the horizontal axis of the Chapter 8 risk-return frontier and check whether quiet flat-cash stretches artificially lower daily volatility compared with active holding days.',
+    decisionImpact:
+      'Use volatility to match strategy sizing to your risk tolerance rather than treating low volatility as automatically safe—always pair it with tail losses (VaR / CVaR) and Maximum Drawdown.',
+    formulaHint: 'std(daily returns) × √252 × 100%',
+    goodRange: 'Lower for a given CAGR moves upper-left on the efficient frontier',
+    chapterRef: 8,
+  },
+  {
+    key: 'alpha_beta',
+    term: 'Alpha & Beta (OLS Regression)',
+    abbreviation: 'α / β',
+    shortLabel: 'Alpha & Beta',
+    category: 'returns_risk',
+    whatItIs:
+      'Beta (β) measures how closely the strategy moves up and down with the underlying stock or market; annualized Alpha (α) is the extra return earned beyond simple market exposure.',
+    whyItMatters:
+      'A strategy with positive return but high Beta might merely be riding a bull market that you could own cheaply via buy-and-hold. Positive Alpha with low Beta proves genuine timing or selection value.',
+    howItIsUsed:
+      'Check Beta, Alpha, and R-squared (R²) on the Chapter 1 scorecard alongside Time in Market; sitting mostly in cash naturally pushes Beta and R² well below 1.0.',
+    decisionImpact:
+      'Prefer strategies whose Alpha remains positive after costs while Beta stays controlled. If Beta is near 1.0 and Alpha is zero or negative, holding the underlying asset directly is simpler and cheaper.',
+    formulaHint: 'r_strategy = α_daily + β · r_benchmark + ε; α_ann = 252 · α_daily',
+    goodRange: 'α > 0% after costs; low β (< 0.4) signals selective exposure',
+    chapterRef: 1,
+  },
+  {
+    key: 'buy_and_hold',
+    term: 'Buy-and-Hold Benchmark (B&H)',
+    abbreviation: 'B&H',
+    shortLabel: 'Buy-and-Hold Benchmark',
+    category: 'returns_risk',
+    whatItIs:
+      'The passive baseline of buying the underlying stock on day one with 100% of capital and holding it untouched through the entire backtest window.',
+    whyItMatters:
+      'Every active strategy takes extra complexity, trading costs, and model risk. Comparing against Buy-and-Hold shows whether the rules add smoother risk-adjusted growth or crash protection.',
+    howItIsUsed:
+      'View the dashed benchmark curve on Chapter 1’s default Same Axis % chart and inside Chapter 3’s historical crash replays, remembering that Buy-and-Hold is 100% invested every day while the strategy may sit mostly in cash.',
+    decisionImpact:
+      'Judge an active system on risk-adjusted return and drawdown cushion—not raw unlevered dollars alone—when it deploys far less capital than 100%-invested Buy-and-Hold.',
+    formulaHint: '(Close_t / Close_0 − 1) × 100% (100% capital invested)',
+    goodRange: 'Beat benchmark on Sharpe/drawdown or add uncorrelated crash cushion',
+    chapterRef: 1,
+  },
+  {
+    key: 'time_in_market',
+    term: 'Time in Market (Exposure %)',
+    shortLabel: 'Time in Market',
+    category: 'returns_risk',
+    whatItIs:
+      'The share of trading sessions (or average share of account equity) actively invested in an open position rather than sitting safely in cash.',
+    whyItMatters:
+      'A strategy invested 10% of the time carries far less overnight and crash exposure than one invested 100% of the time. Ignoring exposure makes selective strategies look unfairly small on raw return.',
+    howItIsUsed:
+      'Read average exposure in Chapter 1’s equity narrative, watch the blue invested area vs. pale cash shield in Chapter 7’s causal replay cockpit, and note flat-cash percentages during Chapter 3 crashes.',
+    decisionImpact:
+      'Low Time in Market frees capital for complementary uncorrelated strategies, but never blindly lever it up without checking Chapter 6 square-root market impact and tail drawdowns.',
+    formulaHint: '(sessions with open position / total sessions) × 100%',
+    goodRange: 'Evaluate return per unit of deployed capital, not raw return alone',
+    chapterRef: 1,
+  },
+  {
+    key: 'pnl',
+    term: 'Profit & Loss (P&L)',
+    abbreviation: 'P&L',
+    shortLabel: 'Profit & Loss (P&L)',
+    category: 'returns_risk',
+    whatItIs:
+      'The dollar or percentage gain or loss produced by a trade or portfolio. Gross P&L is before trading friction; Net P&L is what remains after all regulatory, spread, impact, and borrow costs.',
+    whyItMatters:
+      'Paper profits that look appealing before execution costs can disappear once realistic bid-ask spreads and slippage are deducted on every entry and exit.',
+    howItIsUsed:
+      'Trace how Gross P&L bridges penny-for-penny into Net P&L on one median trade in Chapter 2 and across the full ledger in Chapter 5’s Gross-to-Net Cost Bridge.',
+    decisionImpact:
+      'Make every sizing and deployment decision strictly on Net P&L after full friction—never on Gross P&L.',
+    formulaHint: 'Net P&L = Gross P&L − (Tier 0 + Tier 1 + Tier 2 + Borrow) + Dividends',
+    goodRange: 'Net P&L positive with comfortable margin over total friction',
     chapterRef: 5,
   },
   {
-    key: 'expectancy',
-    term: 'Expectancy',
-    shortLabel: 'Expectancy',
-    plainEnglish:
-      'The average net percentage return earned per trade, combining win rate and the relative size of winners versus losers.',
-    formulaHint: 'Win Rate × Avg Win % + (1 − Win Rate) × Avg Loss %',
-    goodRange: 'Strictly > 0% after all trading costs',
+    key: 'basis_points',
+    term: 'Basis Points (bps)',
+    abbreviation: 'bps',
+    shortLabel: 'Basis Points (bps)',
+    category: 'returns_risk',
+    whatItIs:
+      'One hundredth of one percentage point (0.01%), so 100 basis points equal exactly 1.00%. Traders use basis points to quote fine execution costs and small return differences cleanly.',
+    whyItMatters:
+      'Spreads, commissions, and slippage often cost 2 to 25 basis points per trade—tiny on one fill, yet decisive when compounded across dozens or hundreds of round trips.',
+    howItIsUsed:
+      'Read basis points in Chapter 5 cost drag, Chapter 6 square-root market impact scaling, and Chapter 7 per-trade execution friction charts.',
+    decisionImpact:
+      'Compare round-trip cost in basis points directly against average per-trade expectancy: if extra slippage of just 5–10 basis points wipes out profit, the strategy has too little operational headroom.',
+    formulaHint: '1 bps = 0.01% = 0.0001; 100 bps = 1.00%',
+    goodRange: 'Round-trip friction should consume a small fraction of gross trade edge',
     chapterRef: 5,
   },
-  {
-    key: 'payoff_ratio',
-    term: 'Payoff Ratio',
-    shortLabel: 'Payoff Ratio',
-    plainEnglish:
-      'Average size of a winning trade divided by the average size of a losing trade. Trend systems win via high payoff; mean reversion wins via high hit rate.',
-    formulaHint: 'Avg Win % / |Avg Loss %|',
-    goodRange: 'Evaluate jointly with Win Rate: W × R > (1 − W)',
-    chapterRef: 5,
-  },
+
+  // =========================================================================
+  // Category 2: Statistical Proof (13)
+  // =========================================================================
   {
     key: 'dsr',
     term: 'Deflated Sharpe Ratio (DSR)',
-    shortLabel: 'DSR',
-    plainEnglish:
-      'Probability that a strategy’s Sharpe is genuinely above zero AFTER penalizing for how many strategy variants and parameter tweaks were tried.',
+    abbreviation: 'DSR',
+    shortLabel: 'Deflated Sharpe Ratio (DSR)',
+    category: 'statistical_proof',
+    whatItIs:
+      'The probability that a strategy’s true Sharpe Ratio is genuinely above zero AFTER penalizing for the number of strategy variants and parameter tweaks tried during research (Bailey & López de Prado, 2014).',
+    whyItMatters:
+      'If you test 50 ideas on historical data, pure luck alone will produce a winner with a shiny Sharpe Ratio. DSR raises the statistical hurdle automatically as cumulative search trials N grow.',
+    howItIsUsed:
+      'Read DSR on the Chapter 1 gate bar and trace the Chapter 4 DSR Trial Decay curve from N = 1 (raw PSR) out to your cumulative trial count—and test higher N in the bottom Scenario Bar.',
+    decisionImpact:
+      'Treat DSR ≥ 0.50 as the minimum discovery hurdle and ≥ 0.95 as high conviction. If DSR falls below 0.50, do not deploy live—avoid adding ad-hoc tweaks that push N even further right.',
     formulaHint: 'Φ((SR − E[max SR₀(N)]) / SE(SR))',
-    goodRange: '≥ 0.50 minimum promotion gate; ≥ 0.95 high conviction',
+    goodRange: '≥ 0.50 minimum promotion hurdle; ≥ 0.95 high conviction',
     chapterRef: 4,
   },
   {
     key: 'psr',
     term: 'Probabilistic Sharpe Ratio (PSR)',
-    shortLabel: 'PSR',
-    plainEnglish:
-      'Probability that the true underlying Sharpe exceeds zero given sample length, skewness, and kurtosis — assuming only one strategy was ever tested.',
-    formulaHint: 'Φ(SR · √(T − 1) / √V)',
-    goodRange: '≥ 0.95 statistically distinguishable from noise (single trial)',
+    abbreviation: 'PSR',
+    shortLabel: 'Probabilistic Sharpe Ratio (PSR)',
+    category: 'statistical_proof',
+    whatItIs:
+      'The probability that a strategy’s true underlying Sharpe Ratio exceeds zero given its sample length, skewness, and kurtosis—assuming only a single strategy (N = 1) was ever tested.',
+    whyItMatters:
+      'Short backtests or fat-tailed returns make an observed Sharpe noisy. PSR adjusts for sample length and non-normal tails before multiple-testing penalties are even applied.',
+    howItIsUsed:
+      'View PSR as the N = 1 starting anchor on Chapter 4’s DSR Trial Decay curve and in the Chapter 1 discovery evidence checks.',
+    decisionImpact:
+      'If even single-trial PSR sits below 0.95, the evidence is too noisy to distinguish from chance before counting search trials—gather more out-of-sample data or rework the core thesis.',
+    formulaHint: 'Φ(SR · √(T − 1) / √V), V = 1 − γ₃·SR + ((γ₄ − 1)/4)·SR²',
+    goodRange: '≥ 0.95 statistically distinguishable from noise at N = 1',
     chapterRef: 4,
   },
   {
     key: 'min_trl',
     term: 'Minimum Track Record Length (MinTRL)',
-    shortLabel: 'MinTRL',
-    plainEnglish:
-      'How many trading sessions are required before an observed Sharpe becomes statistically trustworthy at 95% confidence.',
-    formulaHint: '1 + V · (z₀.₉₅ / SR_daily)²',
-    goodRange: 'Actual observations ≥ MinTRL',
+    abbreviation: 'MinTRL',
+    shortLabel: 'Minimum Track Record Length (MinTRL)',
+    category: 'statistical_proof',
+    whatItIs:
+      'The minimum number of trading sessions required before an observed Sharpe Ratio becomes statistically distinguishable from zero at 95% confidence.',
+    whyItMatters:
+      'A moderate edge needs years of clean data to prove itself, while a strong edge proves itself faster. MinTRL tells you objectively whether your history is long enough to trust.',
+    howItIsUsed:
+      'Compare required MinTRL bars against actual observed bars in Chapter 1’s evidence checks and Chapter 4’s DSR panel.',
+    decisionImpact:
+      'When actual observations fall short of MinTRL, hold off on full-size live capital and extend paper shadow collection rather than forcing conviction out of too few sessions.',
+    formulaHint: '1 + V · (z₀.₉₅ / SR_daily)² trading sessions',
+    goodRange: 'Actual observed sessions ≥ MinTRL',
     chapterRef: 4,
   },
   {
     key: 'pbo',
     term: 'Probability of Backtest Overfitting (PBO)',
-    shortLabel: 'PBO',
-    plainEnglish:
-      'Estimated chance that choosing the best-looking configuration in-sample ends up performing below the median out-of-sample.',
+    abbreviation: 'PBO',
+    shortLabel: 'Probability of Backtest Overfitting (PBO)',
+    category: 'statistical_proof',
+    whatItIs:
+      'The estimated probability that picking the best-looking configuration in-sample results in below-median performance out-of-sample across cross-validation splits.',
+    whyItMatters:
+      'Overfit rules memorize past noise instead of capturing durable market structure. PBO quantifies directly how often in-sample winners disappoint when tested on unseen blocks.',
+    howItIsUsed:
+      'Check PBO in Chapter 1 evidence checks and alongside the Combinatorial Purged Cross-Validation (CPCV) split histogram and parameter sensitivity surface in Chapter 4.',
+    decisionImpact:
+      'PBO ≤ 0.30 (30%) is the discovery ceiling, and ≤ 0.10 signals low overfitting risk. Above 0.30, simplify rules or reduce free parameters before spending more trial budget.',
     formulaHint: 'P(OOS rank logit < 0 across CPCV combinations)',
-    goodRange: '≤ 0.30 acceptable; ≤ 0.10 low overfitting risk',
+    goodRange: '≤ 30% acceptable; ≤ 10% low overfitting risk',
     chapterRef: 4,
   },
   {
     key: 'cpcv',
     term: 'Combinatorial Purged Cross-Validation (CPCV)',
-    shortLabel: 'CPCV',
-    plainEnglish:
-      'Splits history into blocks and recombines them into multiple out-of-sample equity paths while purging overlapping trades to prevent leakage.',
-    formulaHint: 'C(N, k) train/test splits with purge + embargo gaps',
-    goodRange: 'Consistent positive Sharpe across majority of paths',
+    abbreviation: 'CPCV',
+    shortLabel: 'Combinatorial Purged Cross-Validation (CPCV)',
+    category: 'statistical_proof',
+    whatItIs:
+      'A validation method that divides history into blocks and recombines them into multiple out-of-sample equity paths while purging overlapping trades and adding embargo gaps to prevent look-ahead leakage.',
+    whyItMatters:
+      'A single train/test split can get lucky by landing in one favorable year. CPCV tests the strategy across many chronological combinations so you see the full distribution of outcomes, not just one path.',
+    howItIsUsed:
+      'Inspect the distribution of split Sharpes and individual split rug marks in Chapter 4’s CPCV histogram, and note how Mean CPCV Path Sharpe is kept strictly separate from aligned daily-series Sharpe in Chapter 8.',
+    decisionImpact:
+      'Look for a tight cluster of positive split Sharpes rather than a positive mean carried by one or two extreme splits. Wide splits spanning zero warn of regime dependence.',
+    formulaHint: 'C(N, k) train/test splits with trade purging + embargo buffer',
+    goodRange: 'Majority of paths positive with tight cross-split dispersion',
+    chapterRef: 4,
+  },
+  {
+    key: 'out_of_sample',
+    term: 'Out-of-Sample & Quarantined Holdout (OOS)',
+    abbreviation: 'OOS',
+    shortLabel: 'Out-of-Sample (OOS) Holdout',
+    category: 'statistical_proof',
+    whatItIs:
+      'Historical market dates strictly locked away during strategy design and parameter tuning, opened only afterward to test how untouched rules perform on unseen data.',
+    whyItMatters:
+      'Because the research process never looked at quarantined holdout dates, any edge that survives there is far less likely to be accidental curve-fitting.',
+    howItIsUsed:
+      'Compare Discovery against Quarantined Holdout side-by-side in Chapter 4, step through holdout fills day-by-day in Chapter 7’s replay cockpit, and verify the top-bar holdout status (Pristine vs. Reused).',
+    decisionImpact:
+      'Treat sharp holdout decay as a stop sign—and remember that even strong holdout numbers on a small trade count (n < 30) still require second-stage holdout certification and paper soak before live capital.',
+    formulaHint: 'Reserved chronological window untouched during discovery search',
+    goodRange: 'Holdout Pristine with positive OOS expectancy consistent with CI',
     chapterRef: 4,
   },
   {
     key: 'bootstrap_ci',
-    term: 'Bootstrap Confidence Interval',
-    shortLabel: 'Bootstrap CI',
-    plainEnglish:
-      'Plausible range for a metric constructed by resampling blocks of historical days thousands of times without assuming a bell curve.',
-    formulaHint: '[2.5th, 97.5th] percentile across moving-block replicates',
-    goodRange: 'Lower bound strictly > 0 for Sharpe or Sharpe delta',
+    term: 'Bootstrap Confidence Interval (Bootstrap CI)',
+    abbreviation: 'Bootstrap CI',
+    shortLabel: 'Bootstrap Confidence Interval',
+    category: 'statistical_proof',
+    whatItIs:
+      'A plausible 95% range for a strategy’s true Sharpe Ratio built by repeatedly resampling blocks of historical daily returns thousands of times without assuming a normal bell curve.',
+    whyItMatters:
+      'A single point-estimate Sharpe can hide huge uncertainty. If the 95% confidence interval crosses zero, statistical noise alone could explain the observed track record.',
+    howItIsUsed:
+      'Read the horizontal Bootstrap 95% Sharpe ScaleBar in Chapter 4 and verify whether the entire shaded interval lies strictly to the right of the red 0.00 line.',
+    decisionImpact:
+      'Require the lower bound to clear 0.00 before claiming reliable risk-adjusted skill. When the lower bound sits below zero, keep the strategy in research or paper validation rather than funding live.',
+    formulaHint: '[2.5th, 97.5th] percentile across block-bootstrapped replicates',
+    goodRange: 'Lower 95% bound strictly > 0.00',
     chapterRef: 4,
+  },
+  {
+    key: 'stationary_block_bootstrap',
+    term: 'Stationary Block Bootstrap',
+    shortLabel: 'Stationary Block Bootstrap',
+    category: 'statistical_proof',
+    whatItIs:
+      'Politis–Romano resampling that stitches together random-length blocks of real consecutive trading days, preserving volatility clustering and serial correlation when simulating future paths.',
+    whyItMatters:
+      'Shuffling individual days independently destroys multi-day crashes and trend streaks, making simulated drawdowns look unrealistically mild. Geometric block lengths preserve realistic market chop.',
+    howItIsUsed:
+      'Toggle between the engine’s Regime-Markov 3-Year model and Client Stationary Block Bootstrap inside Chapter 7’s forward projection fan to cross-check median returns and P5 tail risk.',
+    decisionImpact:
+      'Check both probability of finishing positive and the 5th-percentile downside over 3 years; if two independent projection models agree on severe P5 drawdowns, trim position size.',
+    formulaHint: 'Geometric block restarts with probability p = 1 / L_avg',
+    goodRange: 'High P(positive) with acceptable 5th-percentile 3-year drawdown',
+    chapterRef: 7,
+  },
+  {
+    key: 'moving_block_bootstrap',
+    term: 'Moving-Block Bootstrap (MBB)',
+    abbreviation: 'MBB',
+    shortLabel: 'Moving-Block Bootstrap (MBB)',
+    category: 'statistical_proof',
+    whatItIs:
+      'A paired resampling test that draws identical fixed-length blocks of calendar dates for two strategies simultaneously to build a 95% confidence interval for their Sharpe Ratio difference.',
+    whyItMatters:
+      'When comparing two strategies on the same stock, shared market rallies move both curves together. Paired calendar blocks cancel shared market noise so you see if one strategy truly beats the other.',
+    howItIsUsed:
+      'Inspect the Out-of-Sample Aligned Sharpe (MBB 95% CI) row in Chapter 8’s Metric Deltas table whenever comparing a candidate against its parent or a sibling strategy.',
+    decisionImpact:
+      'Prefer one strategy over another on performance only when the paired 95% delta interval excludes zero. If the interval straddles zero, choose based on simpler rules, lower cost drag, or cleaner drawdown.',
+    formulaHint: 'Paired block length L = 12, B = 2,000 replicates on shared dates',
+    goodRange: 'Delta 95% CI excludes 0.00 to declare statistical separation',
+    chapterRef: 8,
+  },
+  {
+    key: 'wilson_ci',
+    term: 'Wilson Score Confidence Interval (Wilson CI)',
+    abbreviation: 'Wilson CI',
+    shortLabel: 'Wilson Confidence Interval',
+    category: 'statistical_proof',
+    whatItIs:
+      'A small-sample-safe confidence interval for win rates and proportions that always stays strictly inside [0%, 100%] and widens honestly when a bucket has only a handful of trades.',
+    whyItMatters:
+      'Standard normal formulas break down on small samples—producing impossible win rates above 100% or falsely tight bands around 2-for-2 streaks.',
+    howItIsUsed:
+      'Read the Wilson 95% win-rate intervals in Chapter 3’s entry-regime table and compare the lower bound against break-even win rate in Chapter 6’s uncertainty-adjusted sizing panel.',
+    decisionImpact:
+      'Never ban or double-down on a market regime because of a 100% or 0% win rate on n < 30 trades; rely on the lower Wilson bound before sizing up.',
+    formulaHint: '(p + z²/2n ± z√(p(1−p)/n + z²/4n²)) / (1 + z²/n)',
+    goodRange: 'Lower bound > break-even win rate 1 / (1 + Payoff Ratio)',
+    chapterRef: 3,
+  },
+  {
+    key: 'student_t_ci',
+    term: 'Student-t Confidence Interval (Student-t CI)',
+    abbreviation: 'Student-t CI',
+    shortLabel: 'Student-t Confidence Interval',
+    category: 'statistical_proof',
+    whatItIs:
+      'A small-sample confidence interval for average trade return that replaces the bell-curve multiplier (1.96) with heavier-tailed t critical values based on degrees of freedom (n − 1).',
+    whyItMatters:
+      'With only a few trades in a stressed regime (for example n = 2 or n = 5), sample standard deviation is highly uncertain. Student-t intervals widen appropriately instead of overstating precision.',
+    howItIsUsed:
+      'Check mean-return intervals in Chapter 3’s regime table and the 95% trade-edge interval that determines whether capital capacity is statistically established in Chapter 6.',
+    decisionImpact:
+      'When a regime or strategy’s Student-t mean-return interval crosses 0%, treat capacity and regime-specific edge as unproven until more closed trades narrow the band.',
+    formulaHint: 'x̄ ± t_{0.975, n−1} · (s / √n)',
+    goodRange: 'Lower bound strictly > 0% before treating edge or capacity as proven',
+    chapterRef: 3,
+  },
+  {
+    key: 'spa_mcs',
+    term: 'Superior Predictive Ability & Model Confidence Set (SPA / MCS)',
+    abbreviation: 'SPA / MCS',
+    shortLabel: 'SPA & Model Confidence Set',
+    category: 'statistical_proof',
+    whatItIs:
+      'Two formal multiple-model comparison tests: Hansen’s Superior Predictive Ability (SPA) tests whether any strategy genuinely beats a benchmark, while Model Confidence Set (MCS) keeps the set of strategies statistically indistinguishable from the best.',
+    whyItMatters:
+      'Ranking strategies purely by point Sharpe ignores sampling noise. SPA and MCS filter out apparent winners that are merely tied with the pack once statistical uncertainty is accounted for.',
+    howItIsUsed:
+      'Check MCS inclusion and SPA p-value in Chapter 1’s evidence checks and Chapter 4’s statistical proof appendix, noting when SPA is marked Not evaluated rather than assumed passing.',
+    decisionImpact:
+      'MCS inclusion means a strategy belongs among the top statistical tier; exclusion means another tested candidate demonstrably outperformed it and deserves priority.',
+    formulaHint: 'SPA: bootstrap p-value vs benchmark; MCS: sequential elimination at α',
+    goodRange: 'MCS Included; SPA p-value < 0.05 when evaluated',
+    chapterRef: 4,
+  },
+  {
+    key: 'normal_qq_kde',
+    term: 'Normal Quantile-Quantile Plot & Kernel Density Estimate (Q-Q / KDE)',
+    abbreviation: 'Q-Q / KDE',
+    shortLabel: 'Normal Q-Q & KDE Density',
+    category: 'statistical_proof',
+    whatItIs:
+      'Two visual checks of return shape: a Normal Q-Q plot compares observed returns against a straight bell-curve diagonal, while Silverman Kernel Density Estimation (KDE) draws a smooth silhouette over histogram bars.',
+    whyItMatters:
+      'Many standard risk formulas assume returns follow a neat bell curve. S-shaped bends on a Q-Q plot or skewed KDE silhouettes expose fat tails and sudden gaps that simple volatility misses.',
+    howItIsUsed:
+      'Read the Q-Q R-squared fit and Tail Risk Histogram in Chapter 4 alongside per-regime KDE violins in Chapter 3 to spot asymmetric winners versus sudden left-tail shocks.',
+    decisionImpact:
+      'When Q-Q bends away from the diagonal (low R²) and left-tail bars extend past the bell curve, rely on CVaR and block-bootstrap drawdowns rather than Gaussian standard deviations when setting risk limits.',
+    formulaHint: 'Q-Q: sample z-score vs Φ⁻¹((i − 0.375)/(n + 0.25)); KDE: Silverman h',
+    goodRange: 'Inspect left-tail departures closely; right-tail bends are favorable',
+    chapterRef: 4,
+  },
+
+  // =========================================================================
+  // Category 3: Market Weather (6)
+  // =========================================================================
+  {
+    key: 'market_regime',
+    term: 'Market Volatility Regime (4-State Stress)',
+    shortLabel: 'Market Regime',
+    category: 'market_weather',
+    whatItIs:
+      'A four-level classification of daily market weather—Calm, Normal, Elevated, and Crisis—capturing how turbulent the underlying market is on each trading session.',
+    whyItMatters:
+      'Strategies rarely perform equally in quiet uptrends and panicked selloffs. Separating results by market weather reveals whether profits depend exclusively on calm bull tapes or survive stress.',
+    howItIsUsed:
+      'Inspect colored background bands on Chapter 3’s price-and-equity timeline, review per-regime win rates and violins, and test excluding Crisis or Elevated entries via the bottom Scenario Bar.',
+    decisionImpact:
+      'Remember that stress labels react with a measurable detection lag after sudden 3-sigma shocks—never assume a regime label alone will save an oversized position from an overnight gap.',
+    formulaHint: '4 ordered volatility/stress states: CALM (0) → NORMAL (1) → ELEVATED (2) → CRISIS (3)',
+    goodRange: 'Check n ≥ 30 per bucket before drawing regime-specific conclusions',
+    chapterRef: 3,
+  },
+  {
+    key: 'v25_shadow_matrix',
+    term: 'v2.5 Shadow 12-Cell Regime Matrix (Research Preview)',
+    abbreviation: 'v2.5 Shadow',
+    shortLabel: 'v2.5 Shadow Matrix',
+    category: 'market_weather',
+    whatItIs:
+      'A research-preview 3 × 4 composite grid crossing market direction (Bull, Sideways, Bear) with four stress levels, paired with an uncalibrated regime-transition hazard reading.',
+    whyItMatters:
+      'Fine-grained regime cells help researchers diagnose where edge lives, yet splitting a modest trade ledger into 12 buckets leaves most cells too sparse (n < 30) for reliable live automation.',
+    howItIsUsed:
+      'Inspect hatched insufficient-sample cells in Chapter 3’s 12-Cell Matrix and note the explicit disclosure that v2.5 Shadow is research preview only—never live trading authority.',
+    decisionImpact:
+      'Use this matrix for qualitative diagnostics and hypothesis formation only; do not gate live bots or prune strategy entries off sparse hatched cells.',
+    formulaHint: '3 directional trends × 4 stress tiers = 12 composite cells (min n ≥ 30 to qualify)',
+    goodRange: 'Informational research preview only; live bots use simpler stress rules',
+    chapterRef: 3,
+  },
+  {
+    key: 'stress_episode_replay',
+    term: 'Historical Stress Episode Replay',
+    shortLabel: 'Stress Episode Replay',
+    category: 'market_weather',
+    whatItIs:
+      'A fresh-capital ($100,000) simulation replaying the exact strategy rules across iconic market selloffs—including the 2020 COVID Crash, 2022 Rate Bear, and 2025 Tariff Shock—against Buy-and-Hold.',
+    whyItMatters:
+      'Aggregate statistics can hide how a system behaves during moments of genuine market panic. Episode replays show concretely whether the strategy stepped aside into cash or rode the crash down.',
+    howItIsUsed:
+      'Compare the blue strategy path against the dashed benchmark path and flat-cash percentage across all three crash windows at the top of Chapter 3.',
+    decisionImpact:
+      'Verify that crash protection comes from repeatable rule mechanics (such as trend filters or exits) rather than lucky timing on a single historical shock.',
+    formulaHint: 'Re-indexed episode return & drawdown starting at 1.00 ($100K fresh capital)',
+    goodRange: 'Meaningfully smaller drawdown than benchmark during violent selloffs',
+    chapterRef: 3,
+  },
+  {
+    key: 'climate_mix',
+    term: 'Forward Climate-Mix Expectancy',
+    shortLabel: 'Climate-Mix Expectancy',
+    category: 'market_weather',
+    whatItIs:
+      'A scenario-weighted forecast combining the strategy’s observed return in each market regime with four different mixes of future weather—from Historical Discovery to a 2× Adverse Bear-Stress year.',
+    whyItMatters:
+      'Backtests often cover unusually calm decades. Reweighting performance under heavier Elevated and Crisis occupancy tests whether expected annual return still stays positive if next year turns stormier.',
+    howItIsUsed:
+      'Read all four climate scenarios and the Break-Even Crisis Share inside Chapter 3’s Forward Climate-Mix exhibit, and compare with Chapter 7’s Population Stability Index (PSI).',
+    decisionImpact:
+      'Check how much Crisis occupancy the strategy can absorb before expected return crosses zero. A low break-even crisis share warns you to reduce allocation whenever live regime stress rises.',
+    formulaHint: 'E[r_annual] = Σ_k w_k · μ_k across 4 stress regimes (Σ w_k = 1)',
+    goodRange: 'Positive expectancy across historical, current, and 1-year Markov mixes',
+    chapterRef: 3,
+  },
+  {
+    key: 'markov_regime_sim',
+    term: 'Regime-Markov Forward Simulation',
+    shortLabel: 'Regime-Markov Simulation',
+    category: 'market_weather',
+    whatItIs:
+      'An engine-native multi-year Monte Carlo simulation that transitions day-by-day across market regimes using observed historical transition probabilities and draws daily returns conditioned on each regime.',
+    whyItMatters:
+      'Market volatility is sticky: calm weeks tend to stay calm and crises cluster together. Modeling regime transitions produces far more realistic 3-year return and drawdown cones than naive random draws.',
+    howItIsUsed:
+      'Examine the P5–P95 outer cone, P25–P75 inner band, and P50 median path in Chapter 7’s 3-Year Forward Fan, and toggle against Stationary Block Bootstrap to confirm model agreement.',
+    decisionImpact:
+      'Anchor long-term expectations on the P25–P50 corridor rather than P95 upside, and size positions so the 5th-percentile 3-year drawdown remains survivable.',
+    formulaHint: 'Markov state transition matrix P^h coupled with regime-conditional returns',
+    goodRange: 'High 3-year P(positive) with survivable P5 drawdown across both models',
+    chapterRef: 7,
+  },
+  {
+    key: 'split_adjusted_price',
+    term: 'Forward Split-Adjusted Price Basis',
+    shortLabel: 'Split-Adjusted Price',
+    category: 'market_weather',
+    whatItIs:
+      'A historical stock price series adjusted forward from an earlier pre-split share basis (for example, pre-2020 AAPL 4-for-1 split units) so percentage returns remain exact while raw dollar quotes differ from today’s headline ticker price.',
+    whyItMatters:
+      'Seeing a $950 quote on a stock trading near $240 today can look like a data bug if you do not know the split convention. Forward adjustment preserves exact return math and avoids retrospective distortion.',
+    howItIsUsed:
+      'Notice the split-adjusted price caption in Chapter 3’s weather timeline, Chapter 5’s trade ledger, and Chapter 7’s replay cockpit whenever reading historical share prices.',
+    decisionImpact:
+      'Read all performance comparisons in percentage returns and portfolio dollars ($100,000 baseline), not raw historical share quote levels—no correction is needed.',
+    formulaHint: 'Return_t = (AdjPrice_t / AdjPrice_{t−1}) − 1 (invariant to split scale)',
+    goodRange: 'Consistent adjustment basis across price curve, entries, and exits',
+    chapterRef: 2,
+  },
+
+  // =========================================================================
+  // Category 4: Execution & Costs (10)
+  // =========================================================================
+  {
+    key: 'profit_factor',
+    term: 'Profit Factor (PF)',
+    abbreviation: 'PF',
+    shortLabel: 'Profit Factor',
+    category: 'execution_costs',
+    whatItIs:
+      'Total gross dollars won on winning trades divided by total gross dollars lost on losing trades. It states directly how many dollars the strategy wins for every dollar it loses.',
+    whyItMatters:
+      'Profit Factor condenses win rate and average win/loss size into one intuitive resilience gauge. A value of 1.00 is exact break-even; anything barely above 1.00 can easily flip negative under extra slippage.',
+    howItIsUsed:
+      'Read Profit Factor on Chapter 1’s 10-KPI scorecard and cross-check it against Chapter 5’s Gross-to-Net Cost Bridge and Drop-Best-k fragility table.',
+    decisionImpact:
+      'Aim for Profit Factor ≥ 1.50 after realistic costs. Between 1.10 and 1.40, verify that dropping the top 1–3 winners does not push Profit Factor below 1.00.',
+    formulaHint: 'Σ winning trade $ / |Σ losing trade $|',
+    goodRange: '≥ 1.50 sturdy; 1.10–1.50 thin cushion after costs',
+    chapterRef: 5,
+  },
+  {
+    key: 'expectancy',
+    term: 'Trade Expectancy (Average Net Return per Trade)',
+    shortLabel: 'Expectancy',
+    category: 'execution_costs',
+    whatItIs:
+      'The average net percentage return earned per closed trade, combining how often the strategy wins with how big winners are relative to losers.',
+    whyItMatters:
+      'Positive expectancy is the engine of compounding. Even a 70% win rate loses money if rare losses are three times larger than wins; conversely, a 35% win rate thrives if winners are three times larger.',
+    howItIsUsed:
+      'Check per-trade expectancy on Chapter 1’s scorecard, compare Discovery vs. Holdout expectancy in Chapter 4, and verify its 95% confidence interval in Chapter 6.',
+    decisionImpact:
+      'Require expectancy strictly above 0% after all three cost tiers, with enough cushion to absorb live slippage shocks of at least 1.5× baseline friction.',
+    formulaHint: 'Win Rate × Avg Win % + (1 − Win Rate) × Avg Loss %',
+    goodRange: 'Strictly > 0% after all trading costs, with 95% CI clearing zero',
+    chapterRef: 5,
+  },
+  {
+    key: 'payoff_ratio',
+    term: 'Payoff Ratio (Win / Loss Size Ratio)',
+    shortLabel: 'Payoff Ratio',
+    category: 'execution_costs',
+    whatItIs:
+      'The average percentage size of a winning trade divided by the average percentage size of a losing trade.',
+    whyItMatters:
+      'Payoff Ratio reveals a strategy’s personality: trend followers typically win under half the time but rely on 2×–3× Payoff Ratios, while mean-reversion systems rely on high win rates with smaller payoffs.',
+    howItIsUsed:
+      'Read Payoff Ratio alongside Win Rate on Chapter 1’s scorecard, inspect the holding-period split in Chapter 5, and monitor payoff erosion via Chapter 7’s Payoff SPRT.',
+    decisionImpact:
+      'Never judge Payoff Ratio in isolation—check the profitability inequality Win Rate × Payoff Ratio > (1 − Win Rate), and ensure live exits do not clip winners early.',
+    formulaHint: 'Avg Win % / |Avg Loss %|',
+    goodRange: 'Evaluate jointly with Win Rate: W × R > (1 − W)',
+    chapterRef: 5,
   },
   {
     key: 'mae',
     term: 'Maximum Adverse Excursion (MAE)',
-    shortLabel: 'MAE',
-    plainEnglish:
-      'The deepest unrealized loss a trade suffered between entry and exit. Shows how much heat you had to stomach before closing.',
-    formulaHint: 'min intraday/close unrealized return % during trade',
-    goodRange: 'Small relative to stop-loss and winning trade size',
+    abbreviation: 'MAE',
+    shortLabel: 'Max Adverse Excursion (MAE)',
+    category: 'execution_costs',
+    whatItIs:
+      'The deepest unrealized percentage loss a trade endured at any point between entry and exit—measuring how much temporary pain you had to stomach before closing.',
+    whyItMatters:
+      'Two trades can both close at +2%, yet one never dropped below -0.3% while the other plunged -8% before recovering. High MAE signals stop-out vulnerability and weak entry timing.',
+    howItIsUsed:
+      'Inspect MAE on the worked median trade in Chapter 2, by regime in Chapter 3, and on the MAE vs. MFE Excursion Scatter in Chapter 5.',
+    decisionImpact:
+      'Use MAE of winning trades to check whether a proposed tight stop-loss would accidentally shake you out of winners before they pay off—and remember any stop edit requires a Stage 2 re-backtest.',
+    formulaHint: 'min unrealized return % observed while position is open',
+    goodRange: 'Compact relative to stop-loss level and average winner size',
     chapterRef: 5,
   },
   {
     key: 'mfe',
     term: 'Maximum Favorable Excursion (MFE)',
-    shortLabel: 'MFE',
-    plainEnglish:
-      'The highest unrealized profit a trade reached before exit. Comparing MFE to final P&L reveals how much gain exits leave on the table.',
-    formulaHint: 'max intraday/close unrealized return % during trade',
-    goodRange: 'High capture ratio (realized / MFE) on winners',
+    abbreviation: 'MFE',
+    shortLabel: 'Max Favorable Excursion (MFE)',
+    category: 'execution_costs',
+    whatItIs:
+      'The highest unrealized percentage profit a trade reached at any point between entry and exit before the position was finally closed.',
+    whyItMatters:
+      'Comparing MFE against final realized return reveals how much open profit your exit rules leave on the table—or give back during reversals.',
+    howItIsUsed:
+      'Check average MFE and capture efficiency (Realized / MFE) on Chapter 4’s tail ribbon and inspect how closely green dots hug the 100% capture diagonal on Chapter 5’s MAE vs. MFE scatter.',
+    decisionImpact:
+      'Moderate give-back is normal for trend-following trailing exits, but chronic collapses from large positive MFE into losses indicate exit logic worth re-testing via a Stage 2 lineage run.',
+    formulaHint: 'max unrealized return % observed while position is open',
+    goodRange: 'Healthy capture ratio (Realized / MFE) matched to strategy style',
     chapterRef: 5,
   },
   {
+    key: 'tier0_regulatory',
+    term: 'Tier 0 Regulatory & Exchange Fees',
+    abbreviation: 'Tier 0',
+    shortLabel: 'Tier 0 Regulatory Fees',
+    category: 'execution_costs',
+    whatItIs:
+      'Mandatory statutory and venue transaction charges—such as SEC Section 31 fees, FINRA Trading Activity Fees (TAF), and clearing/exchange fees—assessed on fills regardless of order size.',
+    whyItMatters:
+      'Although small per trade compared with spreads, regulatory fees are unavoidable floor costs that scale linearly with dollar turnover and must be reconciled in every honest net backtest.',
+    howItIsUsed:
+      'Inspect Tier 0 regulatory charges itemized on the single worked trade in Chapter 2 and in the first cost step of Chapter 5’s Gross-to-Net Cost Bridge.',
+    decisionImpact:
+      'Verify Tier 0 fees are explicitly deducted on every fill (never silently zeroed); high-turnover strategies must earn well above this unavoidable baseline.',
+    formulaHint: 'Per-share / notional statutory exchange, clearing, SEC & FINRA fees',
+    goodRange: 'Explicitly modeled and reconciled on 100% of closed fills',
+    chapterRef: 5,
+  },
+  {
+    key: 'tier1_spread',
+    term: 'Tier 1 Bid-Ask Spread Cost',
+    abbreviation: 'Tier 1',
+    shortLabel: 'Tier 1 Bid-Ask Spread',
+    category: 'execution_costs',
+    whatItIs:
+      'The immediate execution cost of crossing the market’s bid-ask spread—buying slightly higher at the ask and selling slightly lower at the bid—on every entry and exit.',
+    whyItMatters:
+      'On liquid equities at $100,000 scale, Tier 1 bid-ask spread is usually the single largest component of trading friction. Wide spreads during stressed volatility can double real execution drag.',
+    howItIsUsed:
+      'Check Tier 1 spread dollars in Chapter 2’s worked trade and Chapter 5’s Gross-to-Net Cost Bridge, then test 1.5×–3.0× spread widening in Chapter 6’s Market-Shock Breaking Point.',
+    decisionImpact:
+      'If Tier 1 spread already consumes more than 25–30% of gross profit at baseline, the strategy is fragile to choppy market quotes and needs wider per-trade edge or lower turnover.',
+    formulaHint: 'Half-spread paid on entry + half-spread paid on exit per fill',
+    goodRange: 'Small fraction of gross profit with wide headroom under 2× stress',
+    chapterRef: 5,
+  },
+  {
+    key: 'tier2_impact',
+    term: 'Tier 2 Market Impact (Square-Root Law)',
+    abbreviation: 'Tier 2',
+    shortLabel: 'Tier 2 Market Impact',
+    category: 'execution_costs',
+    whatItIs:
+      'The adverse price movement caused by your own order pushing through the order book, modeled with the institutional Almgren–Chriss / square-root impact law where basis-point impact rises with √(capital scale) and dollar impact rises with (capital scale)^1.5.',
+    whyItMatters:
+      'A strategy that glides effortlessly at $100,000 can move the stock against itself at $5M or $25M, bending net profit downward once trade size outgrows normal market depth.',
+    howItIsUsed:
+      'Read observed $100,000 Tier 2 impact in Chapter 5, then trace how square-root basis points and super-linear dollar impact scale from $50K to $25M in Chapter 6’s Capital Scaling Curve.',
+    decisionImpact:
+      'Use the peak of the Tier 2 net-profit curve—never linear multiplication of $100,000 profits—to understand realistic capital capacity.',
+    formulaHint: 'Impact bps ∝ √(s); Impact $ ∝ s^1.5 (Almgren–Chriss square-root law)',
+    goodRange: 'Keep deployed capital comfortably below the net-profit inflection point',
+    chapterRef: 6,
+  },
+  {
+    key: 'adv_liquidity',
+    term: 'Average Daily Volume & Participation Limit (ADV)',
+    abbreviation: 'ADV',
+    shortLabel: 'ADV Liquidity Limit',
+    category: 'execution_costs',
+    whatItIs:
+      'Average Daily Volume (ADV) is the typical number of shares or dollars traded in a stock each day. Institutional desks cap a single strategy’s orders at a small fraction (often 1%–5%) of ADV to avoid visible footprint and slippage.',
+    whyItMatters:
+      'Square-root impact curves alone assume continuous liquidity. Real capacity always hits an additional hard wall once your order size consumes too large a share of daily stock volume.',
+    howItIsUsed:
+      'Notice the explicit disclosure in Chapter 6’s Capacity panel that point-estimate capacity assumes observed Tier 2 impact without enforcing live ADV participation ceilings.',
+    decisionImpact:
+      'Before deploying multi-million dollar tickets, verify live ticker ADV externally and enforce a strict participation cap alongside square-root impact projections.',
+    formulaHint: 'Participation Rate = Order Notional / (ADV_shares × Price)',
+    goodRange: '≤ 1%–2% of ADV for low-footprint daily execution',
+    chapterRef: 6,
+  },
+  {
+    key: 'lorenz_gini',
+    term: 'Lorenz Curve & Gini Profit Concentration',
+    shortLabel: 'Lorenz Curve & Gini',
+    category: 'execution_costs',
+    whatItIs:
+      'A concentration curve and 0-to-1 score measuring how evenly profits are spread across winning trades. A Gini of 0 means every winner earned the exact same amount; a Gini near 1 means a single outlier trade generated nearly all profits.',
+    whyItMatters:
+      'High total profit looks fragile if two lucky breakout trades produced 80% of the entire track record. Concentration metrics separate steady workhorses from lottery-ticket profiles.',
+    howItIsUsed:
+      'Read winning-trade Gini and Top-10% profit share in Chapter 1’s Trade Waterfall, verify stability in Drop-Best-k stress, and compare Lorenz curves across strategies in Chapter 8.',
+    decisionImpact:
+      'Trend strategies naturally carry higher Gini than mean-reversion systems, so pair Gini with Drop-Best-3 net profit: if stripping the top 3 winners turns total P&L negative, treat edge as concentrated and size cautiously.',
+    formulaHint: 'Gini = 1 − 2 · ∫ Lorenz(u) du ∈ [0, 1]',
+    goodRange: 'Lower is steadier; always verify Drop-Best-3 stays profitable',
+    chapterRef: 8,
+  },
+
+  // =========================================================================
+  // Category 5: Sizing & Live Bot (10)
+  // =========================================================================
+  {
     key: 'var_cvar',
-    term: 'VaR & CVaR (Expected Shortfall)',
-    shortLabel: 'VaR / CVaR',
-    plainEnglish:
-      'VaR-95 is the loss exceeded on the worst 5% of days; CVaR-95 is the average loss inside that worst 5% tail — what bad days actually cost.',
-    formulaHint: 'VaR = q₀.₀₅(r); CVaR = E[r | r ≤ VaR]',
-    goodRange: 'CVaR close to VaR indicates thin left tail',
+    term: 'Value at Risk & Conditional Value at Risk (VaR / CVaR)',
+    abbreviation: 'VaR / CVaR',
+    shortLabel: 'VaR & CVaR (Tail Risk)',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'VaR-95 is the daily loss threshold exceeded on the worst 5% of trading days; CVaR-95 (Expected Shortfall) is the average loss inside that worst 5% tail—telling you what genuinely bad days actually cost.',
+    whyItMatters:
+      'VaR alone stops at the doorway of the tail and says nothing about how deep a crash can go beyond it. CVaR measures the true severity once a bad day breaches the 95% cutoff.',
+    howItIsUsed:
+      'Check daily VaR-95 and CVaR-95 on Chapter 4’s Return Distribution Ribbon and Tail Risk Histogram, then review the dollar equivalents in Chapter 8’s Dollar Risk Statement at your chosen capital.',
+    decisionImpact:
+      'Size your account so a single CVaR-95 or CVaR-99 dollar shock is emotionally and financially comfortable—never size on average daily noise alone.',
+    formulaHint: 'VaR_α = q_{1−α}(r); CVaR_α = E[r | r ≤ VaR_α]',
+    goodRange: 'CVaR close to VaR indicates a controlled, thinner left tail',
+    chapterRef: 4,
+  },
+  {
+    key: 'kelly_sizing',
+    term: 'Kelly Criterion & Fractional Kelly Sizing',
+    shortLabel: 'Kelly Sizing',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A mathematical position-sizing formula maximizing long-run compound growth from win rate and payoff ratio. Fractional Kelly (Half-Kelly or Quarter-Kelly) scales that aggressive theoretical bet down to protect against estimation error.',
+    whyItMatters:
+      'Full Kelly assumes you know the exact future edge with zero uncertainty—in real trading, even slight overestimation triggers brutal drawdowns. Fractional Kelly captures most of the growth with a fraction of the pain.',
+    howItIsUsed:
+      'Compare As-Tested (10% notional), Full Kelly, Half-Kelly (capped at 1× unlevered equity), and Wilson Lower-Bound Quarter-Kelly in Chapter 6 and Chapter 8’s Dollar Risk Statement.',
+    decisionImpact:
+      'Default to Quarter-Kelly or As-Tested sizing—never exceed 1× unlevered notional—and cut sizing further whenever the 95% trade-edge interval still crosses zero.',
+    formulaHint: 'f* = W − (1 − W) / R; Half-Kelly = 0.5 · f*; Quarter-Kelly = 0.25 · f*',
+    goodRange: 'Quarter-Kelly to Half-Kelly, strictly capped ≤ 100% unlevered capital',
+    chapterRef: 6,
+  },
+  {
+    key: 'shock_breaking_point',
+    term: 'Market-Shock Breaking Point',
+    shortLabel: 'Shock Breaking Point',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'The exact stress multiplier (from 1.0× baseline up to 3.0×) on trading costs alone—and on trading costs combined with worse losing-trade severity—where the strategy’s net profit drops to $0.',
+    whyItMatters:
+      'Live execution almost always faces rougher spreads and occasional worse fills than a calm backtest. The breaking point quantifies exactly how much real-world friction shock the edge can absorb before turning negative.',
+    howItIsUsed:
+      'Read both the Cost-Only and Combined Cost + Volatility curves in Chapter 6, adjust the shock multiplier in the bottom Scenario Bar, and inspect the 5×5 Risk Cushion Surface beside it.',
+    decisionImpact:
+      'Look for a combined breaking point well above 1.5×. If net profit turns negative below 1.25× stress, real-world fill slippage leaves virtually no margin for error.',
+    formulaHint: 'Multiplier m* where Net(m*) = 0 under cost and loss-severity scaling',
+    goodRange: 'Cost-only ≥ 2.0×; combined cost + adverse-volatility ≥ 1.5×',
     chapterRef: 6,
   },
   {
     key: 'cusum',
-    term: 'CUSUM (Cumulative Sum Control Chart)',
-    shortLabel: 'CUSUM',
-    plainEnglish:
-      'Running tally of standardized surprises that catches subtle, persistent performance or volatility drift long before a single catastrophic loss.',
-    formulaHint: 'S_t = max(0, S_{t-1} + z_t − k), alarms above h',
-    goodRange: 'Remains below threshold h (e.g. 5.0 mean / 4.5 variance)',
+    term: 'Cumulative Sum Control Chart (CUSUM)',
+    abbreviation: 'CUSUM',
+    shortLabel: 'CUSUM Drift Monitor',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A sequential surveillance chart that accumulates standardized surprises trade-by-trade to catch subtle, persistent drops in average return (Mean CUSUM) or spikes in volatility (Variance CUSUM).',
+    whyItMatters:
+      'A single bad trade is normal randomness, but ten mildly disappointing trades in a row often signal that an edge has silently broken. CUSUM detects persistent erosion long before a catastrophic drawdown hits.',
+    howItIsUsed:
+      'Watch the upper S+ and lower S− lines against the horizontal alarm threshold h in Chapter 7’s CUSUM panel and test how fast CUSUM trips under synthetic decay in the Auto-Brake Simulator.',
+    decisionImpact:
+      'Staying well inside ±h supports normal operation; a threshold crossing requires immediate operator inspection to diagnose regime shift versus broken signal logic.',
+    formulaHint: 'S_t = max(0, S_{t−1} + z_t − k), alarms when S_t ≥ h (k = 0.5, h = 5.0)',
+    goodRange: 'Remains cleanly inside threshold h (mean h = 5.0 / variance h = 4.5)',
     chapterRef: 7,
   },
   {
     key: 'sprt',
-    term: 'SPRT (Sequential Probability Ratio Test)',
-    shortLabel: 'SPRT',
-    plainEnglish:
-      'Wald’s sequential test weighing live trades against healthy vs. degraded win-rate or payoff hypotheses, halting early if edge breaks.',
-    formulaHint: 'LLR_t = Σ log P(x_t | degraded) / P(x_t | healthy)',
-    goodRange: 'Drifts negative toward Healthy boundary B; never hits A',
+    term: 'Sequential Probability Ratio Test (SPRT)',
+    abbreviation: 'SPRT',
+    shortLabel: 'SPRT Edge Test',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'Wald’s sequential hypothesis test that updates a running log-likelihood ratio (LLR) after every closed trade to weigh whether live win rate or payoff matches healthy backtest expectations or has degraded to break-even.',
+    whyItMatters:
+      'Checking win rate casually after every fill invites panic stops on normal streaks. SPRT sets mathematically calibrated boundaries that control both false alarms (α) and missed decay (β).',
+    howItIsUsed:
+      'Track the log-likelihood line between the Healthy lower boundary (B) and Degraded upper boundary (A) in Chapter 7’s SPRT monitor—staying in the middle band means Continue collecting trades.',
+    decisionImpact:
+      'Respect the Continue corridor on small trade counts instead of prematurely rewriting rules; if the line crosses the Degraded bound, pause deployment and investigate.',
+    formulaHint: 'LLR_t = Σ log[P(x_t | degraded) / P(x_t | healthy)], bounds [B, A]',
+    goodRange: 'Drifts toward Healthy boundary B; never crosses Degraded boundary A',
     chapterRef: 7,
   },
   {
     key: 'psi',
     term: 'Population Stability Index (PSI)',
-    shortLabel: 'PSI',
-    plainEnglish:
-      'Measures how much the recent market regime mix has drifted away from the historical mix the strategy was discovered on.',
-    formulaHint: 'Σ (q_k − p_k) · ln(q_k / p_k)',
+    abbreviation: 'PSI',
+    shortLabel: 'Population Stability Index (PSI)',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A distribution-shift score measuring how far recent market regime occupancy (trailing 126 or 252 sessions) has drifted from the historical climate mix the strategy was discovered on.',
+    whyItMatters:
+      'When live performance softens, an operator must know whether the trading rule broke or the market simply entered a climate the backtest rarely saw. PSI quantifies climate drift objectively.',
+    howItIsUsed:
+      'Read trailing 126-day and 252-day PSI scores in Chapter 7 alongside Rolling Performance Drift and Chapter 3’s Forward Climate-Mix Expectancy.',
+    decisionImpact:
+      'Below 0.10 signals stable market climate; 0.10–0.25 calls for closer monitoring; above 0.25 indicates severe regime shift where position size should be trimmed or paused pending review.',
+    formulaHint: 'PSI = Σ (q_k − p_k) · ln(q_k / p_k) across regime buckets',
     goodRange: '< 0.10 stable; 0.10–0.25 moderate shift; > 0.25 severe drift',
     chapterRef: 7,
   },
   {
-    key: 'stationary_block_bootstrap',
-    term: 'Stationary Block Bootstrap',
-    shortLabel: 'Block Bootstrap',
-    plainEnglish:
-      'Politis–Romano resampling that chains random-length blocks of real trading days, preserving volatility clustering when projecting future return fans.',
-    formulaHint: 'Geometric block restarts with probability p = 1 / L_avg',
-    goodRange: 'High P(positive) with tolerable P5 downside across 3 years',
-    chapterRef: 4,
+    key: 'mark_to_market',
+    term: 'Mark-to-Market Valuation (MTM)',
+    abbreviation: 'MTM',
+    shortLabel: 'Mark-to-Market (MTM)',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'Valuing open positions continuously at current market prices each trading bar rather than waiting until a trade closes to record gains or losses.',
+    whyItMatters:
+      'Closed-trade profit tables hide open unrealized drawdowns. Live margin checks, daily Sharpe, and drawdown circuit breakers all operate on Mark-to-Market equity every single day.',
+    howItIsUsed:
+      'Watch Mark-to-Market equity, open position P&L, and cash shield update bar-by-bar in Chapter 7’s Causal Replay Cockpit.',
+    decisionImpact:
+      'Always evaluate drawdown risk on daily Mark-to-Market curves (not closed-trade steps alone) so open unrealized heat never catches your risk limits off guard.',
+    formulaHint: 'MTM Equity_t = Cash_t + Shares_t × Close_t',
+    goodRange: 'Smooth MTM path with open heat staying well inside drawdown limits',
+    chapterRef: 7,
   },
   {
-    key: 'wilson_ci',
-    term: 'Wilson Score Confidence Interval',
-    shortLabel: 'Wilson CI',
-    plainEnglish:
-      'Small-sample-safe confidence interval for win rates that stays inside [0%, 100%] and widens honestly when a regime has few trades.',
-    formulaHint: '(p + z²/2n ± z√(p(1−p)/n + z²/4n²)) / (1 + z²/n)',
-    goodRange: 'Lower bound > break-even win rate 1 / (1 + Payoff Ratio)',
-    chapterRef: 3,
+    key: 'circuit_breaker_counterfactual',
+    term: 'Circuit-Breaker Counterfactual & Permanent Latch',
+    shortLabel: 'Circuit-Breaker Counterfactual',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A three-leg engine replay comparing raw unbraked trading against a Permanent Latch drawdown halt (halts until human operator sign-off) and a Cooldown halt across the exact same historical tape.',
+    whyItMatters:
+      'Over-sensitive brakes can stop a strategy right at the bottom and miss the recovery, while absent brakes risk uncontrolled blowups. Counterfactual legs quantify both saved drawdown and forgone upside.',
+    howItIsUsed:
+      'Inspect the three paired legs in Chapter 7’s Live-Brake Counterfactual exhibit and note that when peak drawdown stays below the 10% halt trigger, all legs maintain exact unbraked baseline parity.',
+    decisionImpact:
+      'Remember that live drawdown circuit breakers enforce a Permanent Latch—once tripped, the bot stays flat until a human audits the cause and resets it manually.',
+    formulaHint: 'Paired legs: raw_unbraked vs live_braked_latch vs live_braked_cooldown',
+    goodRange: 'Zero false halts during healthy trading; crisp protection under decay',
+    chapterRef: 7,
+  },
+  {
+    key: 'promotion_gates',
+    term: 'Discovery Evidence Checks vs. 9 Live Promotion Gates',
+    shortLabel: 'Promotion Gates',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A strict two-tier governance wall separating 10 historical backtest evidence checks from 9 fail-closed live promotion gates—including paper shadow soak, live slippage drift, circuit-breaker clearance, and second-stage holdout certification.',
+    whyItMatters:
+      'A passing backtest proves only that an idea deserves paper observation, never unsupervised live cash. Keeping all 9 promotion gates unevaluated until real shadow telemetry arrives prevents premature deployment.',
+    howItIsUsed:
+      'Review the 5-Rung Deployment Ladder in Chapter 1 and the full 9-gate fail-closed checklist and disabled sign-off controls in Chapter 8.',
+    decisionImpact:
+      'Do not treat 0/9 evaluated promotion gates as a bug—it means the strategy is honestly held at Second-Stage Holdout Certification Pending until walk-forward certification and paper soak complete.',
+    formulaHint: '10 Discovery Evidence Checks (backtest) ≠ 9 Fail-Closed Promotion Gates (live)',
+    goodRange: 'All 9 promotion gates verified and signed before routing live capital',
+    chapterRef: 8,
+  },
+  {
+    key: 'technical_indicators',
+    term: 'Technical Signal Indicators (Donchian, RSI, SMA, ATR)',
+    abbreviation: 'RSI / SMA / ATR',
+    shortLabel: 'Technical Indicators',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'Rule-based price measurements that drive strategy entries and exits: Donchian Channels track rolling N-day highs and lows; Relative Strength Index (RSI) measures short-term overbought/oversold stretches; Simple Moving Average (SMA) tracks trend direction; Average True Range (ATR) measures typical daily price range.',
+    whyItMatters:
+      'Understanding the exact plain-English rule behind each indicator lets you judge whether the strategy’s economic story makes sense—breakout riding, short-term snapbacks, or medium-term trend following.',
+    howItIsUsed:
+      'Inspect frozen indicator parameters in Chapter 2’s Strategy DNA sheet, test whether nearby parameter shifts collapse performance in Chapter 4’s sensitivity grid, and remember changing indicator parameters requires a Stage 2 re-backtest (+1 search trial).',
+    decisionImpact:
+      'Favor simple, intuitive indicator rules sitting on wide parameter plateaus over fragile finely-tuned settings whose performance disappears when shifted by one notch.',
+    formulaHint: 'Donchian(high/low N), RSI(N), SMA(N), ATR(N) computed causally at bar close',
+    goodRange: 'Stable performance across neighboring indicator lengths (no cliffs)',
+    chapterRef: 2,
   },
 ] as const;
+
+export const GLOSSARY_TERMS: readonly GlossaryTerm[] =
+  RAW_GLOSSARY_TERMS.map(defineGlossaryTerm);
 
 export const GLOSSARY_BY_KEY: Record<string, GlossaryTerm> = Object.fromEntries(
   GLOSSARY_TERMS.map((g) => [g.key, g]),

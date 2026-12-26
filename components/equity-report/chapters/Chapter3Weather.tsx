@@ -598,7 +598,12 @@ export function Chapter3Weather({
 
         <EditorialExhibit
           id="er-exhibit-ch3_crash_replay"
-          title="Historical Crash Protection Replay"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Historical Crash Protection Replay</span>
+              <GlossaryTerm termKey="stress_episode_replay" iconOnly />
+            </span>
+          }
           subtitle={
             hasFreshCapitalReplay
               ? 'Fresh-capital $100K kernel replay vs. unlevered underlying across major historical drawdowns.'
@@ -795,8 +800,8 @@ export function Chapter3Weather({
           <EditorialExhibit
             id="er-exhibit-ch3_regime_table"
             className="xl:col-span-7"
-            title="Win rate, mean return, hold duration & MAE by entry regime"
-            subtitle="Buckets under 30 trades are flagged insufficient; Wilson 95% CI and Student-t 95% CI shown."
+            title="Win Rate, Mean Return, Hold Duration & Maximum Adverse Excursion (MAE) by Regime"
+            subtitle="Buckets under 30 trades are flagged insufficient; Wilson 95% and Student-t 95% confidence intervals shown."
             actions={
               <>
                 <ToggleTextButton
@@ -907,15 +912,23 @@ export function Chapter3Weather({
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
-                      <th className="py-2 pr-2 font-normal">Regime</th>
+                      <th className="py-2 pr-2 font-normal">
+                        Regime <GlossaryTerm termKey="market_regime" iconOnly />
+                      </th>
                       <th className="py-2 px-2 text-right font-normal">Trades</th>
                       <th className="py-2 px-2 text-right font-normal">
                         Win Rate <GlossaryTerm termKey="wilson_ci" iconOnly />
                       </th>
-                      <th className="py-2 px-2 text-right font-normal">Mean Ret %</th>
-                      <th className="py-2 px-2 text-right font-normal">Avg Hold</th>
-                      <th className="py-2 px-2 text-right font-normal">Worst MAE Dip</th>
-                      <th className="py-2 pl-2 text-right font-normal">Net P&amp;L</th>
+                      <th className="py-2 px-2 text-right font-normal">
+                        Mean Return % <GlossaryTerm termKey="student_t_ci" iconOnly />
+                      </th>
+                      <th className="py-2 px-2 text-right font-normal">Average Hold</th>
+                      <th className="py-2 px-2 text-right font-normal">
+                        Worst MAE Dip <GlossaryTerm termKey="mae" iconOnly />
+                      </th>
+                      <th className="py-2 pl-2 text-right font-normal">
+                        Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
@@ -1019,8 +1032,13 @@ export function Chapter3Weather({
           <EditorialExhibit
             id="er-exhibit-ch3_regime_violins"
             className="xl:col-span-5"
-            title="Per-Regime Return Violins & IQR"
-            subtitle="Silverman KDE trade-return shapes overlaid with P10–P90 whiskers, Q1–Q3 box, and median."
+            title={
+              <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                <span>Per-Regime Return Violins &amp; Interquartile Range (IQR)</span>
+                <GlossaryTerm termKey="normal_qq_kde" iconOnly />
+              </span>
+            }
+            subtitle="Silverman Kernel Density Estimation (KDE) trade-return shapes overlaid with 10th–90th percentile whiskers, middle-50% box, and median."
           >
             <div className="space-y-4">
               <ExhibitNarrativeSetup text={narrative.exhibits.ch3_regime_violins?.setup} />
@@ -1041,7 +1059,12 @@ export function Chapter3Weather({
 
         <EditorialExhibit
           id="er-exhibit-ch3_climate_outlook"
-          title="Forward Climate-Mix Expectancy"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Forward Climate-Mix Expectancy</span>
+              <GlossaryTerm termKey="climate_mix" iconOnly />
+            </span>
+          }
           subtitle={
             engineClimate
               ? `Engine-native climate outlook (${engineClimate.label_source}, n = ${engineClimate.total_sessions.toLocaleString()} sessions, as of ${engineClimate.current_date ?? '—'}).`
@@ -1075,9 +1098,9 @@ export function Chapter3Weather({
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
                       <th className="py-2 pr-3 font-normal">Climate Mix Scenario</th>
                       <th className="py-2 px-3 font-normal">Regime Weights</th>
-                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Ret</th>
-                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Vol</th>
-                      <th className="py-2 pl-3 text-right font-normal">Exp. Sharpe</th>
+                      <th className="py-2 px-3 text-right font-normal">Expected Annual Return</th>
+                      <th className="py-2 px-3 text-right font-normal">Expected Annual Volatility</th>
+                      <th className="py-2 pl-3 text-right font-normal">Expected Sharpe</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
@@ -1156,7 +1179,7 @@ export function Chapter3Weather({
                 </span>
               </div>
 
-              {/* Advisor verdict & exact p01 calibration warning (plain editorial typography — zero tinted boxes) */}
+              {/* Advisor verdict & exact stress-transition hazard calibration warning (plain editorial typography — zero tinted boxes) */}
               <div className="border-t border-hairline pt-3 space-y-2">
                 <EditorialNote label="Advisor verdict:">
                   {engineClimate.advisor_verdict}
@@ -1164,7 +1187,7 @@ export function Chapter3Weather({
                 <EditorialNote label="Hazard calibration warning:" tone="warn">
                   {engineClimate.p01_calibration_warning}
                   {engineClimate.current_p01_raw != null
-                    ? ` · Latest raw p01 = ${engineClimate.current_p01_raw.toFixed(4)} (${climateOutlookState} on ${engineClimate.current_date ?? '—'}).`
+                    ? ` · Latest raw stress-transition hazard = ${engineClimate.current_p01_raw.toFixed(4)} (${climateOutlookState} on ${engineClimate.current_date ?? '—'}).`
                     : ''}
                 </EditorialNote>
               </div>
@@ -1182,9 +1205,9 @@ export function Chapter3Weather({
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
                       <th className="py-2 pr-3 font-normal">Climate Mix Scenario</th>
                       <th className="py-2 px-3 font-normal">Regime Weights</th>
-                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Ret</th>
-                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Vol</th>
-                      <th className="py-2 pl-3 text-right font-normal">Exp. Sharpe</th>
+                      <th className="py-2 px-3 text-right font-normal">Expected Annual Return</th>
+                      <th className="py-2 px-3 text-right font-normal">Expected Annual Volatility</th>
+                      <th className="py-2 pl-3 text-right font-normal">Expected Sharpe</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
@@ -1277,7 +1300,12 @@ export function Chapter3Weather({
 
         <EditorialExhibit
           id="er-exhibit-ch3_matrix12"
-          title="12-Cell Composite Regime Matrix"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>12-Cell Composite Regime Matrix (Research Preview)</span>
+              <GlossaryTerm termKey="v25_shadow_matrix" iconOnly />
+            </span>
+          }
           subtitle={`${V8_RELABELS.regimeShadow}${
             bundle.matrix12
               ? ` · ${matrixGrid?.populatedCount ?? 0}/${bundle.matrix12.total_cells} populated · ${bundle.matrix12.insufficient_sample_count}/${bundle.matrix12.total_cells} insufficient`
@@ -1390,7 +1418,7 @@ export function Chapter3Weather({
                                     </span>
                                   </div>
                                   <div className="text-xs font-medium text-text">
-                                    SR {fmtNum(cell.sharpe, 2)} ·{' '}
+                                    Sharpe {fmtNum(cell.sharpe, 2)} ·{' '}
                                     {fmtPct(cell.win_rate * 100, 0, false)}
                                   </div>
                                   <div className="text-[10px] text-text-3">
@@ -1438,7 +1466,7 @@ export function Chapter3Weather({
                                   >
                                     {cell.qualified ? 'Qualified' : 'Unqualified'}
                                   </StatusWord>
-                                  SR {fmtNum(cell.sharpe, 2)} (n={cell.n_trades})
+                                  Sharpe {fmtNum(cell.sharpe, 2)} (n={cell.n_trades})
                                 </span>
                               )}
                             </dd>
@@ -1466,7 +1494,12 @@ export function Chapter3Weather({
 
         <EditorialExhibit
           id="er-exhibit-ch3_price_equity_regimes"
-          title="Underlying price and strategy equity across four market-stress regimes"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Underlying Price &amp; Strategy Equity Across Four Market-Stress Regimes</span>
+              <GlossaryTerm termKey="split_adjusted_price" iconOnly />
+            </span>
+          }
           subtitle={`Two separate vertical scales sharing one trading-date axis. Bands come from regime model ${p?.regime_model_version ?? '1.0.0'}.`}
           actions={
             <>
@@ -1772,15 +1805,15 @@ export function Chapter3Weather({
         nextChapterId={narrative.next_chapter_id}
       />
 
-      {/* Layer 3: Technical Appendix Drawer (Uncalibrated p01 hazard, Markov Matrix, 3σ Shock Table) */}
+      {/* Layer 3: Technical Appendix Drawer (Uncalibrated stress-transition hazard, Markov Matrix, 3σ Shock Table) */}
       <AppendixDrawer
         title="Technical Appendix · Uncalibrated Hazard Audit, Markov Transitions & 3σ Lag"
-        summary="Raw p01 Brier calibration warning, 4×4 Markov transition probabilities, and shock-response log"
+        summary="Raw stress-transition hazard Brier calibration warning, 4×4 Markov transition probabilities, and shock-response log"
         countLabel={`${transitions.nTransitions} switches · ${labelLag.events.length} shocks`}
         evidenceMode={isEvidence}
       >
         <div className="space-y-8">
-          {/* Uncalibrated p01 hazard disclosure */}
+          {/* Uncalibrated stress-transition hazard disclosure */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
               <h4 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
@@ -1796,7 +1829,7 @@ export function Chapter3Weather({
 
             {hasV25Hazard ? (
               <EditorialNote label="Uncalibrated v2.5 hazard reading:" tone="warn">
-                Latest raw p01 score is{' '}
+                Latest raw stress-transition hazard score is{' '}
                 <span className="font-mono text-text tabular-nums">
                   {bundle.v25Climate?.hazard_p01 != null
                     ? bundle.v25Climate.hazard_p01.toFixed(4)
@@ -1807,9 +1840,10 @@ export function Chapter3Weather({
               </EditorialNote>
             ) : (
               <EditorialNote label="Not captured in AB-413.">
-                No calibrated or raw p01 transition hazard series is persisted in these artifacts.
-                No synthetic curve is fabricated. Note also from engine assurance that the raw p01
-                hazard model scored Brier 0.1227 vs. base rate 0.1197 (uncalibrated).
+                No calibrated or raw stress-transition hazard series is persisted in these artifacts.
+                No synthetic curve is fabricated. Note also from engine assurance that the raw
+                stress-transition hazard model scored Brier 0.1227 vs. base rate 0.1197
+                (uncalibrated).
               </EditorialNote>
             )}
 

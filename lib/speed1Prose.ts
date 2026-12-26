@@ -30,10 +30,10 @@ import type {
 export const V8_RELABELS = {
   gatesSeparation: '9 promotion gates, separate from evidence checks',
   regimeShadow: 'v2.5 Shadow, not used by live bots',
-  hazardScore: 'Raw p01 hazard score, uncalibrated',
+  hazardScore: 'Raw stress-transition hazard score, uncalibrated',
   circuitBreakerLatch: 'Permanent latch: halts until an operator acts',
   pairwiseComparison: 'Pairwise comparison with the best strategy',
-  pendingLeg2: 'Pending leg-2 replay',
+  pendingLeg2: 'Pending second-stage holdout verification',
   alignedSharpeLabel: 'OOS Aligned Sharpe (MBB 95% CI)',
   meanCpcvSharpeLabel: 'Mean CPCV Path Sharpe (point delta)',
 } as const;
@@ -364,7 +364,7 @@ export function buildGateRows(bundle: EquityReportBundle): GateCheckRow[] {
       group: 'evidence',
       passed: p ? p.backtest_cell_verdicts_costed : null,
       displayValue: p ? `${p.backtest_cost_pct_per_trade.toFixed(3)}%/trade` : '—',
-      detail: 'Tier 0–2 transaction costs charged on every fill.',
+      detail: 'Tier 0 regulatory, Tier 1 bid-ask spread, and Tier 2 market impact costs charged on every fill.',
     },
   ];
 
@@ -408,13 +408,13 @@ export function buildGateRows(bundle: EquityReportBundle): GateCheckRow[] {
     },
     {
       id: 'pg_5',
-      label: '5. Holdout Leg-2 Replay Verdict',
+      label: '5. Second-Stage Holdout Replay Verdict',
       group: 'promotion',
       passed: isStage2Evaluated ? p?.stage2_certification_verdict === 'pass' : null,
       displayValue: isStage2Evaluated
         ? (p?.stage2_certification_verdict ?? 'Not evaluated')
         : V8_RELABELS.pendingLeg2,
-      detail: 'Leg-2 walk-forward out-of-sample execution replay.',
+      detail: 'Second-stage walk-forward out-of-sample execution replay.',
     },
     {
       id: 'pg_6',
@@ -536,7 +536,7 @@ export function buildComputedWall(bundle: EquityReportBundle): ComputedWallMetri
       id: 'wall_cost',
       label: 'Round-Trip Cost Drag',
       value: p ? `${p.backtest_cost_pct_per_trade.toFixed(3)}%` : '—',
-      sub: 'Tier 0 reg + Tier 1 spread + Tier 2 impact',
+      sub: 'Tier 0 regulatory + Tier 1 spread + Tier 2 market impact',
       tone: 'neutral',
       lensId: 'ch2.worked_trade',
     },
@@ -567,8 +567,8 @@ export function renderPromotionStatusLabel(bundle: EquityReportBundle): string {
   const p = bundle.passport;
   if (p?.deployment_approved === true) return 'Approved';
   const verdict = p?.stage2_certification_verdict;
-  if (verdict === 'fail') return 'Leg-2 failed';
-  if (verdict === 'pass') return 'Leg-2 passed (awaiting sign-off)';
+  if (verdict === 'fail') return 'Second-stage holdout replay failed';
+  if (verdict === 'pass') return 'Second-stage holdout replay passed (awaiting sign-off)';
   return V8_RELABELS.pendingLeg2;
 }
 
@@ -621,14 +621,14 @@ export function renderChapter1Verdict(bundle: EquityReportBundle): {
   if (ciCrossesZero || p.dsr < 0.5) {
     return {
       headline: `${strategy} is ${V8_RELABELS.pendingLeg2} — not statistically strong enough to deploy yet.`,
-      body: `Mean CPCV Sharpe is ${p.sharpe_mean.toFixed(2)} (PSR ${p.psr.toFixed(2)}), but trial-adjusted DSR is only ${p.dsr.toFixed(3)} and the 95% bootstrap CI [${p.bootstrap_sharpe_ci_lower.toFixed(2)}, ${p.bootstrap_sharpe_ci_upper.toFixed(2)}] crosses zero. You would need ${p.min_trl_observations.toLocaleString()} observations (have ${p.actual_trl_observations.toLocaleString()}) for MinTRL. ${fragText} ${bestTradeClause}`.trim(),
+      body: `Mean Combinatorial Purged Cross-Validation (CPCV) Sharpe is ${p.sharpe_mean.toFixed(2)} (Probabilistic Sharpe Ratio ${p.psr.toFixed(2)}), but trial-adjusted Deflated Sharpe Ratio (DSR) is only ${p.dsr.toFixed(3)} and the 95% bootstrap confidence interval [${p.bootstrap_sharpe_ci_lower.toFixed(2)}, ${p.bootstrap_sharpe_ci_upper.toFixed(2)}] crosses zero. You would need ${p.min_trl_observations.toLocaleString()} sessions (have ${p.actual_trl_observations.toLocaleString()}) for Minimum Track Record Length (MinTRL). ${fragText} ${bestTradeClause}`.trim(),
       tone: 'alert',
     };
   }
 
   return {
     headline: `${strategy} shows partial promise but remains ${V8_RELABELS.pendingLeg2}.`,
-    body: `Mean CPCV Sharpe is ${p.sharpe_mean.toFixed(2)} with DSR ${p.dsr.toFixed(3)}. ${fragText} ${bestTradeClause}`.trim(),
+    body: `Mean Combinatorial Purged Cross-Validation (CPCV) Sharpe is ${p.sharpe_mean.toFixed(2)} with Deflated Sharpe Ratio (DSR) ${p.dsr.toFixed(3)}. ${fragText} ${bestTradeClause}`.trim(),
     tone: 'warn',
   };
 }
@@ -733,8 +733,8 @@ export function renderChapter4Narrative(
   }
 
   const dsrClause = dsrCurve
-    ? `Under Bailey & López de Prado (2014), PSR ${p.psr.toFixed(3)} at N=1 decays to DSR ${p.dsr.toFixed(3)} at N=${dsrCurve.anchorN} trials (crossing below 0.50 at N=${dsrCurve.firstNBelowHalf ?? '—'}); MinTRL requires ${dsrCurve.minTrl.toLocaleString()} bars versus ${p.actual_trl_observations.toLocaleString()} observed.`
-    : `Under Bailey & López de Prado (2014), stored PSR is ${p.psr.toFixed(3)} and DSR is ${p.dsr.toFixed(3)} across ${p.actual_trl_observations.toLocaleString()} observations.`;
+    ? `Under Bailey & López de Prado (2014), Probabilistic Sharpe Ratio (PSR) ${p.psr.toFixed(3)} at N=1 decays to Deflated Sharpe Ratio (DSR) ${p.dsr.toFixed(3)} at N=${dsrCurve.anchorN} search trials (crossing below 0.50 at N=${dsrCurve.firstNBelowHalf ?? '—'}); Minimum Track Record Length (MinTRL) requires ${dsrCurve.minTrl.toLocaleString()} sessions versus ${p.actual_trl_observations.toLocaleString()} observed.`
+    : `Under Bailey & López de Prado (2014), stored Probabilistic Sharpe Ratio (PSR) is ${p.psr.toFixed(3)} and Deflated Sharpe Ratio (DSR) is ${p.dsr.toFixed(3)} across ${p.actual_trl_observations.toLocaleString()} observations.`;
 
   const gridClause =
     gridDiag && gridDiag.inertParams.length > 0
@@ -754,7 +754,7 @@ export function renderChapter4Narrative(
     ? ' Monte Carlo null p-values are Not evaluated (no zero-edge skill claim is made from the resampled 252-bar equity fan).'
     : ` Monte Carlo null rank is ${p.mc_strategy_sharpe_rank.toFixed(2)}.`;
 
-  const mcsClause = ` MCS (${V8_RELABELS.pairwiseComparison}) is ${p.mcs_included ? 'included' : 'excluded'}, PBO is ${(p.pbo * 100).toFixed(0)}%, and SPA is ${p.spa_ran ? `p=${p.spa_p_value.toFixed(3)}` : 'Not evaluated'}.`;
+  const mcsClause = ` Model Confidence Set (MCS; ${V8_RELABELS.pairwiseComparison}) is ${p.mcs_included ? 'included' : 'excluded'}, Probability of Backtest Overfitting (PBO) is ${(p.pbo * 100).toFixed(0)}%, and Superior Predictive Ability (SPA) is ${p.spa_ran ? `p=${p.spa_p_value.toFixed(3)}` : 'Not evaluated'}.`;
 
   return `${dsrClause}${gridClause}${mcClause}${mcsClause}`;
 }
@@ -781,7 +781,7 @@ export function renderChapter5Narrative(
     ? ` Setup attribution deduplicates ${funnel.rawRows}${funnel.totalAvailable != null ? ` of ${funnel.totalAvailable}` : ''} rows into ${funnel.uniqueSetups} unique setups: ${funnel.filled} TriggeredFilled and ${funnel.expired} ExpiredUnfilled${funnel.stateConflicts > 0 ? ` (${funnel.stateConflicts} fold state conflict${funnel.stateConflicts === 1 ? '' : 's'})` : ''}.`
     : '';
 
-  return `${strategy} earned ${fmtUsd(waterfall.grossUsd, true)} gross, paid ${fmtUsd(totalFees)} in Tier 0–2 friction${feeDragPct != null ? ` (${feeDragPct.toFixed(1)}% of gross)` : ''} — dominated by ${fmtUsd(waterfall.tier1Usd)} in Tier 1 spread — leaving ${fmtUsd(waterfall.netUsd, true)} net. ${residualClause}${funnelClause} Stop/target sliders render a Linear Ex-Post Preview — requires re-backtest because intraday MFE/MAE paths are unavailable.`;
+  return `${strategy} earned ${fmtUsd(waterfall.grossUsd, true)} gross, paid ${fmtUsd(totalFees)} in Tier 0 regulatory, Tier 1 bid-ask spread, and Tier 2 market impact friction${feeDragPct != null ? ` (${feeDragPct.toFixed(1)}% of gross)` : ''} — dominated by ${fmtUsd(waterfall.tier1Usd)} in Tier 1 bid-ask spread — leaving ${fmtUsd(waterfall.netUsd, true)} net. ${residualClause}${funnelClause} Stop/target sliders render a Linear Ex-Post Preview — requires re-backtest because intraday Maximum Favorable / Adverse Excursion (MFE/MAE) paths are unavailable.`;
 }
 
 export function renderChapter6Narrative(
@@ -797,7 +797,7 @@ export function renderChapter6Narrative(
       : `Point-estimate capacity for ${strategy} assumes observed Tier 2 impact without ADV participation limits.`;
 
   const pointClause = capitalPoint
-    ? ` At ${fmtUsd(capitalPoint.capitalUsd)} (${capitalPoint.basis === 'measured' ? 'Measured' : 'Modeled'}, scale ${capitalPoint.scale.toFixed(2)}×), square-root impact modeling projects ${fmtUsd(capitalPoint.impactUsd)} in Tier 2 dollar impact (${capitalPoint.impactBps.toFixed(2)} bps) and ${fmtUsd(capitalPoint.netUsd, true)} net P&L.`
+    ? ` At ${fmtUsd(capitalPoint.capitalUsd)} (${capitalPoint.basis === 'measured' ? 'Measured' : 'Modeled'}, scale ${capitalPoint.scale.toFixed(2)}×), square-root market impact modeling projects ${fmtUsd(capitalPoint.impactUsd)} in Tier 2 dollar impact (${capitalPoint.impactBps.toFixed(2)} basis points) and ${fmtUsd(capitalPoint.netUsd, true)} net Profit & Loss (P&L).`
     : '';
 
   const sizingClause = sizing
@@ -825,12 +825,12 @@ export function renderChapter7Narrative(
   const regimeLabel = frame.bar.regime != null ? regimeNames[frame.bar.regime] : 'UNKNOWN';
   const ddText = frame.drawdownPct != null ? fmtPct(frame.drawdownPct, 2, false) : '—';
   const cusumText = frame.cusum
-    ? `CUSUM S+=${frame.cusum.sPos.toFixed(2)}, S-=${frame.cusum.sNeg.toFixed(2)}${frame.cusum.alarm ? ` (alarm: ${frame.cusum.alarm})` : ''}`
-    : 'CUSUM idle (0 closed trades)';
+    ? `Cumulative Sum (CUSUM) S+=${frame.cusum.sPos.toFixed(2)}, S-=${frame.cusum.sNeg.toFixed(2)}${frame.cusum.alarm ? ` (alarm: ${frame.cusum.alarm})` : ''}`
+    : 'Cumulative Sum (CUSUM) idle (0 closed trades)';
   const sprtText =
     sprt && frame.sprtLlr != null
-      ? `SPRT LLR=${frame.sprtLlr.toFixed(2)} (${frame.sprtState}; bounds [${sprt.lowerB.toFixed(2)}, ${sprt.upperA.toFixed(2)}])`
-      : 'SPRT unavailable';
+      ? `Sequential Probability Ratio Test (SPRT) log-likelihood=${frame.sprtLlr.toFixed(2)} (${frame.sprtState}; bounds [${sprt.lowerB.toFixed(2)}, ${sprt.upperA.toFixed(2)}])`
+      : 'Sequential Probability Ratio Test (SPRT) unavailable';
   const posText = frame.openTradeId ? '1 open position' : 'flat';
 
   return `In-sample replay at ${frame.bar.date} (${regimeLabel}): ${frame.tradesClosed} closed trades, ${posText}, drawdown ${ddText}. ${cusumText}; ${sprtText}. Circuit breakers use a ${V8_RELABELS.circuitBreakerLatch.toLowerCase()} (thresholds illustrative while risk_rules is empty).`;

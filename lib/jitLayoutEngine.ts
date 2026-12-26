@@ -30,6 +30,7 @@ import {
   computeTradeProfitLorenz,
   dailyReturns,
   diffTrades,
+  MBB_BOOTSTRAP_DRAWS,
   pairedSharpeBootstrap,
   previewStopTarget,
   SERIES_PALETTE,
@@ -574,7 +575,7 @@ function runDrawdownMonthsTool(
       heading: 'Worst-Month & Drawdown Attribution',
       body:
         worstMonth != null
-          ? `Peak-to-trough drawdown reached -${fmtPct(score.maxDdPct, 2)} from ${worstStart} to ${worstTrough} (longest underwater span: ${score.longestUnderwaterDays} sessions). The single worst calendar month was ${worstMonth.month} at ${fmtPct(worstMonth.retPct, 2, true)} (${worstMonth.tradesClosed} closed trades, ${fmtUsd(worstMonth.tradePnlUsd, 0, true)} trade P&L, ${worstMonth.stressedSharePct.toFixed(0)}% of sessions in Elevated/Crisis). Across ${months.length} observed months, ${losingMonths} finished negative.`
+          ? `Peak-to-trough drawdown reached -${fmtPct(score.maxDdPct, 2)} from ${worstStart} to ${worstTrough} (longest underwater span: ${score.longestUnderwaterDays} sessions). The single worst calendar month was ${worstMonth.month} at ${fmtPct(worstMonth.retPct, 2, true)} (${worstMonth.tradesClosed} closed trades, ${fmtUsd(worstMonth.tradePnlUsd, 0, true)} trade Profit and Loss (P&L), ${worstMonth.stressedSharePct.toFixed(0)}% of sessions in Elevated/Crisis). Across ${months.length} observed months, ${losingMonths} finished negative.`
           : 'Insufficient daily return history to attribute monthly drawdowns.',
     },
     {
@@ -616,7 +617,7 @@ function runDrawdownMonthsTool(
       id: 'chart-months',
       kind: 'bar',
       title: 'Worst Calendar Months vs. Best Month',
-      subtitle: 'Compounded monthly OOS equity return (%)',
+      subtitle: 'Compounded monthly Out-of-Sample (OOS) equity return (%)',
       xLabel: 'Calendar Month',
       yLabel: 'Monthly Return (%)',
       unit: '%',
@@ -630,8 +631,8 @@ function runDrawdownMonthsTool(
         { key: 'month', label: 'Month', align: 'left' },
         { key: 'retPct', label: 'Return %', align: 'right' },
         { key: 'tradesClosed', label: 'Trades', align: 'right' },
-        { key: 'tradePnl', label: 'Trade P&L', align: 'right' },
-        { key: 'stressedPct', label: 'Elev/Crisis Days', align: 'right' },
+        { key: 'tradePnl', label: 'Trade Profit & Loss', align: 'right' },
+        { key: 'stressedPct', label: 'Elevated / Crisis Days', align: 'right' },
       ],
       rows: worst8.map((m) => ({
         month: m.month,
@@ -671,7 +672,7 @@ function runDrawdownMonthsTool(
     poppedOut: false,
     blocks,
     caveats: [
-      'Monthly returns compound the OOS CPCV daily series; single-month trade P&L sums trades exiting during that calendar month.',
+      'Monthly returns compound the Out-of-Sample (OOS) Combinatorial Purged Cross-Validation (CPCV) daily series; single-month trade Profit and Loss (P&L) sums trades exiting during that calendar month.',
     ],
     dataHash: bundle.passport?.data_hash,
   };
@@ -721,7 +722,7 @@ function runRegimeCrisisFilterTool(
       type: 'narrative',
       id: 'narr',
       heading: `Ex-Post Filter: Skipping ${skipLabel} Sessions`,
-      body: `Zeroing exposure on ${skipLabel} sessions skips ${skippedDays} of ${rets.length} trading days (${rets.length > 0 ? ((skippedDays / rets.length) * 100).toFixed(1) : '0.0'}%) and removes ${bundle.trades.length - keptTrades.length} entries. Net trade P&L shifts from ${fmtUsd(baseNetUsd, 0, true)} to ${fmtUsd(filtNetUsd, 0, true)} (${fmtUsd(deltaNetUsd, 0, true)}), while OOS daily Sharpe moves from ${fmtNum(baseScore.sharpe, 2)} to ${fmtNum(filtScore.sharpe, 2)} and max drawdown changes from -${fmtPct(baseScore.maxDdPct, 2)} to -${fmtPct(filtScore.maxDdPct, 2)}.${
+      body: `Zeroing exposure on ${skipLabel} sessions skips ${skippedDays} of ${rets.length} trading days (${rets.length > 0 ? ((skippedDays / rets.length) * 100).toFixed(1) : '0.0'}%) and removes ${bundle.trades.length - keptTrades.length} entries. Net trade Profit and Loss (P&L) shifts from ${fmtUsd(baseNetUsd, 0, true)} to ${fmtUsd(filtNetUsd, 0, true)} (${fmtUsd(deltaNetUsd, 0, true)}), while Out-of-Sample (OOS) daily Sharpe moves from ${fmtNum(baseScore.sharpe, 2)} to ${fmtNum(filtScore.sharpe, 2)} and maximum drawdown changes from -${fmtPct(baseScore.maxDdPct, 2)} to -${fmtPct(filtScore.maxDdPct, 2)}.${
         climate.breakEvenCrisisShare != null
           ? ` Break-even crisis occupancy where expected annual return crosses zero is ${(climate.breakEvenCrisisShare * 100).toFixed(1)}%.`
           : ''
@@ -789,9 +790,9 @@ function runRegimeCrisisFilterTool(
       title: 'Forward Climate Mix Projections',
       columns: [
         { key: 'mix', label: 'Climate Mix', align: 'left' },
-        { key: 'expRet', label: 'Exp. Ann. Ret', align: 'right' },
-        { key: 'expVol', label: 'Exp. Ann. Vol', align: 'right' },
-        { key: 'expSr', label: 'Exp. Sharpe', align: 'right' },
+        { key: 'expRet', label: 'Expected Annual Return', align: 'right' },
+        { key: 'expVol', label: 'Expected Annual Volatility', align: 'right' },
+        { key: 'expSr', label: 'Expected Sharpe', align: 'right' },
       ],
       rows: climate.mixes.map((m) => ({
         mix: m.label,
@@ -997,7 +998,7 @@ function runEdgeDecayBrakeTool(
         consec = 0;
       }
     }
-    streakSummary = ` Separately, pausing 1 trade after ${haltStreak} consecutive losses would skip ${skips} trade(s) and move net P&L from ${fmtUsd(basePnl, 0, true)} to ${fmtUsd(cooledPnl, 0, true)} (${fmtUsd(cooledPnl - basePnl, 0, true)}).`;
+    streakSummary = ` Separately, pausing 1 trade after ${haltStreak} consecutive losses would skip ${skips} trade(s) and move net Profit and Loss (P&L) from ${fmtUsd(basePnl, 0, true)} to ${fmtUsd(cooledPnl, 0, true)} (${fmtUsd(cooledPnl - basePnl, 0, true)}).`;
   }
 
   const sweepLevels = [0, 15, 30, 50, 70];
@@ -1010,9 +1011,9 @@ function runEdgeDecayBrakeTool(
       heading: `Edge-Decay Brake Simulation (${decayPct}% Proportional Shift)`,
       body: `Applying a ${decayPct}% proportional downward shift (-${sim.shiftPerTradePct.toFixed(2)}% per trade across ${sim.nTrades} chronological closed trades) places the live monitors in "${sim.brakeZone}". ${
         sim.tripIndex != null
-          ? `The brake trips at trade #${sim.tripIndex} (${sim.tripDate ?? '—'}; CUSUM trip=${sim.cusumTripIndex ?? 'none'}, SPRT trip=${sim.sprtTripIndex ?? 'none'}), preserving ${sim.avoidedDrawdownPct.toFixed(2)} pp of drawdown (-${sim.maxDdBrakedPct.toFixed(2)}% braked vs. -${sim.maxDdUnbrakedPct.toFixed(2)}% unbraked).`
-          : `Neither CUSUM (h=5.0) nor Bernoulli SPRT crossed its halt threshold within ${sim.nTrades} trades.`
-      } On the unshifted backtest, trailing 126d regime PSI is ${fmtNum(drift.psi126.value, 3)} (${drift.psi126.status}) and Variance CUSUM recorded ${drift.varianceAlarmCount} alarm(s).${streakSummary}`,
+          ? `The brake trips at trade #${sim.tripIndex} (${sim.tripDate ?? '—'}; Cumulative Sum (CUSUM) trip=${sim.cusumTripIndex ?? 'none'}, Sequential Probability Ratio Test (SPRT) trip=${sim.sprtTripIndex ?? 'none'}), preserving ${sim.avoidedDrawdownPct.toFixed(2)} percentage points of drawdown (-${sim.maxDdBrakedPct.toFixed(2)}% braked vs. -${sim.maxDdUnbrakedPct.toFixed(2)}% unbraked).`
+          : `Neither Cumulative Sum (CUSUM, h=5.0) nor Bernoulli Sequential Probability Ratio Test (SPRT) crossed its halt threshold within ${sim.nTrades} trades.`
+      } On the unshifted backtest, trailing 126-day regime Population Stability Index (PSI) is ${fmtNum(drift.psi126.value, 3)} (${drift.psi126.status}) and Variance CUSUM recorded ${drift.varianceAlarmCount} alarm(s).${streakSummary}`,
     },
     {
       type: 'metric_strip',
@@ -1031,12 +1032,12 @@ function runEdgeDecayBrakeTool(
         },
         {
           label: 'Avoided Drawdown',
-          value: `${sim.avoidedDrawdownPct.toFixed(2)} pp`,
+          value: `${sim.avoidedDrawdownPct.toFixed(2)}%`,
           sub: `Braked -${sim.maxDdBrakedPct.toFixed(2)}% vs -${sim.maxDdUnbrakedPct.toFixed(2)}%`,
           tone: sim.avoidedDrawdownPct > 0 ? 'good' : 'neutral',
         },
         {
-          label: '126d Regime PSI',
+          label: '126-Day Regime PSI',
           value: fmtNum(drift.psi126.value, 3),
           sub: `Status: ${drift.psi126.status}`,
           tone:
@@ -1085,9 +1086,9 @@ function runEdgeDecayBrakeTool(
         { key: 'decay', label: 'Decay %', align: 'right' },
         { key: 'zone', label: 'Brake Zone', align: 'left' },
         { key: 'trip', label: 'Trip Trade', align: 'right' },
-        { key: 'brakedRet', label: 'Braked Ret', align: 'right' },
-        { key: 'unbrakedRet', label: 'Unbraked Ret', align: 'right' },
-        { key: 'avoidedDd', label: 'Avoided DD', align: 'right' },
+        { key: 'brakedRet', label: 'Braked Return', align: 'right' },
+        { key: 'unbrakedRet', label: 'Unbraked Return', align: 'right' },
+        { key: 'avoidedDd', label: 'Avoided Drawdown', align: 'right' },
       ],
       rows: sweepRows.map((r) => ({
         decay: `${r.decayPct}%`,
@@ -1095,7 +1096,7 @@ function runEdgeDecayBrakeTool(
         trip: r.tripIndex != null ? `#${r.tripIndex}` : 'None',
         brakedRet: fmtPct(r.finalReturnBrakedPct, 2, true),
         unbrakedRet: fmtPct(r.finalReturnUnbrakedPct, 2, true),
-        avoidedDd: `${r.avoidedDrawdownPct.toFixed(2)} pp`,
+        avoidedDd: `${r.avoidedDrawdownPct.toFixed(2)}%`,
       })),
     },
     {
@@ -1379,12 +1380,12 @@ function runTradeConcentrationTool(
       heading: 'Trade Profit Concentration, Holding Horizon & Exit Leakage',
       body: `Across ${closed.length} closed trades totaling ${fmtUsd(totalNetUsd, 0, true)}, winning-trade profit concentration has a Gini coefficient of ${fmtNum(lorenz.gini, 3)}, with the top 10% of winners accounting for ${fmtRatioPct(lorenz.top10PctProfitShare)} of gross winning dollars.${
         drop3
-          ? ` Dropping the 3 largest winners leaves ${fmtUsd(drop3.remNetUsd, 0, true)} (${drop3.pctRetained != null ? `${drop3.pctRetained.toFixed(0)}%` : '—'} of baseline net P&L).`
+          ? ` Dropping the 3 largest winners leaves ${fmtUsd(drop3.remNetUsd, 0, true)} (${drop3.pctRetained != null ? `${drop3.pctRetained.toFixed(0)}%` : '—'} of baseline net Profit and Loss (P&L)).`
           : ''
       } ${
         captureRatio != null
-          ? `On ${mfeTrades.length} trades with excursion telemetry, exits captured ${(captureRatio * 100).toFixed(1)}% of average MFE (${fmtPct(avgRealizedOnMfe, 2, true)} realized vs. ${fmtPct(avgMfe, 2)} peak favorable excursion).`
-          : 'Intraday MFE/MAE excursion telemetry is null in this run payload, so exact unrealized give-back cannot be measured without bar-level excursion capture.'
+          ? `On ${mfeTrades.length} trades with excursion telemetry, exits captured ${(captureRatio * 100).toFixed(1)}% of average Maximum Favorable Excursion (MFE) (${fmtPct(avgRealizedOnMfe, 2, true)} realized vs. ${fmtPct(avgMfe, 2)} peak favorable excursion).`
+          : 'Intraday Maximum Favorable Excursion (MFE) / Maximum Adverse Excursion (MAE) telemetry is null in this run payload, so exact unrealized give-back cannot be measured without bar-level excursion capture.'
       }`,
     },
     {
@@ -1478,8 +1479,8 @@ function runTradeConcentrationTool(
     blocks,
     caveats: [
       captureRatio == null
-        ? 'MFE/MAE fields are null on the current trade records; excursion give-back requires intraday or bar-level excursion capture.'
-        : 'MFE/MAE capture ratio is computed across trades with finite positive MFE.',
+        ? 'Maximum Favorable Excursion (MFE) / Maximum Adverse Excursion (MAE) fields are null on the current trade records; excursion give-back requires intraday or bar-level excursion capture.'
+        : 'Maximum Favorable Excursion (MFE) / Maximum Adverse Excursion (MAE) capture ratio is computed across trades with finite positive MFE.',
     ],
     dataHash: bundle.passport?.data_hash,
   };
@@ -1504,7 +1505,7 @@ function runStrategyCompareTool(
   const primaryPeer = allBundles.length > 1 ? allBundles[1] : null;
   const mbb = primaryPeer
     ? pairedSharpeBootstrap(dailyReturns(bundle.chartData), dailyReturns(primaryPeer.chartData), {
-        nBootstrap: 1000,
+        nBootstrap: MBB_BOOTSTRAP_DRAWS,
         seed: 413,
       })
     : null;
@@ -1517,8 +1518,8 @@ function runStrategyCompareTool(
       heading: 'Head-to-Head Strategy Risk-Return Frontier',
       body:
         allBundles.length > 1 && primaryPeer && mbb
-          ? `Comparing ${allBundles.length} loaded strategies on ${bundle.summary.ticker}: ${primary.label} delivers Mean CPCV Sharpe ${fmtNum(primary.sharpe, 2)} (${fmtPct(primary.annReturnPct, 2, true)} CAGR, ${fmtPct(primary.annVolPct, 2)} ann. vol, -${fmtPct(primary.maxDdPct, 2)} max DD). Against ${primaryPeer.summary.strategy_name ?? primaryPeer.summary.strategy_id}, paired moving-block bootstrap on ${mbb.n_aligned_obs} aligned daily sessions estimates an OOS Aligned Sharpe delta of ${fmtNum(mbb.delta, 3)} with 95% CI [${fmtNum(mbb.delta_ci95?.[0], 3)}, ${fmtNum(mbb.delta_ci95?.[1], 3)}] — ${mbb.distinguishable ? 'statistically distinguishable' : 'not statistically distinguishable from zero at 95%'}.`
-          : `Single strategy loaded (${primary.label}: Mean CPCV Sharpe ${fmtNum(primary.sharpe, 2)}, CAGR ${fmtPct(primary.annReturnPct, 2, true)}, Ann. Vol ${fmtPct(primary.annVolPct, 2)}). Load peer strategies to run a paired moving-block bootstrap delta test.`,
+          ? `Comparing ${allBundles.length} loaded strategies on ${bundle.summary.ticker}: ${primary.label} delivers Mean Combinatorial Purged Cross-Validation (CPCV) Sharpe ${fmtNum(primary.sharpe, 2)} (${fmtPct(primary.annReturnPct, 2, true)} Compound Annual Growth Rate (CAGR), ${fmtPct(primary.annVolPct, 2)} annualized volatility, -${fmtPct(primary.maxDdPct, 2)} maximum drawdown). Against ${primaryPeer.summary.strategy_name ?? primaryPeer.summary.strategy_id}, paired moving-block bootstrap on ${mbb.n_aligned_obs} aligned daily sessions estimates an Out-of-Sample (OOS) Aligned Sharpe delta of ${fmtNum(mbb.delta, 3)} with 95% confidence interval [${fmtNum(mbb.delta_ci95?.[0], 3)}, ${fmtNum(mbb.delta_ci95?.[1], 3)}] — ${mbb.distinguishable ? 'statistically distinguishable' : 'not statistically distinguishable from zero at 95%'}.`
+          : `Single strategy loaded (${primary.label}: Mean Combinatorial Purged Cross-Validation (CPCV) Sharpe ${fmtNum(primary.sharpe, 2)}, Compound Annual Growth Rate (CAGR) ${fmtPct(primary.annReturnPct, 2, true)}, annualized volatility ${fmtPct(primary.annVolPct, 2)}). Load peer strategies to run a paired moving-block bootstrap delta test.`,
     },
     {
       type: 'metric_strip',
@@ -1575,7 +1576,7 @@ function runStrategyCompareTool(
           y: Number(p.annReturnPct!.toFixed(2)),
           label: p.label,
           tone: (frontier.paretoFrontierIds.includes(p.strategyId) ? 'good' : 'neutral') as JitTone,
-          detail: `Sharpe ${fmtNum(p.sharpe, 2)} · Max DD -${fmtPct(p.maxDdPct, 2)} · DSR ${fmtNum(p.dsr, 3)}`,
+          detail: `Sharpe ${fmtNum(p.sharpe, 2)} · Maximum Drawdown -${fmtPct(p.maxDdPct, 2)} · Deflated Sharpe Ratio (DSR) ${fmtNum(p.dsr, 3)}`,
         })),
     },
     {
@@ -1584,14 +1585,14 @@ function runStrategyCompareTool(
       title: 'Strategy Head-to-Head Scorecard',
       columns: [
         { key: 'strategy', label: 'Strategy', align: 'left' },
-        { key: 'sharpe', label: 'CPCV SR', align: 'right' },
-        { key: 'cagr', label: 'CAGR', align: 'right' },
-        { key: 'vol', label: 'Ann Vol', align: 'right' },
-        { key: 'dd', label: 'Max DD', align: 'right' },
-        { key: 'wr', label: 'Win %', align: 'right' },
-        { key: 'pf', label: 'PF', align: 'right' },
-        { key: 'dsr', label: 'DSR', align: 'right' },
-        { key: 'gini', label: 'Gini', align: 'right' },
+        { key: 'sharpe', label: 'CPCV Sharpe', align: 'right' },
+        { key: 'cagr', label: 'Annualized Growth (CAGR)', align: 'right' },
+        { key: 'vol', label: 'Annualized Volatility', align: 'right' },
+        { key: 'dd', label: 'Max Drawdown', align: 'right' },
+        { key: 'wr', label: 'Win Rate', align: 'right' },
+        { key: 'pf', label: 'Profit Factor', align: 'right' },
+        { key: 'dsr', label: 'Deflated Sharpe (DSR)', align: 'right' },
+        { key: 'gini', label: 'Profit Gini', align: 'right' },
       ],
       rows: frontier.points.map((p) => ({
         strategy: p.label,
@@ -1613,12 +1614,12 @@ function runStrategyCompareTool(
         {
           label: 'Paired Moving-Block Bootstrap',
           detail:
-            'Compares OOS Aligned Sharpe on shared calendar dates using identical block draws (seed=413) to preserve cross-strategy correlation.',
+            `Compares Out-of-Sample (OOS) Aligned Sharpe on shared calendar dates using identical block draws (B=${MBB_BOOTSTRAP_DRAWS}, seed=413) to preserve cross-strategy correlation.`,
         },
         {
           label: 'Metric Separation',
           detail:
-            'Mean CPCV Path Sharpe (passport.sharpe_mean) and OOS Aligned Sharpe (paths[0] daily series) are kept strictly distinct.',
+            'Mean Combinatorial Purged Cross-Validation (CPCV) Path Sharpe (passport.sharpe_mean) and Out-of-Sample (OOS) Aligned Sharpe (paths[0] daily series) are kept strictly distinct.',
         },
       ],
     },
@@ -1682,11 +1683,11 @@ function runCostSlippageTool(
       type: 'narrative',
       id: 'narr',
       heading: 'Execution Friction, Slippage Sensitivity & Risk Cushion',
-      body: `Baseline net profit is ${fmtUsd(shock.baselineNetUsd, 0, true)} after ${fmtUsd(shock.baselineCostUsd, 0)} in modeled trading friction${
+      body: `Baseline net Profit and Loss (P&L) is ${fmtUsd(shock.baselineNetUsd, 0, true)} after ${fmtUsd(shock.baselineCostUsd, 0)} in modeled trading friction${
         wf
-          ? ` (Tier 0 regulatory ${fmtUsd(wf.tier0Usd, 0)}, Tier 1 spread ${fmtUsd(wf.tier1Usd, 0)}, Tier 2 market impact ${fmtUsd(wf.tier2Usd, 0)})`
+          ? ` (Tier 0 regulatory fees ${fmtUsd(wf.tier0Usd, 0)}, Tier 1 bid-ask spread ${fmtUsd(wf.tier1Usd, 0)}, Tier 2 market impact ${fmtUsd(wf.tier2Usd, 0)})`
           : ''
-      }. Net profit crosses zero at ${fmtNum(shock.costBreakevenMult, 2)}× baseline costs (or +${breakevenExtraBps.toFixed(1)} bps additional one-way slippage per side), and at ${fmtNum(shock.combinedBreakevenMult, 2)}× under simultaneous cost + adverse-loss amplification.`,
+      }. Net Profit and Loss (P&L) crosses zero at ${fmtNum(shock.costBreakevenMult, 2)}× baseline costs (or +${breakevenExtraBps.toFixed(1)} basis points (bps) additional one-way slippage per side), and at ${fmtNum(shock.combinedBreakevenMult, 2)}× under simultaneous cost plus adverse-loss amplification.`,
     },
     {
       type: 'metric_strip',
@@ -1826,7 +1827,7 @@ function runTierBPreviewTool(
 
   const blocks: JitBlock[] = [];
   const caveats: string[] = [
-    'Modifying strategy rules, stops, targets, indicators, or universe alters trade entries and path dependencies and requires a full Stage 2 Rust backtest (+1 search trial in DSR).',
+    'Modifying strategy rules, stops, targets, indicators, or universe alters trade entries and path dependencies and requires a full Stage 2 Rust backtest (+1 search trial in Deflated Sharpe Ratio (DSR)).',
   ];
 
   if (detection.stopPct != null || detection.targetPct != null) {
@@ -1840,7 +1841,7 @@ function runTierBPreviewTool(
         ? 'Optimistic upper bound: clamping final returns ignores winners that dipped past the stop intraday before recovering.'
         : preview.bias === 'conservative'
           ? 'Conservative lower bound: clamping final returns ignores losers that touched the profit target before reversing.'
-          : 'Unknown bias direction: intraday MFE/MAE paths are required to resolve whether stop or target triggers first.';
+          : 'Unknown bias direction: intraday Maximum Favorable Excursion (MFE) / Maximum Adverse Excursion (MAE) paths are required to resolve whether stop or target triggers first.';
     caveats.push(biasNote);
 
     blocks.push(
@@ -1852,7 +1853,7 @@ function runTierBPreviewTool(
           detection.stopPct != null ? `-${detection.stopPct}% stop` : 'no stop'
         } / ${
           detection.targetPct != null ? `+${detection.targetPct}% target` : 'no target'
-        } affects ${preview.nStopped} stopped and ${preview.nTargeted} targeted trades, shifting first-order net P&L from ${fmtUsd(baseNetUsd, 0, true)} to ${fmtUsd(preview.netUsd, 0, true)} (${fmtUsd(preview.deltaUsd, 0, true)}). ${biasNote}`,
+        } affects ${preview.nStopped} stopped and ${preview.nTargeted} targeted trades, shifting first-order net Profit and Loss (P&L) from ${fmtUsd(baseNetUsd, 0, true)} to ${fmtUsd(preview.netUsd, 0, true)} (${fmtUsd(preview.deltaUsd, 0, true)}). ${biasNote}`,
       },
       {
         type: 'metric_strip',
@@ -1914,7 +1915,7 @@ function runTierBPreviewTool(
         type: 'narrative',
         id: 'narr',
         heading: `First-Order Holding Horizon Preview (≤ ${detection.maxHoldBars} Bars)`,
-        body: `Of ${closed.length} closed trades, ${within.length} closed within ${detection.maxHoldBars} bars (${fmtUsd(withinNet, 0, true)} net P&L) and ${beyond.length} ran longer (${fmtUsd(beyondNet, 0, true)} net P&L). Truncating longer trades at bar ${detection.maxHoldBars} requires bar-by-bar mark-to-market replay in Stage 2.`,
+        body: `Of ${closed.length} closed trades, ${within.length} closed within ${detection.maxHoldBars} bars (${fmtUsd(withinNet, 0, true)} net Profit and Loss (P&L)) and ${beyond.length} ran longer (${fmtUsd(beyondNet, 0, true)} net P&L). Truncating longer trades at bar ${detection.maxHoldBars} requires bar-by-bar mark-to-market replay in Stage 2.`,
       },
       {
         type: 'metric_strip',
@@ -1946,7 +1947,7 @@ function runTierBPreviewTool(
       type: 'narrative',
       id: 'narr',
       heading: 'Strategy Rule Change Detected (Stage 2 Re-Backtest Required)',
-      body: `Evaluating "${question.trim()}" changes strategy signal or execution rules rather than slicing existing verified outputs. To avoid survivorship or look-ahead bias, AlgoBrute requires a full Stage 2 Rust CPCV backtest with parent lineage preserved.`,
+      body: `Evaluating "${question.trim()}" changes strategy signal or execution rules rather than slicing existing verified outputs. To avoid survivorship or look-ahead bias, AlgoBrute requires a full Stage 2 Rust Combinatorial Purged Cross-Validation (CPCV) backtest with parent lineage preserved.`,
     });
   }
 
@@ -1955,7 +1956,7 @@ function runTierBPreviewTool(
     id: 'handoff',
     title: 'Requires Full Stage 2 Backtest (+1 Search Trial)',
     reason:
-      'Changing stops, targets, indicators, holding periods, or execution rules changes trade entry timing and path risk. Running a full Stage 2 Rust CPCV backtest preserves audit lineage and increments the DSR trial denominator by +1.',
+      'Changing stops, targets, indicators, holding periods, or execution rules changes trade entry timing and path risk. Running a full Stage 2 Rust Combinatorial Purged Cross-Validation (CPCV) backtest preserves audit lineage and increments the Deflated Sharpe Ratio (DSR) trial denominator by +1.',
     proposedChangeSummary: detection.summary,
     proposedKnobs: detection.proposedKnobs,
     trialCostDelta: 1,

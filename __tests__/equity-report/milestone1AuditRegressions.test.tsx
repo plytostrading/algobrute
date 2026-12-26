@@ -186,13 +186,13 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     expect(ch7.textContent).toMatch(/316\s+quarantined holdout sessions and\s+8\s+closed trades/);
     expect(ch7.textContent).not.toMatch(/316\s+quarantined holdout sessions and\s+34\s+closed trades/);
 
-    // Jump to Day 1 (2025-09-17): 0 Discovery trades leaked, 0% invested, $100K cash, (fwd-adj) close caption
+    // Jump to Day 1 (2025-09-17): 0 Discovery trades leaked, 0% invested, $100K cash, (split-adjusted) close caption
     await user.click(screen.getByRole('button', { name: /Jump to first bar/i }));
     await waitFor(() => {
       const text = ch7.textContent ?? '';
       expect(text).toContain('Bar 1 / 316 · 2025-09-17');
       expect(text).toContain('0 fills closed to date');
-      expect(text).toContain('(fwd-adj)');
+      expect(text).toContain('(split-adjusted)');
       expect(text).toContain('$955.96');
       expect(text).toContain('Cash Shield$100K');
       expect(text).toContain('Invested$0 (0%)');
@@ -248,7 +248,7 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     expect(text).not.toMatch(/narrow/i);
     expect(text).not.toContain('does not yet clear');
     expect(text).toContain('clears discovery selection-bias hurdles');
-    expect(text).toContain('Pending leg-2 replay');
+    expect(text).toContain('Pending second-stage holdout verification');
     expect(text).toContain('cost headroom is wide');
     expect(text).toContain('48.4×');
 

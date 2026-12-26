@@ -867,8 +867,14 @@ export function Chapter6Size({
             <ExhibitNarrativeSetup text={navSlot('ch6_capital_curve')?.setup ?? ''} />
             <EditorialExhibit
               id="er-exhibit-ch6_capital_curve"
-              title="Capital scaling curve: projected net P&L and square-root impact"
-            subtitle="Modeled (square-root bps / s^1.5 $ impact — not 2000 linear Almgren–Chriss)."
+              title={
+                <span className="inline-flex flex-wrap items-baseline gap-1.5">
+                  <span>Capital Scaling Curve: Projected Net Profit &amp; Loss (P&amp;L) and Square-Root Impact</span>
+                  <GlossaryTerm termKey="tier2_impact" iconOnly />
+                  <GlossaryTerm termKey="basis_points" iconOnly />
+                </span>
+              }
+            subtitle="Modeled square-root market impact (basis points rise with √scale; dollar impact rises with scale^1.5)."
             actions={
               <>
                 <ToggleTextButton
@@ -899,9 +905,15 @@ export function Chapter6Size({
                         <th className="py-2 pr-3 font-normal">Capital (USD)</th>
                         <th className="py-2 pr-3 font-normal">Basis</th>
                         <th className="py-2 pr-3 font-normal">Scale (s)</th>
-                        <th className="py-2 pr-3 font-normal">Net P&amp;L (USD)</th>
-                        <th className="py-2 pr-3 font-normal">Tier 2 Impact (USD)</th>
-                        <th className="py-2 font-normal">Impact (bps)</th>
+                        <th className="py-2 pr-3 font-normal">
+                          Net Profit &amp; Loss (USD) <GlossaryTerm termKey="pnl" iconOnly />
+                        </th>
+                        <th className="py-2 pr-3 font-normal">
+                          Tier 2 Market Impact (USD) <GlossaryTerm termKey="tier2_impact" iconOnly />
+                        </th>
+                        <th className="py-2 font-normal">
+                          Impact (bps) <GlossaryTerm termKey="basis_points" iconOnly />
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-hairline font-mono tabular-nums">
@@ -1174,8 +1186,14 @@ export function Chapter6Size({
         <ExhibitNarrativeSetup text={navSlot('ch6_capacity_kelly')?.setup ?? ''} />
         <EditorialExhibit
           id="er-exhibit-ch6_capacity_kelly"
-          title="Point-estimate capacity versus uncertainty-adjusted Kelly sizing"
-        subtitle="Capacity & Kelly diagnostics under square-root impact and Wilson lower-bound conservatism."
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Point-Estimate Capacity vs. Uncertainty-Adjusted Kelly Sizing</span>
+              <GlossaryTerm termKey="kelly_sizing" iconOnly />
+              <GlossaryTerm termKey="adv_liquidity" iconOnly />
+            </span>
+          }
+        subtitle="Capacity & Kelly position-sizing diagnostics under square-root market impact and Wilson lower-bound conservatism."
         actions={
           <LensLink
             lensId="ch6.kelly"
@@ -1191,18 +1209,18 @@ export function Chapter6Size({
             <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline">
               <div className="bg-surface p-3.5">
                 <div className="font-mono text-[10px] uppercase text-text-2">
-                  Breakeven Capital (Point Est.)
+                  Break-Even Capital (Point Estimate)
                 </div>
                 <div className="font-mono text-base font-medium text-text tabular-nums mt-1">
                   {formatCompactUsd(capacity?.breakevenUsd)}
                 </div>
                 <div className="text-[11px] text-text-2 mt-0.5">
-                  Where s^1.5 impact wipes edge
+                  Where market impact wipes out edge
                 </div>
               </div>
               <div className="bg-surface p-3.5">
                 <div className="font-mono text-[10px] uppercase text-text-2">
-                  Max-Dollar Capital (4/9 · C_be)
+                  Peak-Profit Capital (4/9 × Break-Even)
                 </div>
                 <div className="font-mono text-base font-medium text-text tabular-nums mt-1">
                   {formatCompactUsd(capacity?.maxDollarUsd)}
@@ -1301,7 +1319,12 @@ export function Chapter6Size({
         <ExhibitNarrativeSetup text={navSlot('ch6_shock_breaking')?.setup ?? ''} />
         <EditorialExhibit
           id="er-exhibit-ch6_shock_breaking"
-          title="Market-shock breaking point (1.0×–3.0× cost & adverse-volatility stress)"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Market-Shock Breaking Point (1.0×–3.0× Cost &amp; Adverse-Volatility Stress)</span>
+              <GlossaryTerm termKey="shock_breaking_point" iconOnly />
+            </span>
+          }
         subtitle="Sweeps cost-only stress versus combined cost + losing-trade severity amplification at the $100K tested baseline."
         actions={
           <ToggleTextButton
@@ -1366,11 +1389,11 @@ export function Chapter6Size({
               <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
                 <thead className="sticky top-0 bg-bg">
                   <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
-                    <th className="py-2 pr-3 text-left font-normal">Shock Mult</th>
+                    <th className="py-2 pr-3 text-left font-normal">Shock Multiplier</th>
                     <th className="py-2 px-3 text-right font-normal">Cost-Only Net ($)</th>
                     <th className="py-2 px-3 text-right font-normal">Combined Net ($)</th>
                     <th className="py-2 px-3 text-right font-normal">Stressed Sharpe</th>
-                    <th className="py-2 pl-3 text-right font-normal">Stressed Max DD</th>
+                    <th className="py-2 pl-3 text-right font-normal">Stressed Max Drawdown</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
@@ -1527,7 +1550,12 @@ export function Chapter6Size({
         <ExhibitNarrativeSetup text={navSlot('ch6_risk_cushion')?.setup ?? ''} />
         <EditorialExhibit
           id="er-exhibit-ch6_risk_cushion"
-          title="3D risk cushion surface (position scale × shock severity)"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>3D Risk Cushion Surface (Position Scale × Shock Severity)</span>
+              <GlossaryTerm termKey="max_drawdown" iconOnly />
+            </span>
+          }
         subtitle={
           surfaceMetric === 'max_dd'
             ? 'Showing modeled Max Drawdown (%) across position_scale (0.2×–1.0×) × shock_mult (1.0×–3.0×). Lower height is safer.'

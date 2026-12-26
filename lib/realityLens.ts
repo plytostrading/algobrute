@@ -18,8 +18,8 @@ export const REALITY_LENS_ENTRIES: Record<string, RealityLensEntry> = {
     precisionTier: 'T2',
     sourcePaths: ['passport.json#certification_state', 'passport.json#deployment_approved'],
     caveat:
-      'AB-413 runs are discovery snapshots awaiting leg-2 walk-forward replay. Pill displays Draft / Pending leg-2 replay — never Certified.',
-    relabelApplied: 'Pending leg-2 replay',
+      'AB-413 runs are discovery snapshots awaiting second-stage holdout walk-forward replay. Badge displays Draft / Pending second-stage holdout verification — never Certified.',
+    relabelApplied: 'Pending second-stage holdout verification',
     ticket: 'AB-415',
   },
   'chrome.holdout_badge': {
@@ -219,8 +219,8 @@ export const REALITY_LENS_ENTRIES: Record<string, RealityLensEntry> = {
     precisionTier: 'T2',
     sourcePaths: ['passport_12cell_matrix.json#transition_phase_totals'],
     caveat:
-      'No p01 hazard time series is persisted in AB-413 artifacts and transition_phase_totals are all zero. Displayed as a labeled empty state with no synthetic series.',
-    relabelApplied: 'Raw p01 hazard score, uncalibrated',
+      'No stress-transition hazard time series is persisted in AB-413 artifacts and transition_phase_totals are all zero. Displayed as a labeled empty state with no synthetic series.',
+    relabelApplied: 'Raw stress-transition hazard score, uncalibrated',
     ticket: 'AB-417',
   },
 
@@ -489,8 +489,8 @@ export const REALITY_LENS_ENTRIES: Record<string, RealityLensEntry> = {
       'services/paper_to_live.py:163-467',
     ],
     caveat:
-      'Separates 9 promotion gates from statistical evidence checks. AB-413 discovery runs remain Pending leg-2 replay with signing disabled; exports carry provenance, seed, and caveats.',
-    relabelApplied: 'Pending leg-2 replay · 9 promotion gates, separate from evidence checks',
+      'Separates 9 promotion gates from statistical evidence checks. AB-413 discovery runs remain Pending second-stage holdout verification with signing disabled; exports carry provenance, seed, and caveats.',
+    relabelApplied: 'Pending second-stage holdout verification · 9 promotion gates, separate from evidence checks',
     ticket: 'AB-422',
   },
 };

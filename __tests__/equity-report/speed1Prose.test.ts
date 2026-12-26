@@ -149,8 +149,8 @@ describe('speed1Prose (real AB-413 payloads)', () => {
   it('produces honest Speed-1 narrative for Donchian and Connors', () => {
     const dVerdict = renderChapter1Verdict(donchian);
     const cVerdict = renderChapter1Verdict(connors);
-    expect(dVerdict.headline).toContain('Pending leg-2 replay');
-    // Donchian Tier 1 clears DSR >= 0.50 and bootstrap CI > 0 -> warn (pending leg-2), while Connors stays alert
+    expect(dVerdict.headline).toContain('Pending second-stage holdout verification');
+    // Donchian Tier 1 clears DSR >= 0.50 and bootstrap CI > 0 -> warn (pending second-stage holdout), while Connors stays alert
     expect(dVerdict.tone).toBe('warn');
     expect(cVerdict.tone).toBe('alert');
     expect(cVerdict.body).toContain('rsi_entry_threshold');

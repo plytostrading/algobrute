@@ -158,9 +158,9 @@ export function AskReportDrawer({
             <span className="font-mono text-text">
               {bundle.summary.strategy_id}
             </span>{' '}
-            ({bundle.summary.ticker}). Tier A runs instantaneously with zero DSR
-            trial cost; rule changes preview first and ask before a +1 trial
-            Stage 2 backtest.
+            ({bundle.summary.ticker}). Tier A runs instantaneously with zero
+            Deflated Sharpe Ratio (DSR) trial cost; rule changes preview first
+            and ask before a +1 Search Trial second-stage backtest.
           </SheetDescription>
         </SheetHeader>
 

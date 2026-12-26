@@ -6,15 +6,18 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 import {
   CAPITAL_STEPS,
   GLOSSARY_BY_KEY,
+  GLOSSARY_CATEGORIES,
   WATERCOLOR_AVATARS,
   type GlossaryTerm as GlossaryEntry,
 } from '@/lib/equityReportAnalytics';
@@ -97,6 +100,8 @@ export interface EquityReportScenarioContextValue {
   evidenceMode: boolean;
   /** Optional chapter/exhibit anchor navigator wired by EquityReportShell for self-referential collateral jumps. */
   navigateToCollateral?: (targetChapter: ReportChapterId, targetAnchor?: string) => void;
+  /** Optional glossary slide-over opener wired by EquityReportShell for deep concept lookup. */
+  openGlossary?: (termKey?: string) => void;
 }
 
 const NOOP_SCENARIO_CONTEXT: EquityReportScenarioContextValue = {
@@ -107,6 +112,7 @@ const NOOP_SCENARIO_CONTEXT: EquityReportScenarioContextValue = {
   resetScenario: () => {},
   evidenceMode: false,
   navigateToCollateral: undefined,
+  openGlossary: undefined,
 };
 
 export const EquityReportScenarioContext =
@@ -308,8 +314,8 @@ export function EditorialExhibit({
   children,
 }: {
   id?: string;
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   footnote?: ReactNode;
   className?: string;
@@ -457,9 +463,19 @@ export interface GlossaryTermProps {
   className?: string;
 }
 
+const GLOSSARY_CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
+  GLOSSARY_CATEGORIES.map((c) => [c.id, c.label]),
+);
+
+const HOVER_CLOSE_GRACE_MS = 140;
+const POPOVER_VIEWPORT_MARGIN = 12;
+const POPOVER_GAP = 8;
+
 /**
- * Quiet inline glossary definition trigger (`ⓘ`) backed by `GLOSSARY_BY_KEY`.
- * Opens an accessible floating popover that closes on Escape or outside click.
+ * Quiet inline 4-part concept overlay trigger (`ⓘ`) backed by `GLOSSARY_BY_KEY`.
+ * Opens smoothly on hover (with a short hover-intent grace so users can reach
+ * "Open in Glossary →") or pins open on click; clamps automatically to viewport
+ * edges and closes on Escape or outside click.
  */
 export function GlossaryTerm({
   termKey,
@@ -471,25 +487,77 @@ export function GlossaryTerm({
   className = '',
 }: GlossaryTermProps) {
   const entry: GlossaryEntry | undefined = GLOSSARY_BY_KEY[termKey];
-  const [open, setOpen] = useState(false);
+  const ctx = useEquityReportScenario();
+  const [hoverOpen, setHoverOpen] = useState(false);
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const [fixedStyle, setFixedStyle] = useState<CSSProperties | null>(null);
   const containerRef = useRef<HTMLSpanElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLSpanElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const popoverId = useId();
+
+  const open = hoverOpen || pinnedOpen;
+
+  const cancelCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeAll = useCallback(() => {
+    cancelCloseTimer();
+    setHoverOpen(false);
+    setPinnedOpen(false);
+  }, [cancelCloseTimer]);
+
+  const scheduleHoverClose = useCallback(() => {
+    cancelCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setHoverOpen(false);
+      closeTimerRef.current = null;
+    }, HOVER_CLOSE_GRACE_MS);
+  }, [cancelCloseTimer]);
+
+  const handleMouseEnter = useCallback(() => {
+    cancelCloseTimer();
+    setHoverOpen(true);
+  }, [cancelCloseTimer]);
+
+  const handleMouseLeave = useCallback(() => {
+    if (!pinnedOpen) {
+      scheduleHoverClose();
+    }
+  }, [pinnedOpen, scheduleHoverClose]);
+
+  useEffect(() => {
+    return () => {
+      cancelCloseTimer();
+    };
+  }, [cancelCloseTimer]);
 
   useEffect(() => {
     if (!open) return undefined;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setOpen(false);
+        const active = document.activeElement;
+        const shouldRestore =
+          (active instanceof Node && (popoverRef.current?.contains(active) ?? false)) ||
+          pinnedOpen;
+        closeAll();
+        if (shouldRestore) {
+          triggerRef.current?.focus();
+        }
       }
     };
     const handlePointerDown = (e: MouseEvent | PointerEvent) => {
-      if (
-        containerRef.current &&
-        e.target instanceof Node &&
-        !containerRef.current.contains(e.target)
-      ) {
-        setOpen(false);
+      if (!(e.target instanceof Node)) return;
+      const inContainer = containerRef.current?.contains(e.target) ?? false;
+      const inPopover = popoverRef.current?.contains(e.target) ?? false;
+      if (!inContainer && !inPopover) {
+        closeAll();
       }
     };
 
@@ -499,7 +567,65 @@ export function GlossaryTerm({
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handlePointerDown);
     };
-  }, [open]);
+  }, [open, pinnedOpen, closeAll]);
+
+  const recomputePosition = useCallback(() => {
+    if (typeof window === 'undefined' || !triggerRef.current || !popoverRef.current) {
+      setFixedStyle(null);
+      return;
+    }
+    const tRect = triggerRef.current.getBoundingClientRect();
+    // Gracefully handle jsdom where layout rects are all zero.
+    if (tRect.width === 0 && tRect.height === 0 && tRect.top === 0 && tRect.left === 0) {
+      setFixedStyle(null);
+      return;
+    }
+
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const pRect = popoverRef.current.getBoundingClientRect();
+    const popW = pRect.width > 0 ? pRect.width : Math.min(372, vw - POPOVER_VIEWPORT_MARGIN * 2);
+    const popH = pRect.height > 0 ? pRect.height : 340;
+
+    let left = tRect.left;
+    if (left + popW > vw - POPOVER_VIEWPORT_MARGIN) {
+      left = vw - popW - POPOVER_VIEWPORT_MARGIN;
+    }
+    if (left < POPOVER_VIEWPORT_MARGIN) {
+      left = POPOVER_VIEWPORT_MARGIN;
+    }
+
+    let top = tRect.bottom + POPOVER_GAP;
+    if (top + popH > vh - POPOVER_VIEWPORT_MARGIN) {
+      const aboveTop = tRect.top - popH - POPOVER_GAP;
+      if (aboveTop >= POPOVER_VIEWPORT_MARGIN) {
+        top = aboveTop;
+      } else {
+        top = Math.max(POPOVER_VIEWPORT_MARGIN, vh - popH - POPOVER_VIEWPORT_MARGIN);
+      }
+    }
+
+    setFixedStyle({
+      position: 'fixed',
+      left: `${Math.round(left)}px`,
+      top: `${Math.round(top)}px`,
+      maxHeight: `calc(100vh - ${POPOVER_VIEWPORT_MARGIN * 2}px)`,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setFixedStyle(null);
+      return undefined;
+    }
+    recomputePosition();
+    window.addEventListener('resize', recomputePosition);
+    window.addEventListener('scroll', recomputePosition, true);
+    return () => {
+      window.removeEventListener('resize', recomputePosition);
+      window.removeEventListener('scroll', recomputePosition, true);
+    };
+  }, [open, recomputePosition]);
 
   const visibleLabel = children ?? label ?? entry?.shortLabel ?? termKey;
 
@@ -507,18 +633,34 @@ export function GlossaryTerm({
     return <span className={className}>{iconOnly ? null : visibleLabel}</span>;
   }
 
+  const categoryLabel = GLOSSARY_CATEGORY_LABEL[entry.category] ?? entry.category;
+
   return (
     <span
       ref={containerRef}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       className={`relative inline-flex items-baseline gap-1 ${className}`.trim()}
     >
       {!iconOnly && <span>{visibleLabel}</span>}
       <button
+        ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
         aria-label={`Explain ${entry.term}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          e.stopPropagation();
+          cancelCloseTimer();
+          if (pinnedOpen) {
+            setPinnedOpen(false);
+            setHoverOpen(false);
+          } else {
+            setPinnedOpen(true);
+            setHoverOpen(true);
+          }
+        }}
         className="inline-flex items-center justify-center font-mono text-[11px] leading-none text-text-3 hover:text-text focus:outline-none focus-visible:underline cursor-pointer align-baseline"
       >
         ⓘ
@@ -526,38 +668,42 @@ export function GlossaryTerm({
 
       {open && (
         <span
+          ref={popoverRef}
           id={popoverId}
           role="dialog"
           aria-label={entry.term}
-          className="absolute left-0 top-full z-50 mt-2 w-[300px] sm:w-[340px] bg-surface border border-hairline-strong shadow-md p-4 text-left space-y-2.5 block"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+          onClick={(e) => e.stopPropagation()}
+          style={fixedStyle ?? undefined}
+          className={`${
+            fixedStyle ? 'fixed' : 'absolute left-0 top-full mt-2'
+          } z-[80] w-[320px] sm:w-[376px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] overflow-y-auto bg-surface border border-hairline-strong shadow-lg p-4 text-left font-sans font-normal normal-case tracking-normal space-y-2.5 block`}
         >
           <span className="flex items-start justify-between gap-3 border-b border-hairline pb-2">
-            <span className="font-display text-base leading-snug text-text">
-              {entry.term}
+            <span className="min-w-0 block">
+              <span className="block font-mono text-[9.5px] uppercase tracking-[0.06em] text-text-3">
+                {categoryLabel}
+              </span>
+              <span className="block font-display text-[17px] leading-snug text-text mt-0.5">
+                {entry.term}
+              </span>
             </span>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                closeAll();
+                triggerRef.current?.focus();
+              }}
               aria-label={`Close ${entry.term} definition`}
-              className="font-mono text-xs text-text-3 hover:text-text leading-none px-1 cursor-pointer"
+              className="font-mono text-xs text-text-3 hover:text-text leading-none px-1 pt-0.5 cursor-pointer shrink-0"
             >
               ×
             </button>
           </span>
 
-          <span className="block text-xs leading-relaxed text-text-2">
-            {entry.plainEnglish}
-          </span>
-
-          <span className="block text-[11px] leading-relaxed text-text-2">
-            <span className="font-mono uppercase tracking-[0.05em] text-[10px] text-text-3 mr-1.5">
-              Why it matters:
-            </span>
-            {whyItMatters ?? entry.goodRange}
-          </span>
-
           {liveValue != null && String(liveValue).length > 0 && (
-            <span className="flex items-baseline justify-between gap-2 border-t border-hairline pt-2 font-mono text-[11px]">
+            <span className="flex items-baseline justify-between gap-2 border-b border-hairline pb-2 font-mono text-[11px]">
               <span className="text-text-3 uppercase tracking-[0.05em] text-[10px]">
                 Current value
               </span>
@@ -567,9 +713,60 @@ export function GlossaryTerm({
             </span>
           )}
 
-          <span className="block border-t border-hairline pt-2 font-mono text-[10.5px] text-text-3">
-            {entry.formulaHint}
+          <span className="block space-y-2 text-[11.5px] leading-[1.52] text-text-2">
+            <span className="block">
+              <span className="block font-mono uppercase tracking-[0.05em] text-[9.5px] text-text-3">
+                What it is
+              </span>
+              <span className="block text-text">{entry.whatItIs}</span>
+            </span>
+
+            <span className="block">
+              <span className="block font-mono uppercase tracking-[0.05em] text-[9.5px] text-text-3">
+                Why it matters
+              </span>
+              <span className="block">{whyItMatters ?? entry.whyItMatters}</span>
+            </span>
+
+            <span className="block">
+              <span className="block font-mono uppercase tracking-[0.05em] text-[9.5px] text-text-3">
+                How it is used
+              </span>
+              <span className="block">{entry.howItIsUsed}</span>
+            </span>
+
+            <span className="block">
+              <span className="block font-mono uppercase tracking-[0.05em] text-[9.5px] text-text-3">
+                How it affects your decision
+              </span>
+              <span className="block">{entry.decisionImpact}</span>
+            </span>
           </span>
+
+          <span className="block border-t border-hairline pt-2 space-y-1 font-mono text-[10px] text-text-3">
+            <span className="block">
+              <span className="uppercase tracking-[0.05em] text-text-2 mr-1.5">
+                Reference:
+              </span>
+              {entry.goodRange}
+            </span>
+            <span className="block">{entry.formulaHint}</span>
+          </span>
+
+          {ctx.openGlossary && (
+            <span className="flex items-center justify-end border-t border-hairline pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  closeAll();
+                  ctx.openGlossary?.(entry.key);
+                }}
+                className="font-mono text-[11px] text-text hover:text-mint underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+              >
+                Open in Glossary →
+              </button>
+            </span>
+          )}
         </span>
       )}
     </span>
@@ -754,10 +951,10 @@ export function ChapterMasthead({
 // ---------------------------------------------------------------------------
 
 const REGIME_FILTER_LABELS: Record<ScenarioRegimeFilter, string> = {
-  all: 'All regimes',
+  all: 'All market regimes',
   exclude_crisis: 'Skip Crisis',
-  exclude_stressed: 'Skip Elev + Crisis',
-  calm_normal_only: 'Calm & Normal',
+  exclude_stressed: 'Skip Elevated + Crisis',
+  calm_normal_only: 'Calm & Normal only',
 };
 
 const STOP_PREVIEW_OPTIONS: readonly (number | null)[] = [null, 1, 2, 3, 5, 8];
@@ -802,8 +999,8 @@ export function ScenarioBar({
   const effectiveTrials = scenario.trialsN ?? defaultTrialsN;
   const stopTargetSummary =
     scenario.stopLossPct != null || scenario.targetPct != null
-      ? `Stop ${scenario.stopLossPct != null ? `${scenario.stopLossPct}%` : '—'} / Tgt ${scenario.targetPct != null ? `${scenario.targetPct}%` : '—'}`
-      : 'Stops base';
+      ? `Stop ${scenario.stopLossPct != null ? `-${scenario.stopLossPct}%` : '—'} / Target ${scenario.targetPct != null ? `+${scenario.targetPct}%` : '—'}`
+      : 'Baseline stops';
 
   return (
     <div
@@ -817,7 +1014,7 @@ export function ScenarioBar({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end font-mono text-[11px]">
             <label className="space-y-1 block">
               <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Capital
+                Starting Capital
               </span>
               <select
                 aria-label="Scenario capital"
@@ -836,8 +1033,9 @@ export function ScenarioBar({
             </label>
 
             <label className="space-y-1 block">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Regime Filter
+              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 inline-flex items-baseline gap-1">
+                <span>Market Regime Filter</span>
+                <GlossaryTerm termKey="market_regime" iconOnly />
               </span>
               <select
                 aria-label="Scenario regime filter"
@@ -861,7 +1059,7 @@ export function ScenarioBar({
 
             <label className="space-y-1 block">
               <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Stop Preview
+                Stop-Loss Preview
               </span>
               <select
                 aria-label="Scenario stop-loss preview"
@@ -875,7 +1073,7 @@ export function ScenarioBar({
               >
                 {STOP_PREVIEW_OPTIONS.map((v) => (
                   <option key={String(v)} value={v ?? ''}>
-                    {v == null ? 'Strategy base' : `-${v}% stop`}
+                    {v == null ? 'Strategy baseline' : `-${v}% stop`}
                   </option>
                 ))}
               </select>
@@ -883,7 +1081,7 @@ export function ScenarioBar({
 
             <label className="space-y-1 block">
               <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Target Preview
+                Take-Profit Preview
               </span>
               <select
                 aria-label="Scenario target preview"
@@ -897,15 +1095,16 @@ export function ScenarioBar({
               >
                 {TARGET_PREVIEW_OPTIONS.map((v) => (
                   <option key={String(v)} value={v ?? ''}>
-                    {v == null ? 'Strategy base' : `+${v}% target`}
+                    {v == null ? 'Strategy baseline' : `+${v}% target`}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="space-y-1 block">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Trials N
+              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 inline-flex items-baseline gap-1">
+                <span>Search Trials (N)</span>
+                <GlossaryTerm termKey="dsr" iconOnly />
               </span>
               <input
                 type="number"
@@ -925,8 +1124,9 @@ export function ScenarioBar({
             </label>
 
             <label className="space-y-1 block">
-              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
-                Shock Mult
+              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 inline-flex items-baseline gap-1">
+                <span>Stress Shock</span>
+                <GlossaryTerm termKey="shock_breaking_point" iconOnly />
               </span>
               <select
                 aria-label="Scenario shock multiplier"
@@ -952,7 +1152,7 @@ export function ScenarioBar({
                   onChange={(e) => update({ dropTop3: e.target.checked })}
                   className="accent-text cursor-pointer"
                 />
-                <span>Drop Top 3</span>
+                <span>Drop Top 3 Winners</span>
               </label>
             </div>
           </div>
@@ -973,13 +1173,13 @@ export function ScenarioBar({
           <span aria-hidden="true" className="text-hairline-strong hidden sm:inline">·</span>
           <span className="hidden sm:inline">{stopTargetSummary}</span>
           <span aria-hidden="true" className="text-hairline-strong">·</span>
-          <span className="tabular-nums">N={effectiveTrials}</span>
+          <span className="tabular-nums">{effectiveTrials} search trials</span>
           <span aria-hidden="true" className="text-hairline-strong">·</span>
-          <span className="tabular-nums">{scenario.shockMult.toFixed(scenario.shockMult % 1 === 0 ? 1 : 2)}× shock</span>
+          <span className="tabular-nums">{scenario.shockMult.toFixed(scenario.shockMult % 1 === 0 ? 1 : 2)}× shock stress</span>
           {scenario.dropTop3 && (
             <>
               <span aria-hidden="true" className="text-hairline-strong">·</span>
-              <span className="text-warn">ex-Top 3</span>
+              <span className="text-warn">Excluding Top 3 Winners</span>
             </>
           )}
         </div>

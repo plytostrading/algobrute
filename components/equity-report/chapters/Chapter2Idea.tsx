@@ -262,7 +262,11 @@ export function Chapter2Idea({
           In practice, the rule set enters on a deterministic price signal ({blueprint.entryPlain.replace(/\.$/, '')})
           and exits without human discretion ({blueprint.exitPlain.replace(/\.$/, '')}). Across{' '}
           <LiveNum>{p?.cpcv_n_paths ?? 15}</LiveNum>{' '}
-          <GlossaryTerm termKey="cpcv" label="CPCV" /> out-of-sample combinations spanning{' '}
+          <GlossaryTerm
+            termKey="cpcv"
+            label="Combinatorial Purged Cross-Validation (CPCV)"
+          />{' '}
+          out-of-sample combinations spanning{' '}
           <LiveNum>{p?.data_start_date ?? bundle.summary.start_date}</LiveNum> through{' '}
           <LiveNum>{p?.data_end_date ?? bundle.summary.end_date}</LiveNum>, each trade earned an
           average net{' '}
@@ -300,7 +304,12 @@ export function Chapter2Idea({
         <EditorialExhibit
           id="er-exhibit-ch2_strategy_dna"
           className="xl:col-span-5"
-          title="Strategy DNA & Plain-English Rule Sheet"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Strategy Blueprint &amp; Plain-English Rule Sheet</span>
+              <GlossaryTerm termKey="technical_indicators" iconOnly />
+            </span>
+          }
           subtitle="Frozen entry/exit logic, holding horizon, stop rules, and discovery universe."
           actions={
             <LensLink
@@ -430,8 +439,9 @@ export function Chapter2Idea({
             {p && (
               <div className="border-t border-hairline pt-4 grid grid-cols-3 gap-4 font-mono text-xs tabular-nums">
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-3 block">
-                    CPCV Splits
+                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-3 inline-flex items-baseline gap-1">
+                    <span>CPCV Splits</span>
+                    <GlossaryTerm termKey="cpcv" iconOnly />
                   </span>
                   <span className="text-text font-medium mt-0.5 block">
                     {p.cpcv_n_splits} / k={p.cpcv_k_groups}
@@ -466,8 +476,13 @@ export function Chapter2Idea({
         <EditorialExhibit
           id="er-exhibit-ch2_worked_trade"
           className="xl:col-span-7"
-          title="Worked Median-P&L Trade Walkthrough"
-          subtitle={`Single realized trade selected at the median of closed-trade net P&L${capitalScale !== 1 ? ` (scaled linearly to ${fmtUsd(scenario.capitalUsd)} account)` : ''}.`}
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Worked Median Profit &amp; Loss (P&amp;L) Trade Walkthrough</span>
+              <GlossaryTerm termKey="pnl" iconOnly />
+            </span>
+          }
+          subtitle={`Single realized trade selected at the median of closed-trade net Profit & Loss (P&L)${capitalScale !== 1 ? ` (scaled linearly to ${fmtUsd(scenario.capitalUsd)} account)` : ''}.`}
           actions={
             <LensLink
               lensId="ch2.worked_trade"
