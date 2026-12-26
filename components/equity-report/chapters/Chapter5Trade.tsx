@@ -17,13 +17,17 @@ import {
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
@@ -206,6 +210,8 @@ export function Chapter5Trade({
 }: Chapter5TradeProps) {
   const { scenario, setScenario, evidenceMode } = useEquityReportScenario();
   const isEvidence = viewMode === 'evidence' || evidenceMode;
+  const narrative = useChapterNarrative(5, bundle);
+  const navSlot = (id: string) => narrative.exhibits[id];
 
   const [waterfallTable, setWaterfallTable] = useState(false);
   const [excursionView, setExcursionView] = useState<ExcursionView>('mfe_mae');
@@ -979,17 +985,11 @@ export function Chapter5Trade({
         {isEvidence && <p className="text-xs text-text-3">{legacyNarrative}</p>}
       </ChapterMasthead>
 
-      {/* Bridging Prose → Exhibit 1: Cost Waterfall */}
-      <div className="er-prose">
-        <p>
-          First, we follow every dollar from gross fill-to-fill gain down to realized net P&amp;L.
-          Regulatory fees (Tier 0), half-spread crossing (Tier 1), and square-root market impact
-          (Tier 2) are accounted separately so no cost layer is hidden or counted twice.
-        </p>
-      </div>
-
       {/* Exhibit 1: 3-col Ledger Summary beside 9-col Gross-to-Net Cost Waterfall */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch5_cost_bridge')?.setup ?? ''} />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <aside className="lg:col-span-3 border-t border-hairline pt-5 space-y-5">
           <h3 className="font-display text-[22px] leading-[1.25] font-normal tracking-[-0.012em] text-text">
             Accounting integrity
@@ -1051,6 +1051,7 @@ export function Chapter5Trade({
         </aside>
 
         <EditorialExhibit
+          id="er-exhibit-ch5_cost_bridge"
           className="lg:col-span-9"
           title="Gross-to-net P&L bridge across Tier 0–2 execution friction"
           subtitle="Gross − Tier 0 Reg − Tier 1 Spread − Tier 2 Impact − Borrow + Dividend = Net P&L."
@@ -1214,19 +1215,22 @@ export function Chapter5Trade({
         </EditorialExhibit>
       </div>
 
-      {/* Bridging Prose → Exhibit 2: MAE vs MFE Excursion & Edge Leakage */}
-      <div className="er-prose">
-        <p>
-          Final closed P&amp;L tells only the ending of each trade. Comparing each fill’s deepest
-          adverse dip (<GlossaryTerm termKey="mae" />) against its highest unrealized gain (
-          <GlossaryTerm termKey="mfe" />) reveals whether exits harvest the peak move cleanly or
-          give back profit before closing.
-        </p>
+        {navSlot('ch5_cost_bridge') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch5_cost_bridge')!.reading}
+            crossReference={navSlot('ch5_cost_bridge')!.cross_reference}
+            collateralLinks={navSlot('ch5_cost_bridge')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibit 2: MAE vs MFE Excursion Scatter & Edge-Leakage Plot */}
-      <EditorialExhibit
-        title="MAE vs. MFE excursion scatter & edge-leakage profile"
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch5_mae_mfe')?.setup ?? ''} />
+
+        <EditorialExhibit
+          id="er-exhibit-ch5_mae_mfe"
+          title="MAE vs. MFE excursion scatter & edge-leakage profile"
         subtitle="Inspects unrealized heat vs. peak gain and compares realized trade returns against the 100% capture diagonal (Realized = MFE)."
         actions={
           excursionStats.populatedCount > 0 ? (
@@ -1442,22 +1446,24 @@ export function Chapter5Trade({
             )}
           </div>
         )}
-      </EditorialExhibit>
+        </EditorialExhibit>
 
-      {/* Bridging Prose → Exhibits 3 & 4: Holding Anatomy, Exit Mix & Setup Funnel */}
-      <div className="er-prose">
-        <p>
-          Next, we examine how long capital stays exposed on each trade and how candidate signals
-          convert into closed fills. Separating winners from losers by holding horizon quickly
-          exposes whether time in a trade helps the edge compound or merely allows losers to linger.
-        </p>
+        {navSlot('ch5_mae_mfe') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch5_mae_mfe')!.reading}
+            crossReference={navSlot('ch5_mae_mfe')!.cross_reference}
+            collateralLinks={navSlot('ch5_mae_mfe')!.collateralLinks}
+          />
+        )}
       </div>
 
-      {/* Exhibit 3 + Exhibit 5 Row: 7-col Holding-Period Anatomy + 5-col Ex-Post Stop/Target What-If */}
+      {/* Exhibit 3 + Exhibit 4 Row: 7-col Holding-Period Anatomy + 5-col Ex-Post Stop/Target What-If */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <EditorialExhibit
-          className="lg:col-span-7"
-          title="Holding-period anatomy: returns and winners vs. losers"
+        <div className="lg:col-span-7 space-y-4">
+          <ExhibitNarrativeSetup text={navSlot('ch5_holding_period')?.setup ?? ''} />
+          <EditorialExhibit
+            id="er-exhibit-ch5_holding_period"
+            title="Holding-period anatomy: returns and winners vs. losers"
           subtitle={
             holdingView === 'histogram'
               ? 'Mirrored holding-period histogram: winners (+count above 0) vs. losers (−count below 0).'
@@ -1694,11 +1700,21 @@ export function Chapter5Trade({
               </ResponsiveContainer>
             </div>
           )}
-        </EditorialExhibit>
+          </EditorialExhibit>
+          {navSlot('ch5_holding_period') && (
+            <ExhibitNarrativeReading
+              reading={navSlot('ch5_holding_period')!.reading}
+              crossReference={navSlot('ch5_holding_period')!.cross_reference}
+              collateralLinks={navSlot('ch5_holding_period')!.collateralLinks}
+            />
+          )}
+        </div>
 
-        <EditorialExhibit
-          className="lg:col-span-5"
-          title="Stop / Target sensitivity preview"
+        <div className="lg:col-span-5 space-y-4">
+          <ExhibitNarrativeSetup text={navSlot('ch5_stop_target')?.setup ?? ''} />
+          <EditorialExhibit
+            id="er-exhibit-ch5_stop_target"
+            title="Stop / Target sensitivity preview"
           subtitle="Linear Ex-Post Preview — requires re-backtest."
           actions={
             <>
@@ -1834,14 +1850,24 @@ export function Chapter5Trade({
               </EditorialNote>
             </div>
           </div>
-        </EditorialExhibit>
+          </EditorialExhibit>
+          {navSlot('ch5_stop_target') && (
+            <ExhibitNarrativeReading
+              reading={navSlot('ch5_stop_target')!.reading}
+              crossReference={navSlot('ch5_stop_target')!.cross_reference}
+              collateralLinks={navSlot('ch5_stop_target')!.collateralLinks}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Exhibit 4: 7-col Setup Attribution Funnel + 5-col Exit Reason Breakdown */}
+      {/* Exhibit 5 & 6: 7-col Setup Attribution Funnel + 5-col Exit Reason Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <EditorialExhibit
-          className="lg:col-span-7"
-          title="Setup-to-fill attribution funnel (deduplicated)"
+        <div className="lg:col-span-7 space-y-4">
+          <ExhibitNarrativeSetup text={navSlot('ch5_setup_funnel')?.setup ?? ''} />
+          <EditorialExhibit
+            id="er-exhibit-ch5_setup_funnel"
+            title="Setup-to-fill attribution funnel (deduplicated)"
           subtitle={`Filtered to folds ≤ ${Math.max(0, (p?.cpcv_n_splits ?? 6) - (p?.cpcv_k_groups ?? 2))} and deduplicated by (symbol, session date).`}
           actions={
             <>
@@ -1972,11 +1998,21 @@ export function Chapter5Trade({
               </div>
             )}
           </div>
-        </EditorialExhibit>
+          </EditorialExhibit>
+          {navSlot('ch5_setup_funnel') && (
+            <ExhibitNarrativeReading
+              reading={navSlot('ch5_setup_funnel')!.reading}
+              crossReference={navSlot('ch5_setup_funnel')!.cross_reference}
+              collateralLinks={navSlot('ch5_setup_funnel')!.collateralLinks}
+            />
+          )}
+        </div>
 
-        <EditorialExhibit
-          className="lg:col-span-5"
-          title="How closed trades exit"
+        <div className="lg:col-span-5 space-y-4">
+          <ExhibitNarrativeSetup text={navSlot('ch5_exit_reasons')?.setup ?? ''} />
+          <EditorialExhibit
+            id="er-exhibit-ch5_exit_reasons"
+            title="How closed trades exit"
           subtitle="Exit mechanism counts and P&L contribution."
           actions={
             <>
@@ -2130,21 +2166,23 @@ export function Chapter5Trade({
               </ResponsiveContainer>
             </div>
           )}
-        </EditorialExhibit>
+          </EditorialExhibit>
+          {navSlot('ch5_exit_reasons') && (
+            <ExhibitNarrativeReading
+              reading={navSlot('ch5_exit_reasons')!.reading}
+              crossReference={navSlot('ch5_exit_reasons')!.cross_reference}
+              collateralLinks={navSlot('ch5_exit_reasons')!.collateralLinks}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Bridging Prose → Exhibit 6: Long vs Short Breakdown */}
-      <div className="er-prose">
-        <p>
-          Directional symmetry matters when equity markets roll over. The side ledger below checks
-          whether profit comes evenly from long and short books or relies strictly on long-only
-          exposure while historical locate and borrow history remain pending.
-        </p>
-      </div>
-
-      {/* Exhibit 6: Long vs Short Breakdown Table */}
-      <EditorialExhibit
-        title="Long vs. short directional breakdown"
+      {/* Exhibit 7: Long vs Short Breakdown Table */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch5_long_short')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch5_long_short"
+          title="Long vs. short directional breakdown"
         subtitle="Realized trade attribution split by position side."
       >
         <div className="overflow-x-auto">
@@ -2204,20 +2242,22 @@ export function Chapter5Trade({
             </tbody>
           </table>
         </div>
-      </EditorialExhibit>
-
-      {/* Bridging Prose → Exhibit 7: Full Executed Trade Ledger */}
-      <div className="er-prose">
-        <p>
-          Summaries can hide single-trade outliers. Every executed fill is audited below in a
-          searchable, sortable blotter, and the entire ledger exports directly to RFC 4180 CSV with
-          spreadsheet formula-injection guards for offline inspection.
-        </p>
+        </EditorialExhibit>
+        {navSlot('ch5_long_short') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch5_long_short')!.reading}
+            crossReference={navSlot('ch5_long_short')!.cross_reference}
+            collateralLinks={navSlot('ch5_long_short')!.collateralLinks}
+          />
+        )}
       </div>
 
-      {/* Exhibit 7: Full Paginated, Searchable, Sortable Executed Trade Ledger */}
-      <EditorialExhibit
-        title="Executed trade ledger"
+      {/* Exhibit 8: Full Paginated, Searchable, Sortable Executed Trade Ledger */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch5_trade_ledger')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch5_trade_ledger"
+          title="Executed trade ledger"
         subtitle={`${filteredSortedLedger.length} matching trades (25 per page) · click any column header to sort.`}
         actions={
           <button
@@ -2459,7 +2499,22 @@ export function Chapter5Trade({
             </div>
           )}
         </div>
-      </EditorialExhibit>
+        </EditorialExhibit>
+        {navSlot('ch5_trade_ledger') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch5_trade_ledger')!.reading}
+            crossReference={navSlot('ch5_trade_ledger')!.cross_reference}
+            collateralLinks={navSlot('ch5_trade_ledger')!.collateralLinks}
+          />
+        )}
+      </div>
+
+      {/* Chapter 5 Synthesis */}
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer */}
       <AppendixDrawer

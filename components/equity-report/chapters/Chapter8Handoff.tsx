@@ -21,14 +21,20 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
   type StatusTone,
 } from '@/components/equity-report/EditorialPrimitives';
 import { useDiffParent } from '@/hooks/useEquityReport';
@@ -207,6 +213,10 @@ export function Chapter8Handoff({
     }
     return availablePeers[0];
   }, [availablePeers, selectedPeerId]);
+
+  const narrative = useChapterNarrative(8, bundle, availablePeers);
+  const navSlot = (id: string) => narrative.exhibits[id];
+  const frontierTip = useFloatingTooltip();
 
   // Fixture peer ordering: keep Donchian as baseline when paired with it, else active peer as baseline
   const peerPair = useMemo(() => {
@@ -608,19 +618,13 @@ export function Chapter8Handoff({
         {isEvidence && <p className="text-xs text-text-3">{legacyNarrative}</p>}
       </ChapterMasthead>
 
-      {/* Bridging Prose → Exhibit 1: Peer Comparison, Efficient Frontier & Profit Lorenz */}
-      <div className="er-prose">
-        <p>
-          Before reading pairwise bootstrap deltas, place the candidate on the risk-return plane
-          beside its peer and inspect how evenly profits are distributed across winning trades. A
-          strategy with a steep Lorenz curve (high Gini) depends on a handful of lucky wins even if
-          its headline Sharpe looks competitive.
-        </p>
-      </div>
-
       {/* Exhibit 1: Strategy Comparison Table + Risk-Return Frontier + Lorenz Curve */}
-      <EditorialExhibit
-        title="Strategy comparison, risk-return frontier & trade profit concentration"
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch8_frontier_lorenz')?.setup ?? ''} />
+
+        <EditorialExhibit
+          id="er-exhibit-ch8_frontier_lorenz"
+          title="Strategy comparison, risk-return frontier & trade profit concentration"
         subtitle="Annualized return vs. volatility against constant-Sharpe isolines, paired with the winning-trade Lorenz curve and Gini coefficient."
         footnote={
           <>
@@ -654,8 +658,28 @@ export function Chapter8Handoff({
                   const isSelectedPeer =
                     !isActive && activePeerBundle?.summary.strategy_id === pt.strategyId;
                   const isPareto = frontier.paretoFrontierIds.includes(pt.strategyId);
+                  const rowContext = isPareto
+                    ? 'On the Pareto efficient frontier: no peer delivers higher return at lower volatility.'
+                    : 'Dominated on risk-return: at least one peer delivers higher return with less volatility.';
                   return (
-                    <tr key={pt.strategyId} className={isActive ? 'bg-bg-2 font-medium' : undefined}>
+                    <tr
+                      key={pt.strategyId}
+                      className={`${isActive ? 'bg-bg-2 font-medium' : 'hover:bg-bg-2/60'} transition-colors`}
+                      onMouseEnter={(e) =>
+                        frontierTip.showTooltip(e, {
+                          title: `${pt.label}${isActive ? ' (Active)' : isSelectedPeer ? ' (MBB Peer)' : ''}`,
+                          rows: [
+                            { label: 'Ann. Return', value: pt.annReturnPct != null ? fmtPct(pt.annReturnPct, 2) : '—' },
+                            { label: 'Ann. Volatility', value: pt.annVolPct != null ? `${pt.annVolPct.toFixed(2)}%` : '—' },
+                            { label: 'Sharpe / DSR', value: `${fmtNum(pt.sharpe, 2)} / ${fmtNum(pt.dsr, 3)}` },
+                            { label: 'Max DD / Gini', value: `${pt.maxDdPct != null ? `−${pt.maxDdPct.toFixed(2)}%` : '—'} · Gini ${pt.gini != null ? pt.gini.toFixed(2) : '—'}` },
+                          ],
+                          context: rowContext,
+                        })
+                      }
+                      onMouseMove={(e) => frontierTip.moveTooltip(e)}
+                      onMouseLeave={() => frontierTip.hideTooltip()}
+                    >
                       <td className="py-2.5 pr-3 font-sans text-text">
                         <span className="font-medium">{pt.label}</span>
                         {isActive && (
@@ -786,21 +810,28 @@ export function Chapter8Handoff({
                       })}
                       <Tooltip
                         cursor={{ strokeDasharray: '3 3' }}
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          fontSize: 11,
-                          fontFamily: 'var(--f-mono)',
-                        }}
-                        formatter={(_val: unknown, _name: string, item) => {
-                          const pt = item?.payload as
-                            | (typeof frontierPlotPoints)[number]
-                            | undefined;
-                          if (!pt) return ['—', 'Strategy'];
-                          return [
-                            `Ret ${fmtPct(pt.retPct, 2)} · Vol ${pt.volPct.toFixed(2)}% · SR ${fmtNum(pt.sharpe, 2)}`,
-                            pt.label,
-                          ];
+                        content={({ active, payload }) => {
+                          if (!active || !payload || payload.length === 0) return null;
+                          const pt = payload[0]?.payload as (typeof frontierPlotPoints)[number] | undefined;
+                          if (!pt) return null;
+                          return (
+                            <div className="er-chart-tip max-w-[260px]">
+                              <div className="er-chart-tip-title">{pt.label}</div>
+                              <div className="er-chart-tip-row">
+                                <span>Ann. Return / Vol</span>
+                                <span>{fmtPct(pt.retPct, 2)} / {pt.volPct.toFixed(2)}%</span>
+                              </div>
+                              <div className="er-chart-tip-row">
+                                <span>Sharpe / Max DD</span>
+                                <span>{fmtNum(pt.sharpe, 2)} / {pt.maxDdPct != null ? `−${pt.maxDdPct.toFixed(2)}%` : '—'}</span>
+                              </div>
+                              <div className="er-chart-tip-ctx">
+                                {pt.isPareto
+                                  ? 'Pareto efficient: optimal return-per-unit volatility among loaded candidates.'
+                                  : 'Inside the frontier: another strategy achieves stronger return per unit risk.'}
+                              </div>
+                            </div>
+                          );
                         }}
                       />
                       <Scatter
@@ -885,21 +916,33 @@ export function Chapter8Handoff({
                         }}
                       />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          fontSize: 11,
-                          fontFamily: 'var(--f-mono)',
+                        content={({ active, payload }) => {
+                          if (!active || !payload || payload.length === 0) return null;
+                          const row = payload[0]?.payload as (typeof lorenzChartData)[number] | undefined;
+                          if (!row) return null;
+                          return (
+                            <div className="er-chart-tip max-w-[260px]">
+                              <div className="er-chart-tip-title">Bottom {row.tradePct}% of winning trades</div>
+                              <div className="er-chart-tip-row">
+                                <span>{bundle.summary.strategy_name ?? bundle.summary.strategy_id}</span>
+                                <span>{row.activePct != null ? `${row.activePct.toFixed(1)}% of wins` : '—'}</span>
+                              </div>
+                              {row.peerPct != null && (
+                                <div className="er-chart-tip-row">
+                                  <span>{activePeerBundle?.summary.strategy_name ?? 'Peer'}</span>
+                                  <span>{row.peerPct.toFixed(1)}% of wins</span>
+                                </div>
+                              )}
+                              <div className="er-chart-tip-row">
+                                <span>Uniform Equality</span>
+                                <span>{row.equalityPct}%</span>
+                              </div>
+                              <div className="er-chart-tip-ctx">
+                                Wider sag below the 45° equality line signals heavier reliance on a few breakout winners.
+                              </div>
+                            </div>
+                          );
                         }}
-                        labelFormatter={(v) => `Bottom ${v}% of winning trades`}
-                        formatter={(val: number, name: string) => [
-                          `${val.toFixed(1)}% of total wins`,
-                          name === 'equalityPct'
-                            ? 'Uniform Equality'
-                            : name === 'activePct'
-                              ? (bundle.summary.strategy_name ?? bundle.summary.strategy_id)
-                              : (activePeerBundle?.summary.strategy_name ?? 'Peer'),
-                        ]}
                       />
                       <Line
                         type="linear"
@@ -939,19 +982,14 @@ export function Chapter8Handoff({
             </div>
           </div>
         </div>
-      </EditorialExhibit>
-
-      {/* Bridging Prose → Exhibit 2: Paired Moving-Block Bootstrap Diff */}
-      <div className="er-prose">
-        <p>
-          Point differences in Sharpe can vanish once overlapping calendar risk is removed. Below,
-          a paired moving-block bootstrap (block length{' '}
-          <span className="font-mono text-text">L = 12</span>,{' '}
-          <span className="font-mono text-text">B = 2,000</span> replicates, deterministic seed{' '}
-          <span className="font-mono text-text">413</span>) resamples identical dates across both
-          equity curves, separating aligned OOS Sharpe from Mean CPCV Path Sharpe and auditing
-          every trade delta and gate flip.
-        </p>
+        </EditorialExhibit>
+        {navSlot('ch8_frontier_lorenz') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch8_frontier_lorenz')!.reading}
+            crossReference={navSlot('ch8_frontier_lorenz')!.cross_reference}
+            collateralLinks={navSlot('ch8_frontier_lorenz')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibit 2: Paired Moving-Block Bootstrap Peer Diff */}
@@ -963,6 +1001,7 @@ export function Chapter8Handoff({
         </div>
       ) : isNoParent404 ? (
         <EditorialExhibit
+          id="er-exhibit-ch8_metric_deltas"
           title="No parent run"
           actions={<StatusWord tone="muted">HTTP 404</StatusWord>}
         >
@@ -983,6 +1022,7 @@ export function Chapter8Handoff({
         </EditorialExhibit>
       ) : isLive && diffParentQuery.isError ? (
         <EditorialExhibit
+          id="er-exhibit-ch8_metric_deltas"
           title="Unable to load parent diff packet"
           actions={<StatusWord tone="bad">Request failed</StatusWord>}
         >
@@ -993,7 +1033,10 @@ export function Chapter8Handoff({
           </p>
         </EditorialExhibit>
       ) : !packet ? (
-        <EditorialExhibit title="No comparison packet loaded">
+        <EditorialExhibit
+          id="er-exhibit-ch8_metric_deltas"
+          title="No comparison packet loaded"
+        >
           <p className="text-xs leading-relaxed text-text-2">
             Provide a peer bundle in Fixture Preview mode or link a parent job in Live API mode to
             inspect metric deltas, trade diffs, and gate flips.
@@ -1002,8 +1045,11 @@ export function Chapter8Handoff({
       ) : (
         <div className="space-y-8">
           {/* Metric Deltas Table + Paired Comparison Chart */}
-          <EditorialExhibit
-            title="Metric deltas — aligned OOS bootstrap versus mean CPCV paths"
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch8_metric_deltas')?.setup ?? ''} />
+            <EditorialExhibit
+              id="er-exhibit-ch8_metric_deltas"
+              title="Metric deltas — aligned OOS bootstrap versus mean CPCV paths"
             subtitle="OOS Aligned Sharpe (MBB 95% CI) and Mean CPCV Path Sharpe (point delta) are reported as two separate rows and never merged."
             actions={
               <>
@@ -1272,13 +1318,23 @@ export function Chapter8Handoff({
                 </p>
               </div>
             </div>
-          </EditorialExhibit>
+            </EditorialExhibit>
+            {navSlot('ch8_metric_deltas') && (
+              <ExhibitNarrativeReading
+                reading={navSlot('ch8_metric_deltas')!.reading}
+                crossReference={navSlot('ch8_metric_deltas')!.cross_reference}
+                collateralLinks={navSlot('ch8_metric_deltas')!.collateralLinks}
+              />
+            )}
+          </div>
 
           {/* Matched Trade Diff & Gate Flips Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <EditorialExhibit
-              className="lg:col-span-6"
-              title="Matched trade diff summary"
+            <div className="lg:col-span-6 space-y-4">
+              <ExhibitNarrativeSetup text={navSlot('ch8_trade_diff')?.setup ?? ''} />
+              <EditorialExhibit
+                id="er-exhibit-ch8_trade_diff"
+                title="Matched trade diff summary"
               subtitle="Matched on (ticker, side, entry_date); nullable legacy fields render “—” explicitly."
             >
               <div>
@@ -1335,11 +1391,21 @@ export function Chapter8Handoff({
                   </span>
                 </div>
               </div>
-            </EditorialExhibit>
+              </EditorialExhibit>
+              {navSlot('ch8_trade_diff') && (
+                <ExhibitNarrativeReading
+                  reading={navSlot('ch8_trade_diff')!.reading}
+                  crossReference={navSlot('ch8_trade_diff')!.cross_reference}
+                  collateralLinks={navSlot('ch8_trade_diff')!.collateralLinks}
+                />
+              )}
+            </div>
 
-            <EditorialExhibit
-              className="lg:col-span-6"
-              title="Gate flips & parameter differences"
+            <div className="lg:col-span-6 space-y-4">
+              <ExhibitNarrativeSetup text={navSlot('ch8_gate_flips')?.setup ?? ''} />
+              <EditorialExhibit
+                id="er-exhibit-ch8_gate_flips"
+                title="Gate flips & parameter differences"
               subtitle={`${flippedGates.length} check${flippedGates.length === 1 ? '' : 's'} flipped; ${unchangedGateCount} unchanged. Full ${passportDiffEntries.length}-field passport diff in Technical Appendix.`}
             >
               <div className="space-y-4">
@@ -1413,23 +1479,25 @@ export function Chapter8Handoff({
                   </div>
                 )}
               </div>
-            </EditorialExhibit>
+              </EditorialExhibit>
+              {navSlot('ch8_gate_flips') && (
+                <ExhibitNarrativeReading
+                  reading={navSlot('ch8_gate_flips')!.reading}
+                  crossReference={navSlot('ch8_gate_flips')!.cross_reference}
+                  collateralLinks={navSlot('ch8_gate_flips')!.collateralLinks}
+                />
+              )}
+            </div>
           </div>
         </div>
       )}
 
-      {/* Bridging Prose → Exhibit 3: Paper-Soak Cutover Gate & Lineage Rail */}
-      <div className="er-prose">
-        <p>
-          Signing a strategy passport is an operational commitment, not a ceremonial click. Before
-          live routing can unlock, every promotion gate must clear independently of backtest
-          evidence checks, and the paper-soak leg-2 replay must confirm execution parity.
-        </p>
-      </div>
-
-      {/* Exhibit 3: Paper-Soak Cutover Gate, Plain-English Dollar Loss Statement & 9-Gate Grid */}
-      <EditorialExhibit
-        title={V8_RELABELS.gatesSeparation}
+      {/* Exhibit 5: Paper-Soak Cutover Gate, Plain-English Dollar Loss Statement & 9-Gate Grid */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch8_governance_handoff')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch8_governance_handoff"
+          title={V8_RELABELS.gatesSeparation}
         subtitle="Paper-soak readiness checklist, dollar risk statement at active capital, promotion gates, and auditable exports."
         actions={
           <>
@@ -1640,7 +1708,24 @@ export function Chapter8Handoff({
             )}
           </div>
         </div>
-      </EditorialExhibit>
+        </EditorialExhibit>
+        {navSlot('ch8_governance_handoff') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch8_governance_handoff')!.reading}
+            crossReference={navSlot('ch8_governance_handoff')!.cross_reference}
+            collateralLinks={navSlot('ch8_governance_handoff')!.collateralLinks}
+          />
+        )}
+      </div>
+
+      {/* Chapter 8 Synthesis */}
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
+
+      <EditorialHoverTooltip tooltip={frontierTip.tooltip} />
 
       {/* Layer 3: Technical Appendix Drawer (Full Passport Diff, UUID Lineage, Schema & Security Notes) */}
       <AppendixDrawer

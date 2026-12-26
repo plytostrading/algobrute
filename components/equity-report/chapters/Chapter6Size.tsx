@@ -16,13 +16,17 @@ import { Slider } from '@/components/ui/slider';
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
 import { Surface3DCanvas } from '@/components/equity-report/charts/Surface3DCanvas';
@@ -125,6 +129,8 @@ export function Chapter6Size({
 }: Chapter6SizeProps) {
   const { scenario, setScenario, evidenceMode } = useEquityReportScenario();
   const isEvidence = viewMode === 'evidence' || evidenceMode;
+  const narrative = useChapterNarrative(6, bundle);
+  const navSlot = (id: string) => narrative.exhibits[id];
 
   const [capitalIdx, setCapitalIdx] = useState<number>(() =>
     findCapitalIndex(scenario.capitalUsd),
@@ -856,9 +862,12 @@ export function Chapter6Size({
             </div>
           </div>
 
-          {/* Exhibit 2: Square-Root Impact Capital Scaling Curve */}
-          <EditorialExhibit
-            title="Capital scaling curve: projected net P&L and square-root impact"
+          {/* Exhibit 1: Square-Root Impact Capital Scaling Curve */}
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch6_capital_curve')?.setup ?? ''} />
+            <EditorialExhibit
+              id="er-exhibit-ch6_capital_curve"
+              title="Capital scaling curve: projected net P&L and square-root impact"
             subtitle="Modeled (square-root bps / s^1.5 $ impact — not 2000 linear Almgren–Chriss)."
             actions={
               <>
@@ -1148,27 +1157,24 @@ export function Chapter6Size({
                 </span>
               </div>
             </div>
-          </EditorialExhibit>
+            </EditorialExhibit>
+            {navSlot('ch6_capital_curve') && (
+              <ExhibitNarrativeReading
+                reading={navSlot('ch6_capital_curve')!.reading}
+                crossReference={navSlot('ch6_capital_curve')!.cross_reference}
+                collateralLinks={navSlot('ch6_capital_curve')!.collateralLinks}
+              />
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Bridging Prose → Exhibit 3: Wilson Lower-Bound Kelly Conservatism */}
-      <div className="er-prose">
-        <p>
-          Textbook Kelly sizing assumes you know the true win rate and{' '}
-          <GlossaryTerm
-            termKey="payoff_ratio"
-            liveValue={p ? `${p.backtest_payoff_ratio.toFixed(2)}×` : '—'}
-          />{' '}
-          with certainty. Replacing the point-estimate win rate with the bottom of its 95%{' '}
-          <GlossaryTerm termKey="wilson_ci" /> shows how rapidly optimal size collapses once
-          estimation error is priced in.
-        </p>
-      </div>
-
-      {/* Exhibit 3: Wilson Lower-Bound Kelly & Point-Estimate Capacity */}
-      <EditorialExhibit
-        title="Point-estimate capacity versus uncertainty-adjusted Kelly sizing"
+      {/* Exhibit 2: Wilson Lower-Bound Kelly & Point-Estimate Capacity */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch6_capacity_kelly')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch6_capacity_kelly"
+          title="Point-estimate capacity versus uncertainty-adjusted Kelly sizing"
         subtitle="Capacity & Kelly diagnostics under square-root impact and Wilson lower-bound conservatism."
         actions={
           <LensLink
@@ -1280,22 +1286,22 @@ export function Chapter6Size({
             </table>
           </div>
         </div>
-      </EditorialExhibit>
-
-      {/* Bridging Prose → Exhibit 4: Market-Shock Breaking Point Curve */}
-      <div className="er-prose">
-        <p>
-          Slippage rarely spikes in isolation: when spreads widen during a selloff, losing trades
-          typically hurt more at the same time. Sweeping both execution costs and adverse-volatility
-          losses from <span className="font-mono text-text">1.0×</span> to{' '}
-          <span className="font-mono text-text">3.0×</span> locates the exact multiplier where this
-          strategy’s net edge crosses zero.
-        </p>
+        </EditorialExhibit>
+        {navSlot('ch6_capacity_kelly') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch6_capacity_kelly')!.reading}
+            crossReference={navSlot('ch6_capacity_kelly')!.cross_reference}
+            collateralLinks={navSlot('ch6_capacity_kelly')!.collateralLinks}
+          />
+        )}
       </div>
 
-      {/* Exhibit 4: Market-Shock Breaking Point Curve */}
-      <EditorialExhibit
-        title="Market-shock breaking point (1.0×–3.0× cost & adverse-volatility stress)"
+      {/* Exhibit 3: Market-Shock Breaking Point Curve */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch6_shock_breaking')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch6_shock_breaking"
+          title="Market-shock breaking point (1.0×–3.0× cost & adverse-volatility stress)"
         subtitle="Sweeps cost-only stress versus combined cost + losing-trade severity amplification at the $100K tested baseline."
         actions={
           <ToggleTextButton
@@ -1506,22 +1512,22 @@ export function Chapter6Size({
             </div>
           )}
         </div>
-      </EditorialExhibit>
-
-      {/* Bridging Prose → Exhibit 5: 3D Risk Cushion Surface */}
-      <div className="er-prose">
-        <p>
-          Scaling position size down buys survival headroom when market shocks arrive. The 3D
-          cushion surface maps every combination of position scale (
-          <span className="font-mono text-text">0.2×–1.0×</span>) against shock severity (
-          <span className="font-mono text-text">1.0×–3.0×</span>) so you can inspect the trade-off
-          between maximum drawdown containment and compounded net return.
-        </p>
+        </EditorialExhibit>
+        {navSlot('ch6_shock_breaking') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch6_shock_breaking')!.reading}
+            crossReference={navSlot('ch6_shock_breaking')!.cross_reference}
+            collateralLinks={navSlot('ch6_shock_breaking')!.collateralLinks}
+          />
+        )}
       </div>
 
-      {/* Exhibit 5: 3D Risk Cushion Surface (Surface3DCanvas) */}
-      <EditorialExhibit
-        title="3D risk cushion surface (position scale × shock severity)"
+      {/* Exhibit 4: 3D Risk Cushion Surface (Surface3DCanvas) */}
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={navSlot('ch6_risk_cushion')?.setup ?? ''} />
+        <EditorialExhibit
+          id="er-exhibit-ch6_risk_cushion"
+          title="3D risk cushion surface (position scale × shock severity)"
         subtitle={
           surfaceMetric === 'max_dd'
             ? 'Showing modeled Max Drawdown (%) across position_scale (0.2×–1.0×) × shock_mult (1.0×–3.0×). Lower height is safer.'
@@ -1621,7 +1627,22 @@ export function Chapter6Size({
             />
           </div>
         )}
-      </EditorialExhibit>
+        </EditorialExhibit>
+        {navSlot('ch6_risk_cushion') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch6_risk_cushion')!.reading}
+            crossReference={navSlot('ch6_risk_cushion')!.cross_reference}
+            collateralLinks={navSlot('ch6_risk_cushion')!.collateralLinks}
+          />
+        )}
+      </div>
+
+      {/* Chapter 6 Synthesis */}
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer */}
       <AppendixDrawer

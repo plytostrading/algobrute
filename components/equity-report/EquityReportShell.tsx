@@ -482,13 +482,49 @@ export function EquityReportShell({
     setActiveDeltaPacket(null);
   };
 
-  const selectChapter = (chapter: ReportChapterId) => {
-    setActiveDynamicSectionId(null);
-    if (chapter !== activeChapter) {
-      clearReactiveState();
-      setActiveChapter(chapter);
-    }
-  };
+  const pendingAnchorRef = useRef<string | null>(null);
+
+  const selectChapter = useCallback(
+    (chapter: ReportChapterId) => {
+      setActiveDynamicSectionId(null);
+      if (chapter !== activeChapter) {
+        clearReactiveState();
+        setActiveChapter(chapter);
+      }
+    },
+    [activeChapter],
+  );
+
+  const navigateToCollateral = useCallback(
+    (targetChapter: ReportChapterId, targetAnchor?: string) => {
+      setActiveDynamicSectionId(null);
+      if (targetAnchor) {
+        pendingAnchorRef.current = targetAnchor;
+      }
+      if (targetChapter !== activeChapter) {
+        clearReactiveState();
+        setActiveChapter(targetChapter);
+      } else if (targetAnchor && typeof document !== 'undefined') {
+        const el = document.getElementById(`er-exhibit-${targetAnchor}`);
+        el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        pendingAnchorRef.current = null;
+      }
+    },
+    [activeChapter],
+  );
+
+  useEffect(() => {
+    const anchor = pendingAnchorRef.current;
+    if (!anchor || typeof document === 'undefined') return;
+    const raf = window.requestAnimationFrame(() => {
+      const el = document.getElementById(`er-exhibit-${anchor}`);
+      if (el) {
+        el.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }
+      pendingAnchorRef.current = null;
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeChapter]);
 
   const selectSource = (pref: 'live' | 'fixture') => {
     clearReactiveState();
@@ -531,8 +567,9 @@ export function EquityReportShell({
       setScenario,
       resetScenario,
       evidenceMode: viewMode === 'evidence',
+      navigateToCollateral,
     }),
-    [scenario, defaultTrialsN, setScenario, resetScenario, viewMode],
+    [scenario, defaultTrialsN, setScenario, resetScenario, viewMode, navigateToCollateral],
   );
 
   const jitSectionsRef = useRef<JitReportSectionSpec[]>(jitSections);

@@ -21,14 +21,21 @@ import {
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
+  type FloatingTooltipContent,
   type ScenarioRegimeFilter,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
@@ -164,6 +171,9 @@ export function Chapter1Take({
   onInspectLens,
 }: Chapter1TakeProps) {
   const { scenario, defaultTrialsN } = useEquityReportScenario();
+  const narrative = useChapterNarrative(1, bundle);
+  const navSlot = (id: string) => narrative.exhibits[id];
+  const kpiTip = useFloatingTooltip();
   const [heroZoom, setHeroZoom] = useState<HeroZoom>('ALL');
   const [heroUnit, setHeroUnit] = useState<UnitMode>('pct');
   const [heroAxisMode, setHeroAxisMode] = useState<HeroAxisMode>('same');
@@ -777,17 +787,10 @@ export function Chapter1Take({
 
       {/* Exhibit 1: Hero Growth of Capital + Benchmark + Underwater Drawdown Strip */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Before looking at averages, inspect the path itself. The upper chart traces compounded
-            growth of{' '}
-            <LiveNum flashKey={capitalUsd}>{fmtCompactUsd(capitalUsd)}</LiveNum> alongside unlevered{' '}
-            {bundle.summary.ticker} across market stress regimes; the lower underwater strip shows
-            how deep and how long each drawdown lasted before returning to a fresh high.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={navSlot('ch1_equity_drawdown')?.setup ?? ''} />
 
         <EditorialExhibit
+          id="er-exhibit-ch1_equity_drawdown"
           title="Growth of Capital, Underlying Benchmark & Underwater Drawdown"
           subtitle={`Synced daily equity trajectory (${bundle.dailyReturns?.length ? 'daily_returns.json' : 'CPCV mean curve'}) shaded by 4-state stress regimes.`}
           actions={
@@ -1112,19 +1115,21 @@ export function Chapter1Take({
             </div>
           )}
         </EditorialExhibit>
+        {navSlot('ch1_equity_drawdown') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch1_equity_drawdown')!.reading}
+            crossReference={navSlot('ch1_equity_drawdown')!.cross_reference}
+            collateralLinks={navSlot('ch1_equity_drawdown')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibit 2: Visual Gate Clearance Dumbbell */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            How close is this candidate to passing our discovery bar? Below, all ten discovery
-            statistical evidence checks are sorted tightest-first: bars extending left of the center
-            threshold line show active shortfalls, while bars extending right show clearance margin.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={navSlot('ch1_gate_clearance')?.setup ?? ''} />
 
         <EditorialExhibit
+          id="er-exhibit-ch1_gate_clearance"
           title="Discovery Evidence Gate Clearance"
           subtitle="Sorted tightest-first relative to each check's promotion threshold; full 19-row governance table lives in the Technical Appendix below."
           actions={
@@ -1208,19 +1213,21 @@ export function Chapter1Take({
             </div>
           </div>
         </EditorialExhibit>
+        {navSlot('ch1_gate_clearance') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch1_gate_clearance')!.reading}
+            crossReference={navSlot('ch1_gate_clearance')!.cross_reference}
+            collateralLinks={navSlot('ch1_gate_clearance')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibit 3: Full 10-KPI Risk-Adjusted Scorecard */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            A single Sharpe ratio compresses upside bursts, downside tail shocks, and equity-market
-            beta into one number. The ten-metric scorecard below unpacks how returns are earned
-            across daily volatility, downside-only risk, trade expectancy, and market correlation.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={navSlot('ch1_risk_scorecard')?.setup ?? ''} />
 
         <EditorialExhibit
+          id="er-exhibit-ch1_risk_scorecard"
           title="10-KPI Risk-Adjusted Scorecard"
           subtitle="Computed deterministically from daily OOS returns, aligned benchmark closes, and realized closed trades."
         >
@@ -1237,6 +1244,18 @@ export function Chapter1Take({
                     ? 'bad'
                     : 'neutral'
               }
+              tipPayload={{
+                title: 'Annualized Sharpe Ratio',
+                rows: [
+                  { label: 'Daily OOS Sharpe', value: fmtNum(scorecard.sharpe, 2) },
+                  { label: 'CPCV Mean Sharpe', value: p ? p.sharpe_mean.toFixed(2) : '—' },
+                  { label: 'Daily Sessions', value: `${scorecard.nDays}` },
+                ],
+                context: 'Excess return earned per unit of total daily volatility; above 1.0 signals strong risk efficiency.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Sortino"
@@ -1244,6 +1263,17 @@ export function Chapter1Take({
               value={fmtNum(scorecard.sortino, 2)}
               sub="Downside-only vol"
               tone={scorecard.sortino != null && scorecard.sortino >= 1.5 ? 'good' : 'neutral'}
+              tipPayload={{
+                title: 'Sortino Ratio',
+                rows: [
+                  { label: 'Sortino', value: fmtNum(scorecard.sortino, 2) },
+                  { label: 'Sharpe Baseline', value: fmtNum(scorecard.sharpe, 2) },
+                ],
+                context: 'Penalizes only negative daily sessions so upside breakout bursts are never treated as risk.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Calmar"
@@ -1251,6 +1281,18 @@ export function Chapter1Take({
               value={fmtNum(scorecard.calmar, 2)}
               sub={`CAGR ${fmtPct(scorecard.cagrPct, 1)} / DD ${scorecard.maxDdPct != null ? `${scorecard.maxDdPct.toFixed(1)}%` : '—'}`}
               tone={scorecard.calmar != null && scorecard.calmar >= 1 ? 'good' : 'neutral'}
+              tipPayload={{
+                title: 'Calmar Ratio (CAGR / Max DD)',
+                rows: [
+                  { label: 'Calmar', value: fmtNum(scorecard.calmar, 2) },
+                  { label: 'CAGR', value: fmtPct(scorecard.cagrPct, 2) },
+                  { label: 'Max Drawdown', value: scorecard.maxDdPct != null ? `-${scorecard.maxDdPct.toFixed(2)}%` : '—' },
+                ],
+                context: 'Measures annual compounding earned per percent of worst peak-to-trough pain.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Omega"
@@ -1258,6 +1300,17 @@ export function Chapter1Take({
               value={fmtNum(scorecard.omega, 2)}
               sub="Gain / loss mass (>1.0)"
               tone={scorecard.omega != null && scorecard.omega > 1.05 ? 'good' : 'neutral'}
+              tipPayload={{
+                title: 'Omega Ratio (Threshold = 0%)',
+                rows: [
+                  { label: 'Omega Ratio', value: fmtNum(scorecard.omega, 2) },
+                  { label: 'Daily Sessions', value: `${scorecard.nDays}` },
+                ],
+                context: 'Probability-weighted sum of positive daily gains divided by negative daily losses (above 1.0 favors gains).',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Profit Factor"
@@ -1271,6 +1324,17 @@ export function Chapter1Take({
                     ? 'bad'
                     : 'neutral'
               }
+              tipPayload={{
+                title: 'Trade Profit Factor',
+                rows: [
+                  { label: 'Profit Factor', value: scorecard.profitFactor != null ? `${scorecard.profitFactor.toFixed(2)}×` : '—' },
+                  { label: 'Closed Trades', value: `${scorecard.nTrades}` },
+                ],
+                context: 'Dollars earned on winning trades per dollar lost on losing trades; above 1.5 gives healthy cost cushion.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Expectancy"
@@ -1284,12 +1348,35 @@ export function Chapter1Take({
                     ? 'bad'
                     : 'neutral'
               }
+              tipPayload={{
+                title: 'Per-Trade Net Expectancy',
+                rows: [
+                  { label: 'Mean Net Return', value: fmtPct(scorecard.expectancyPct, 2) },
+                  { label: 'Net P&L (Scaled)', value: fmtUsd(scaledNetPnlUsd, true) },
+                ],
+                context: 'Average percentage return realized per closed trade after Tier 0–2 execution friction.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Payoff Ratio"
               termKey="payoff_ratio"
               value={scorecard.payoffRatio != null ? `${scorecard.payoffRatio.toFixed(2)}×` : '—'}
               sub={`Win ${fmtPct(scorecard.avgWinPct, 2)} / Loss ${fmtPct(scorecard.avgLossPct, 2)}`}
+              tipPayload={{
+                title: 'Average Win / Average Loss Ratio',
+                rows: [
+                  { label: 'Payoff Ratio', value: scorecard.payoffRatio != null ? `${scorecard.payoffRatio.toFixed(2)}×` : '—' },
+                  { label: 'Avg Winner', value: fmtPct(scorecard.avgWinPct, 2) },
+                  { label: 'Avg Loser', value: fmtPct(scorecard.avgLossPct, 2) },
+                ],
+                context: 'Size of the average winning fill divided by the average losing fill; asymmetric payoffs offset lower hit rates.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Win Rate"
@@ -1298,6 +1385,17 @@ export function Chapter1Take({
                 scorecard.winRate != null ? fmtPct(scorecard.winRate * 100, 1, false) : '—'
               }
               sub={`${scorecard.nTrades} closed trades`}
+              tipPayload={{
+                title: 'Closed-Trade Win Rate',
+                rows: [
+                  { label: 'Win Rate', value: scorecard.winRate != null ? fmtPct(scorecard.winRate * 100, 1, false) : '—' },
+                  { label: 'Sample Size', value: `${scorecard.nTrades} closed trades` },
+                ],
+                context: 'Share of closed trades finishing strictly positive net of fees; interpret together with Payoff Ratio.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Beta / Alpha / R²"
@@ -1311,37 +1409,60 @@ export function Chapter1Take({
                   ? `R² ${(scorecard.rSquared * 100).toFixed(1)}% vs ${bundle.summary.ticker}`
                   : 'Aligned market OLS'
               }
+              tipPayload={{
+                title: `Market Regression vs. ${bundle.summary.ticker}`,
+                rows: [
+                  { label: 'Market Beta', value: fmtNum(scorecard.beta, 2) },
+                  { label: 'Annualized Alpha', value: fmtPct(scorecard.alphaPct, 2) },
+                  { label: 'Explained Variance (R²)', value: scorecard.rSquared != null ? `${(scorecard.rSquared * 100).toFixed(1)}%` : '—' },
+                ],
+                context: 'Low beta and low R² confirm returns come mostly from selective timing and idle cash rather than market drift.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
             <KpiCell
               label="Max Loss Streak"
               value={`${scorecard.maxLossStreak}`}
               sub={`Longest DD ${scorecard.longestUnderwaterDays}d`}
               tone={scorecard.maxLossStreak >= 6 ? 'warn' : 'neutral'}
+              tipPayload={{
+                title: 'Pain Persistence & Cold Streak',
+                rows: [
+                  { label: 'Max Consecutive Losses', value: `${scorecard.maxLossStreak} trades` },
+                  { label: 'Longest Underwater', value: `${scorecard.longestUnderwaterDays} sessions` },
+                ],
+                context: 'Measures real psychological staying power needed to sit through losing runs without abandoning rules.',
+              }}
+              onShowTip={kpiTip.showTooltip}
+              onMoveTip={kpiTip.moveTooltip}
+              onHideTip={kpiTip.hideTooltip}
             />
           </div>
         </EditorialExhibit>
+        {navSlot('ch1_risk_scorecard') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch1_risk_scorecard')!.reading}
+            crossReference={navSlot('ch1_risk_scorecard')!.cross_reference}
+            collateralLinks={navSlot('ch1_risk_scorecard')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibits 4 & 5: Monthly Return Rhythm Bars + Trade Waterfall Toggle */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Calendar consistency and trade-by-trade sequencing expose whether profits arrive
-            steadily or ride on a handful of bursts. Switch the right-hand exhibit between the
-            chronological cumulative path and the sorted worst-to-best distribution to inspect tail
-            balance directly.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
           {/* Monthly Return Rhythm Bars */}
-          <EditorialExhibit
-            className="xl:col-span-6"
-            title={
-              monthlyUnit === 'usd'
-                ? 'Monthly Return Rhythm (USD)'
-                : 'Monthly Return Rhythm (% of Capital)'
-            }
+          <div className="xl:col-span-6 space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch1_monthly_rhythm')?.setup ?? ''} />
+            <EditorialExhibit
+              id="er-exhibit-ch1_monthly_rhythm"
+              title={
+                monthlyUnit === 'usd'
+                  ? 'Monthly Return Rhythm (USD)'
+                  : 'Monthly Return Rhythm (% of Capital)'
+              }
             subtitle={
               monthlyStats
                 ? `${monthlyStats.positiveMonths}/${monthlyStats.totalMonths} positive months (${monthlyStats.positivePct.toFixed(0)}%) across active closed trades.`
@@ -1436,16 +1557,33 @@ export function Chapter1Take({
                       />
                       <ReferenceLine y={0} stroke="var(--text-2)" />
                       <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          color: 'var(--text)',
-                          fontSize: 11,
+                        content={({ active, payload }) => {
+                          if (!active || !payload || payload.length === 0) return null;
+                          const row = payload[0]?.payload as (typeof monthlyData)[number] | undefined;
+                          if (!row) return null;
+                          return (
+                            <div className="er-chart-tip max-w-[245px]">
+                              <div className="er-chart-tip-title">Exit Month · {row.month}</div>
+                              <div className="er-chart-tip-row">
+                                <span>Net P&amp;L ({fmtCompactUsd(capitalUsd)})</span>
+                                <span>{fmtUsd(row.scaledUsd, true)}</span>
+                              </div>
+                              <div className="er-chart-tip-row">
+                                <span>Monthly Return</span>
+                                <span>{fmtPct(row.returnPct, 2)}</span>
+                              </div>
+                              <div className="er-chart-tip-row">
+                                <span>Closed Trades</span>
+                                <span>{row.tradeCount}</span>
+                              </div>
+                              <div className="er-chart-tip-ctx">
+                                {row.scaledUsd >= 0
+                                  ? 'Net-positive exit month; compare with Ch. 3 stress bands for regime alignment.'
+                                  : 'Drawdown month across closed exits; check whether losses cluster in stressed regimes.'}
+                              </div>
+                            </div>
+                          );
                         }}
-                        formatter={(val: number) => [
-                          monthlyUnit === 'usd' ? fmtUsd(val, true) : fmtPct(val, 2),
-                          monthlyUnit === 'usd' ? 'Net P&L' : 'Return %',
-                        ]}
                       />
                       <Bar
                         dataKey={monthlyUnit === 'usd' ? 'scaledUsd' : 'returnPct'}
@@ -1464,16 +1602,26 @@ export function Chapter1Take({
                 </div>
               </div>
             )}
-          </EditorialExhibit>
+            </EditorialExhibit>
+            {navSlot('ch1_monthly_rhythm') && (
+              <ExhibitNarrativeReading
+                reading={navSlot('ch1_monthly_rhythm')!.reading}
+                crossReference={navSlot('ch1_monthly_rhythm')!.cross_reference}
+                collateralLinks={navSlot('ch1_monthly_rhythm')!.collateralLinks}
+              />
+            )}
+          </div>
 
           {/* Trade Waterfall Toggle: Chronological Cumulative vs Sorted Worst -> Best */}
-          <EditorialExhibit
-            className="xl:col-span-6"
-            title={
-              waterfallMode === 'chronological'
-                ? 'Cumulative Trade P&L Waterfall'
-                : 'Trade P&L Distribution (Sorted Worst → Best)'
-            }
+          <div className="xl:col-span-6 space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch1_trade_waterfall')?.setup ?? ''} />
+            <EditorialExhibit
+              id="er-exhibit-ch1_trade_waterfall"
+              title={
+                waterfallMode === 'chronological'
+                  ? 'Cumulative Trade P&L Waterfall'
+                  : 'Trade P&L Distribution (Sorted Worst → Best)'
+              }
             subtitle={
               waterfallMode === 'chronological'
                 ? 'Sequential edge showing per-trade bars beneath cumulative realized P&L.'
@@ -1689,21 +1837,24 @@ export function Chapter1Take({
                 </div>
               </div>
             )}
-          </EditorialExhibit>
+            </EditorialExhibit>
+            {navSlot('ch1_trade_waterfall') && (
+              <ExhibitNarrativeReading
+                reading={navSlot('ch1_trade_waterfall')!.reading}
+                crossReference={navSlot('ch1_trade_waterfall')!.cross_reference}
+                collateralLinks={navSlot('ch1_trade_waterfall')!.collateralLinks}
+              />
+            )}
+          </div>
         </div>
       </div>
 
       {/* Exhibit 6: Drop-Best-k Bar Chart & Cumulative Pareto Curve + Table */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            An edge that evaporates once you remove its luckiest fills is fragile in live trading,
-            where a single missed fill or market halt can erase years of compounding. The pair below
-            tests both top-k removal and winner-share concentration across all winning trades.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={navSlot('ch1_drop_best_k')?.setup ?? ''} />
 
         <EditorialExhibit
+          id="er-exhibit-ch1_drop_best_k"
           title="Drop-Best-k Fragility Stress & Profit Concentration"
           subtitle="Realized closed-trade sensitivity when top winners are removed, paired with the winning-trade Pareto curve."
           actions={
@@ -1912,19 +2063,21 @@ export function Chapter1Take({
             </div>
           </div>
         </EditorialExhibit>
+        {navSlot('ch1_drop_best_k') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch1_drop_best_k')!.reading}
+            crossReference={navSlot('ch1_drop_best_k')!.cross_reference}
+            collateralLinks={navSlot('ch1_drop_best_k')!.collateralLinks}
+          />
+        )}
       </div>
 
       {/* Exhibit 7: 5-Rung Visual Deployment Ladder */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Every strategy moves up a five-rung capital ladder — from offline discovery through
-            out-of-sample verification, paper shadow soaking, a capped 10% canary sleeve, and full
-            live authorization. No rung can be skipped.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={navSlot('ch1_deployment_ladder')?.setup ?? ''} />
 
         <EditorialExhibit
+          id="er-exhibit-ch1_deployment_ladder"
           title="5-Rung Deployment Ladder"
           subtitle="Current governance posture across research, discovery backtest, paper shadow, canary, and full live capital."
         >
@@ -1958,7 +2111,23 @@ export function Chapter1Take({
             })}
           </ol>
         </EditorialExhibit>
+        {navSlot('ch1_deployment_ladder') && (
+          <ExhibitNarrativeReading
+            reading={navSlot('ch1_deployment_ladder')!.reading}
+            crossReference={navSlot('ch1_deployment_ladder')!.cross_reference}
+            collateralLinks={navSlot('ch1_deployment_ladder')!.collateralLinks}
+          />
+        )}
       </div>
+
+      {/* Chapter 1 Synthesis */}
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
+
+      <EditorialHoverTooltip tooltip={kpiTip.tooltip} />
 
       {/* Layer 3: Technical Appendix Drawer (authoritative 19-row governance table + definitions) */}
       <AppendixDrawer
@@ -2040,12 +2209,20 @@ function KpiCell({
   value,
   sub,
   tone = 'neutral',
+  tipPayload,
+  onShowTip,
+  onMoveTip,
+  onHideTip,
 }: {
   label: string;
   termKey?: string;
   value: string;
   sub: string;
   tone?: 'neutral' | 'good' | 'warn' | 'bad';
+  tipPayload?: FloatingTooltipContent;
+  onShowTip?: (e: React.MouseEvent, payload: FloatingTooltipContent) => void;
+  onMoveTip?: (e: React.MouseEvent) => void;
+  onHideTip?: () => void;
 }) {
   const valColor =
     tone === 'good'
@@ -2057,7 +2234,12 @@ function KpiCell({
           : 'text-text';
 
   return (
-    <div className="bg-surface p-3.5 space-y-1 min-w-0">
+    <div
+      className="bg-surface p-3.5 space-y-1 min-w-0 hover:bg-bg-2/50 transition-colors"
+      onMouseEnter={tipPayload && onShowTip ? (e) => onShowTip(e, tipPayload) : undefined}
+      onMouseMove={tipPayload && onMoveTip ? (e) => onMoveTip(e) : undefined}
+      onMouseLeave={tipPayload && onHideTip ? () => onHideTip() : undefined}
+    >
       <div className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">
         <span className="truncate">{label}</span>
         {termKey && <GlossaryTerm termKey={termKey} iconOnly liveValue={value} />}

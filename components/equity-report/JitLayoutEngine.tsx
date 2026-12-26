@@ -1,6 +1,10 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
+import {
+  EditorialHoverTooltip,
+  useFloatingTooltip,
+} from '@/components/equity-report/EditorialPrimitives';
 import { viridis } from '@/lib/equityReportAnalytics';
 import {
   chapterStarterQuestions,
@@ -92,15 +96,16 @@ function yTicks(lo: number, hi: number, count = 4): number[] {
 // scatter, fan, heatmap — every chart has explicit X/Y axes & hover readout)
 // ---------------------------------------------------------------------------
 
-const SVG_W = 640;
-const SVG_H = 248;
-const PAD = { top: 18, right: 20, bottom: 48, left: 64 };
+const SVG_W = 920;
+const SVG_H = 264;
+const PAD = { top: 20, right: 24, bottom: 50, left: 68 };
 const PLOT_W = SVG_W - PAD.left - PAD.right;
 const PLOT_H = SVG_H - PAD.top - PAD.bottom;
 
 function JitSvgChart({ block }: { block: JitChartBlock }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoverCell, setHoverCell] = useState<{ r: number; c: number } | null>(null);
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
 
   if (block.kind === 'heatmap' && block.heatmap) {
     const { xLabels, yLabels, values } = block.heatmap;
@@ -178,8 +183,29 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                     return (
                       <td
                         key={`${yl}-${xl}`}
-                        onMouseEnter={() => setHoverCell({ r: rIdx, c: cIdx })}
-                        onMouseLeave={() => setHoverCell(null)}
+                        onMouseEnter={(e) => {
+                          setHoverCell({ r: rIdx, c: cIdx });
+                          showTooltip(e, {
+                            title: `${block.yLabel} ${yl} × ${block.xLabel} ${xl}`,
+                            subtitle: block.title,
+                            rows: [
+                              {
+                                label: 'Value',
+                                value:
+                                  val != null && Number.isFinite(val)
+                                    ? `${val.toFixed(2)}${valueSuffix}`
+                                    : '—',
+                              },
+                            ],
+                            context:
+                              'Higher values shade brighter on the Viridis scale (inverted when lower is better).',
+                          });
+                        }}
+                        onMouseMove={(e) => moveTooltip(e)}
+                        onMouseLeave={() => {
+                          setHoverCell(null);
+                          hideTooltip();
+                        }}
                         style={{ backgroundColor: bg, color: textColor }}
                         className={`py-2 px-2 text-center transition-opacity cursor-default ${
                           isHovered ? 'outline outline-1 outline-text' : ''
@@ -196,6 +222,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             </tbody>
           </table>
         </div>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -256,7 +283,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           className="w-full h-auto block select-none"
           role="img"
           aria-label={block.title}
-          onMouseLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => {
+            setHoverIdx(null);
+            hideTooltip();
+          }}
         >
           {ticks.map((t, idx) => {
             const py = yToSvg(t);
@@ -272,10 +302,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={PAD.left - 8}
-                  y={py + 3}
+                  y={py + 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="var(--f-mono)"
                 >
                   {formatAxisNum(t, block.unit)}
@@ -301,7 +331,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                   y={py - 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="9.5"
+                  fontSize="10.5"
                   fontFamily="var(--f-mono)"
                 >
                   {ref.label}
@@ -320,7 +350,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 d={d}
                 fill="none"
                 stroke={s.color}
-                strokeWidth={s.dashed ? 1.5 : 2}
+                strokeWidth={s.dashed ? 1.4 : 1.65}
                 strokeDasharray={s.dashed ? '4 3' : undefined}
               />
             );
@@ -334,6 +364,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 y1={PAD.top}
                 y2={PAD.top + PLOT_H}
                 stroke="var(--hairline-strong)"
+                strokeDasharray="2 2"
               />
               {series.map((s) => {
                 const pt = s.points[activeIdx];
@@ -365,10 +396,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             <text
               key={idx}
               x={xToSvg(idx)}
-              y={PAD.top + PLOT_H + 16}
+              y={PAD.top + PLOT_H + 17}
               textAnchor={idx === 0 ? 'start' : idx === nPts - 1 ? 'end' : 'middle'}
               fill="var(--text-3)"
-              fontSize="10"
+              fontSize="11"
               fontFamily="var(--f-mono)"
             >
               {xLabels[idx]}
@@ -378,9 +409,24 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           <AxisTitles xLabel={block.xLabel} yLabel={block.yLabel} />
 
           {/* Transparent hover hit strips */}
-          {xLabels.map((_, idx) => {
+          {xLabels.map((xl, idx) => {
             const cx = xToSvg(idx);
             const stripW = nPts > 1 ? PLOT_W / (nPts - 1) : PLOT_W;
+            const buildContent = () => ({
+              title: xl,
+              subtitle: block.title,
+              rows: series
+                .map((s) => {
+                  const pt = s.points[idx];
+                  if (!pt) return null;
+                  return {
+                    label: s.name,
+                    value: formatAxisNum(pt.y, block.unit),
+                  };
+                })
+                .filter((r): r is { label: string; value: string } => r !== null),
+              context: block.subtitle ?? `${block.yLabel} plotted across ${block.xLabel}.`,
+            });
             return (
               <rect
                 key={idx}
@@ -389,11 +435,16 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 width={stripW}
                 height={PLOT_H}
                 fill="transparent"
-                onMouseEnter={() => setHoverIdx(idx)}
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  showTooltip(e, buildContent());
+                }}
+                onMouseMove={(e) => moveTooltip(e, buildContent())}
               />
             );
           })}
         </svg>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -424,7 +475,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           className="w-full h-auto block select-none"
           role="img"
           aria-label={block.title}
-          onMouseLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => {
+            setHoverIdx(null);
+            hideTooltip();
+          }}
         >
           {ticks.map((t, idx) => {
             const py = yToSvg(t);
@@ -440,10 +494,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={PAD.left - 8}
-                  y={py + 3}
+                  y={py + 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="var(--f-mono)"
                 >
                   {formatAxisNum(t, block.unit)}
@@ -466,10 +520,26 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             const yTop = Math.min(zeroY, yVal);
             const h = Math.max(1.5, Math.abs(yVal - zeroY));
             const hovered = hoverIdx === idx;
+            const tip = {
+              title: b.label,
+              subtitle: block.title,
+              rows: [
+                {
+                  label: block.yLabel,
+                  value: formatAxisNum(b.value, block.unit),
+                  tone: b.tone,
+                },
+              ],
+              context: b.detail ?? `Deterministic slice value for ${b.label}.`,
+            };
             return (
               <g
                 key={`${b.label}-${idx}`}
-                onMouseEnter={() => setHoverIdx(idx)}
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  showTooltip(e, tip);
+                }}
+                onMouseMove={(e) => moveTooltip(e, tip)}
                 className="cursor-default"
               >
                 <rect
@@ -482,13 +552,13 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={cx}
-                  y={PAD.top + PLOT_H + 15}
+                  y={PAD.top + PLOT_H + 17}
                   textAnchor="middle"
                   fill={hovered ? 'var(--text)' : 'var(--text-3)'}
-                  fontSize="9.5"
+                  fontSize="10.5"
                   fontFamily="var(--f-mono)"
                 >
-                  {b.label.length > 11 ? `${b.label.slice(0, 10)}…` : b.label}
+                  {b.label.length > 14 ? `${b.label.slice(0, 13)}…` : b.label}
                 </text>
               </g>
             );
@@ -496,6 +566,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
 
           <AxisTitles xLabel={block.xLabel} yLabel={block.yLabel} />
         </svg>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -527,7 +598,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           className="w-full h-auto block select-none"
           role="img"
           aria-label={block.title}
-          onMouseLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => {
+            setHoverIdx(null);
+            hideTooltip();
+          }}
         >
           {ticks.map((t, idx) => {
             const py = yToSvg(t);
@@ -543,10 +617,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={PAD.left - 8}
-                  y={py + 3}
+                  y={py + 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="var(--f-mono)"
                 >
                   {Math.round(t)}
@@ -563,6 +637,14 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             const h = PAD.top + PLOT_H - yTop;
             const positiveBin = (b.x0 + b.x1) / 2 >= 0;
             const hovered = hoverIdx === idx;
+            const tip = {
+              title: `[${formatAxisNum(b.x0, block.unit)}, ${formatAxisNum(b.x1, block.unit)}]`,
+              subtitle: block.title,
+              rows: [{ label: 'Observations', value: String(b.count) }],
+              context: positiveBin
+                ? 'Observations falling at or above zero on the distribution.'
+                : 'Negative-side bin contributing to left-tail dispersion.',
+            };
             return (
               <rect
                 key={idx}
@@ -572,7 +654,11 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 height={Math.max(0, h)}
                 fill={positiveBin ? 'var(--mint-3)' : 'var(--alert)'}
                 fillOpacity={hovered ? 1 : 0.72}
-                onMouseEnter={() => setHoverIdx(idx)}
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  showTooltip(e, tip);
+                }}
+                onMouseMove={(e) => moveTooltip(e, tip)}
               />
             );
           })}
@@ -593,9 +679,9 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={px + 4}
-                  y={PAD.top + 11}
+                  y={PAD.top + 12}
                   fill="var(--text)"
-                  fontSize="9.5"
+                  fontSize="10.5"
                   fontFamily="var(--f-mono)"
                 >
                   {m.label}
@@ -615,10 +701,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             <text
               key={i}
               x={xToSvg(xv)}
-              y={PAD.top + PLOT_H + 16}
+              y={PAD.top + PLOT_H + 17}
               textAnchor={i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}
               fill="var(--text-3)"
-              fontSize="10"
+              fontSize="11"
               fontFamily="var(--f-mono)"
             >
               {formatAxisNum(xv, block.unit)}
@@ -627,6 +713,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
 
           <AxisTitles xLabel={block.xLabel} yLabel={block.yLabel} />
         </svg>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -665,7 +752,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           className="w-full h-auto block select-none"
           role="img"
           aria-label={block.title}
-          onMouseLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => {
+            setHoverIdx(null);
+            hideTooltip();
+          }}
         >
           {yTickVals.map((t, idx) => {
             const py = yToSvg(t);
@@ -681,10 +771,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={PAD.left - 8}
-                  y={py + 3}
+                  y={py + 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="var(--f-mono)"
                 >
                   {formatAxisNum(t, block.unit)}
@@ -718,8 +808,24 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             const cx = xToSvg(p.x);
             const cy = yToSvg(p.y);
             const hovered = hoverIdx === idx;
+            const tip = {
+              title: p.label,
+              subtitle: block.title,
+              rows: [
+                { label: block.xLabel, value: formatAxisNum(p.x) },
+                { label: block.yLabel, value: formatAxisNum(p.y, block.unit), tone: p.tone },
+              ],
+              context: p.detail ?? 'Individual observation coordinate plotted against axes.',
+            };
             return (
-              <g key={`${p.label}-${idx}`} onMouseEnter={() => setHoverIdx(idx)}>
+              <g
+                key={`${p.label}-${idx}`}
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  showTooltip(e, tip);
+                }}
+                onMouseMove={(e) => moveTooltip(e, tip)}
+              >
                 <circle
                   cx={cx}
                   cy={cy}
@@ -731,13 +837,13 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 {showPointLabels && (
                   <text
-                    x={cx + 7}
-                    y={cy + 3}
+                    x={cx + 8}
+                    y={cy + 4}
                     fill="var(--text)"
-                    fontSize="10"
+                    fontSize="11"
                     fontFamily="var(--f-mono)"
                   >
-                    {p.label.length > 22 ? `${p.label.slice(0, 21)}…` : p.label}
+                    {p.label.length > 24 ? `${p.label.slice(0, 23)}…` : p.label}
                   </text>
                 )}
               </g>
@@ -755,10 +861,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             <text
               key={idx}
               x={xToSvg(t)}
-              y={PAD.top + PLOT_H + 16}
+              y={PAD.top + PLOT_H + 17}
               textAnchor={idx === 0 ? 'start' : idx === xTicks.length - 1 ? 'end' : 'middle'}
               fill="var(--text-3)"
-              fontSize="10"
+              fontSize="11"
               fontFamily="var(--f-mono)"
             >
               {formatAxisNum(t)}
@@ -767,6 +873,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
 
           <AxisTitles xLabel={block.xLabel} yLabel={block.yLabel} />
         </svg>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -834,7 +941,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           className="w-full h-auto block select-none"
           role="img"
           aria-label={block.title}
-          onMouseLeave={() => setHoverIdx(null)}
+          onMouseLeave={() => {
+            setHoverIdx(null);
+            hideTooltip();
+          }}
         >
           {ticks.map((t, idx) => {
             const py = yToSvg(t);
@@ -850,10 +960,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 />
                 <text
                   x={PAD.left - 8}
-                  y={py + 3}
+                  y={py + 4}
                   textAnchor="end"
                   fill="var(--text-3)"
-                  fontSize="10"
+                  fontSize="11"
                   fontFamily="var(--f-mono)"
                 >
                   {t.toFixed(2)}×
@@ -864,7 +974,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
 
           <path d={bandPath('p95', 'p5')} fill="var(--mint-3)" fillOpacity={0.14} />
           <path d={bandPath('p75', 'p25')} fill="var(--mint-3)" fillOpacity={0.28} />
-          <path d={medianPath} fill="none" stroke="var(--mint-3)" strokeWidth={2} />
+          <path d={medianPath} fill="none" stroke="var(--mint-3)" strokeWidth={1.7} />
 
           {(block.referenceLines ?? []).map((ref) => {
             const py = yToSvg(ref.y);
@@ -889,6 +999,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 y1={PAD.top}
                 y2={PAD.top + PLOT_H}
                 stroke="var(--hairline-strong)"
+                strokeDasharray="2 2"
               />
               <circle
                 cx={xToSvg(hoverIdx)}
@@ -912,10 +1023,10 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
             <text
               key={idx}
               x={xToSvg(idx)}
-              y={PAD.top + PLOT_H + 16}
+              y={PAD.top + PLOT_H + 17}
               textAnchor={idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'middle'}
               fill="var(--text-3)"
-              fontSize="10"
+              fontSize="11"
               fontFamily="var(--f-mono)"
             >
               {pts[idx].x}
@@ -924,9 +1035,19 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
 
           <AxisTitles xLabel={block.xLabel} yLabel={block.yLabel} />
 
-          {pts.map((_, idx) => {
+          {pts.map((pt, idx) => {
             const cx = xToSvg(idx);
             const stripW = n > 1 ? PLOT_W / (n - 1) : PLOT_W;
+            const tip = {
+              title: pt.x,
+              subtitle: block.title,
+              rows: [
+                { label: 'P95 Upside', value: `${pt.p95.toFixed(2)}×`, tone: 'good' as const },
+                { label: 'P50 Median', value: `${pt.p50.toFixed(2)}×` },
+                { label: 'P5 Downside', value: `${pt.p5.toFixed(2)}×`, tone: pt.p5 < 1 ? ('warn' as const) : ('neutral' as const) },
+              ],
+              context: `IQR spans ${pt.p25.toFixed(2)}× to ${pt.p75.toFixed(2)}× across simulated paths.`,
+            };
             return (
               <rect
                 key={idx}
@@ -935,11 +1056,16 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
                 width={stripW}
                 height={PLOT_H}
                 fill="transparent"
-                onMouseEnter={() => setHoverIdx(idx)}
+                onMouseEnter={(e) => {
+                  setHoverIdx(idx);
+                  showTooltip(e, tip);
+                }}
+                onMouseMove={(e) => moveTooltip(e, tip)}
               />
             );
           })}
         </svg>
+        <EditorialHoverTooltip tooltip={tooltip} />
       </figure>
     );
   }
@@ -974,22 +1100,22 @@ function AxisTitles({ xLabel, yLabel }: { xLabel: string; yLabel: string }) {
     <>
       <text
         x={PAD.left + PLOT_W / 2}
-        y={SVG_H - 8}
+        y={SVG_H - 9}
         textAnchor="middle"
         fill="var(--text-2)"
-        fontSize="10.5"
+        fontSize="11"
         fontFamily="var(--f-mono)"
       >
         {xLabel}
       </text>
       <text
-        x={14}
+        x={15}
         y={PAD.top + PLOT_H / 2}
         textAnchor="middle"
         fill="var(--text-2)"
-        fontSize="10.5"
+        fontSize="11"
         fontFamily="var(--f-mono)"
-        transform={`rotate(-90 14 ${PAD.top + PLOT_H / 2})`}
+        transform={`rotate(-90 15 ${PAD.top + PLOT_H / 2})`}
       >
         {yLabel}
       </text>

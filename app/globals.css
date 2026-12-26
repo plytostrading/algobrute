@@ -3057,3 +3057,98 @@
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--hairline-strong);
 }
+
+/* ========================================
+   Equity Report v10.2 — Zero-Jitter Ch. 7 Locks & Floating Tooltip
+   ======================================== */
+.er-paper .er-cockpit-chart-lock {
+  contain: layout style;
+}
+
+.er-paper .er-bot-journal-locked {
+  height: 88px;
+  overflow-y: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-paper .er-bot-pipeline-locked {
+  height: 82px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-paper .er-bot-strip-locked {
+  height: 78px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-paper .er-bot-meter-locked {
+  height: 62px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-float-tip {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  min-width: 196px;
+  max-width: 316px;
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 10px 26px rgba(26, 25, 23, 0.13);
+  padding: 10px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-paper[data-er-theme="charcoal"] .er-float-tip {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.er-chart-tip {
+  min-width: 196px;
+  max-width: 280px;
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 8px 22px rgba(26, 25, 23, 0.12);
+  padding: 9px 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-chart-tip-title {
+  font-family: var(--f-display);
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--text);
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.er-chart-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.er-chart-tip-row > span:last-child {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.er-chart-tip-ctx {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--f-sans);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-2);
+}

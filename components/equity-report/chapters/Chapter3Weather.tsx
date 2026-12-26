@@ -19,14 +19,20 @@ import {
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
   buildWeatherSeries,
@@ -147,6 +153,13 @@ export function Chapter3Weather({
   onInspectLens,
 }: Chapter3WeatherProps) {
   const { scenario } = useEquityReportScenario();
+  const narrative = useChapterNarrative(3, bundle);
+  const {
+    tooltip: matrixTooltip,
+    showTooltip: showMatrixTooltip,
+    moveTooltip: moveMatrixTooltip,
+    hideTooltip: hideMatrixTooltip,
+  } = useFloatingTooltip();
   const isEvidence = viewMode === 'evidence';
   const capitalScale = scenario.capitalUsd / 100_000;
 
@@ -581,16 +594,10 @@ export function Chapter3Weather({
 
       {/* Exhibit 1: Historical Crash Protection Replay */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Average volatility numbers blur together calm bull runs and sudden air pockets. Below,
-            we replay the three sharpest stress windows of the modern cycle — the 2020 COVID shock,
-            the 2022 rate bear market, and the 2025 tariff selloff — measuring whether the strategy
-            stepped aside into cash or rode the selloff down.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch3_crash_replay?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch3_crash_replay"
           title="Historical Crash Protection Replay"
           subtitle={
             hasFreshCapitalReplay
@@ -773,23 +780,20 @@ export function Chapter3Weather({
               </div>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch3_crash_replay?.reading}
+            crossReference={narrative.exhibits.ch3_crash_replay?.cross_reference}
+            collateralLinks={narrative.exhibits.ch3_crash_replay?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 2 & 3: Per-Regime Performance (with CI + Hold + MAE) + Grouped Regime Violin & IQR */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Grouping trades by market-stress state shows where profits actually originate — and how
-            wide the error bars remain when a regime has fewer than 30 trades. Look at both the
-            confidence intervals on the left and the full per-trade return shapes on the right:
-            skewed tails often matter far more than the mean.
-          </p>
-        </div>
-
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
           {/* Left 7 cols: Per-Regime Performance with Wilson/Student-t CI + Hold Days + Worst MAE */}
           <EditorialExhibit
+            id="er-exhibit-ch3_regime_table"
             className="xl:col-span-7"
             title="Win rate, mean return, hold duration & MAE by entry regime"
             subtitle="Buckets under 30 trades are flagged insufficient; Wilson 95% CI and Student-t 95% CI shown."
@@ -820,6 +824,7 @@ export function Chapter3Weather({
             }
           >
             <div className="space-y-4">
+              <ExhibitNarrativeSetup text={narrative.exhibits.ch3_regime_table?.setup} />
               {!metricsTable && (
                 <div className="h-[220px] w-full">
                   <ResponsiveContainer width="100%" height={220}>
@@ -1002,33 +1007,40 @@ export function Chapter3Weather({
                   figures are shown above.
                 </EditorialNote>
               )}
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch3_regime_table?.reading}
+                crossReference={narrative.exhibits.ch3_regime_table?.cross_reference}
+                collateralLinks={narrative.exhibits.ch3_regime_table?.collateralLinks}
+              />
             </div>
           </EditorialExhibit>
 
           {/* Right 5 cols: Grouped Regime Violin + IQR Plots */}
           <EditorialExhibit
+            id="er-exhibit-ch3_regime_violins"
             className="xl:col-span-5"
             title="Per-Regime Return Violins & IQR"
             subtitle="Silverman KDE trade-return shapes overlaid with P10–P90 whiskers, Q1–Q3 box, and median."
           >
-            <RegimeViolinPlot rows={violinRows} />
+            <div className="space-y-4">
+              <ExhibitNarrativeSetup text={narrative.exhibits.ch3_regime_violins?.setup} />
+              <RegimeViolinPlot rows={violinRows} />
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch3_regime_violins?.reading}
+                crossReference={narrative.exhibits.ch3_regime_violins?.cross_reference}
+                collateralLinks={narrative.exhibits.ch3_regime_violins?.collateralLinks}
+              />
+            </div>
           </EditorialExhibit>
         </div>
       </div>
 
       {/* Exhibit 4: Forward Climate-Mix Expectancy Table */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Past performance reflects the exact sequence of calm and crisis days that happened to
-            occur in discovery. Below, we hold conditional per-regime behavior fixed and re-weight
-            expected annual return, volatility, and Sharpe across four forward climate scenarios —
-            including a 1-year Markov chain projection from the latest state and an adverse
-            double-stress bear mix.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch3_climate_outlook?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch3_climate_outlook"
           title="Forward Climate-Mix Expectancy"
           subtitle={
             engineClimate
@@ -1251,23 +1263,20 @@ export function Chapter3Weather({
               </div>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch3_climate_outlook?.reading}
+            crossReference={narrative.exhibits.ch3_climate_outlook?.cross_reference}
+            collateralLinks={narrative.exhibits.ch3_climate_outlook?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 5: 12-Cell Composite Regime Matrix (v2.5 Shadow) */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Beyond the four volatility stress bands used in discovery, our research pipeline tracks
-            a finer 12-cell grid crossing trend direction (Bull, Bear, Sideways) with stress level
-            (Calm through Crisis). This composite surface remains{' '}
-            <strong className="font-medium text-text">v2.5 Shadow (not live authority)</strong>; any
-            cell without sufficient sample depth stays hatched and masked rather than displaying
-            placeholder zeros.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch3_matrix12?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch3_matrix12"
           title="12-Cell Composite Regime Matrix"
           subtitle={`${V8_RELABELS.regimeShadow}${
             bundle.matrix12
@@ -1327,10 +1336,35 @@ export function Chapter3Weather({
                             !cell ||
                             cell.n_trades === 0 ||
                             cell.status === 'insufficient_sample';
+                          const cellTip = {
+                            title: `${mr.toUpperCase()} · ${stress.toUpperCase()}`,
+                            subtitle: 'v2.5 Shadow (not live authority)',
+                            rows: isInsuff
+                              ? [
+                                  { label: 'Status', value: 'Insufficient (n < 30)', tone: 'warn' as const },
+                                  { label: 'Closed Trades', value: String(cell?.n_trades ?? 0) },
+                                ]
+                              : [
+                                  {
+                                    label: 'Status',
+                                    value: cell.qualified ? 'Qualified' : 'Unqualified',
+                                    tone: cell.qualified ? ('good' as const) : ('bad' as const),
+                                  },
+                                  { label: 'Sharpe / Win Rate', value: `${fmtNum(cell.sharpe, 2)} / ${fmtPct(cell.win_rate * 100, 0, false)}` },
+                                  { label: 'Avg Ret / Max Pos', value: `${fmtPct(cell.avg_return_pct, 2)} / ${(cell.max_position_pct * 100).toFixed(0)}%` },
+                                  { label: 'Trades (n)', value: String(cell.n_trades) },
+                                ],
+                            context: isInsuff
+                              ? 'Hatched cell lacks sufficient sample depth; placeholder zeros are masked so sparse regimes are not misread.'
+                              : cell.qualification_reason || 'Read-only composite cell evidence; live bots still follow 4-state stress rules.',
+                          };
                           return (
                             <td
                               key={stress}
-                              className={`border-l border-hairline px-2.5 py-2.5 align-top ${
+                              onMouseEnter={(e) => showMatrixTooltip(e, cellTip)}
+                              onMouseMove={(e) => moveMatrixTooltip(e, cellTip)}
+                              onMouseLeave={hideMatrixTooltip}
+                              className={`border-l border-hairline px-2.5 py-2.5 align-top transition-colors hover:bg-surface-2/60 cursor-default ${
                                 isInsuff ? 'bg-bg-2/70' : 'bg-surface'
                               }`}
                               style={isInsuff ? HATCHED_BG_STYLE : undefined}
@@ -1415,29 +1449,23 @@ export function Chapter3Weather({
                   </div>
                 ))}
               </div>
+              <EditorialHoverTooltip tooltip={matrixTooltip} />
             </>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch3_matrix12?.reading}
+            crossReference={narrative.exhibits.ch3_matrix12?.cross_reference}
+            collateralLinks={narrative.exhibits.ch3_matrix12?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 6: Underlying Price + Strategy Equity Regime-Banded Chart (preserved v9) + Label-Lag Summary */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            To verify whether regime labels arrive in time to protect live capital, trace the full
-            multi-year underlying price and strategy equity side-by-side over the 4-state regime
-            bands. Across {transitions.nTransitions} regime switches and{' '}
-            <LiveNum>{labelLag.events.length}</LiveNum> single-day ≥3σ price shocks, stress labels
-            escalated at a median lag of{' '}
-            <LiveNum>
-              {labelLag.medianLagBars != null ? `${fmtNum(labelLag.medianLagBars, 1)} bars` : '—'}
-            </LiveNum>{' '}
-            ({labelLag.responseRate != null ? fmtPct(labelLag.responseRate * 100, 0, false) : '—'}{' '}
-            response rate within 10 sessions).
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch3_price_equity_regimes?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch3_price_equity_regimes"
           title="Underlying price and strategy equity across four market-stress regimes"
           subtitle={`Two separate vertical scales sharing one trading-date axis. Bands come from regime model ${p?.regime_model_version ?? '1.0.0'}.`}
           actions={
@@ -1729,9 +1757,20 @@ export function Chapter3Weather({
                 </div>
               </div>
             </div>
+            <ExhibitNarrativeReading
+              reading={narrative.exhibits.ch3_price_equity_regimes?.reading}
+              crossReference={narrative.exhibits.ch3_price_equity_regimes?.cross_reference}
+              collateralLinks={narrative.exhibits.ch3_price_equity_regimes?.collateralLinks}
+            />
           </div>
         </EditorialExhibit>
       </div>
+
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer (Uncalibrated p01 hazard, Markov Matrix, 3σ Shock Table) */}
       <AppendixDrawer
@@ -1908,6 +1947,9 @@ export function Chapter3Weather({
 }
 
 function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
+
   const populated = rows.filter((r) => r.n > 0);
   if (populated.length === 0) {
     return (
@@ -1934,12 +1976,12 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
   const domLo = minX - span * 0.05;
   const domHi = maxX + span * 0.05;
 
-  const w = 440;
-  const padL = 74;
-  const padR = 16;
-  const padT = 12;
-  const rowH = 54;
-  const h = padT + rows.length * rowH + 22;
+  const w = 480;
+  const padL = 82;
+  const padR = 18;
+  const padT = 14;
+  const rowH = 58;
+  const h = padT + rows.length * rowH + 26;
   const innerW = w - padL - padR;
 
   const toX = (v: number) => padL + ((v - domLo) / (domHi - domLo)) * innerW;
@@ -1949,16 +1991,20 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
     <div className="space-y-3">
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="w-full h-auto block"
+        className="w-full h-auto block select-none"
         role="img"
         aria-label="Per-regime Silverman KDE violin and interquartile range plot"
+        onMouseLeave={() => {
+          setHoveredKey(null);
+          hideTooltip();
+        }}
       >
         {/* Zero vertical reference hairline */}
         <line
           x1={zeroX}
           x2={zeroX}
           y1={padT}
-          y2={h - 18}
+          y2={h - 20}
           stroke="var(--hairline-strong)"
           strokeDasharray="3 3"
           strokeWidth={1}
@@ -1968,7 +2014,8 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
           const cy = padT + idx * rowH + rowH / 2;
           const color = colorForStateKey(row.key);
           const maxDens = row.kde.reduce((m, pt) => (pt.y > m ? pt.y : m), 0);
-          const maxHalfH = 18;
+          const maxHalfH = 19;
+          const isHovered = hoveredKey === row.key;
 
           let violinD = '';
           if (row.kde.length >= 2 && maxDens > 0) {
@@ -1984,8 +2031,49 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
             violinD = `M${topPts.join(' L')} L${botPts.join(' L')} Z`;
           }
 
+          const rowTip = {
+            title: `${row.label} Regime Returns`,
+            subtitle: `n = ${row.n} closed trade${row.n === 1 ? '' : 's'}${row.insufficient ? ' · Flagged n < 30' : ''}`,
+            rows:
+              row.n > 0
+                ? [
+                    {
+                      label: 'Median',
+                      value: fmtPct(row.median, 2),
+                      tone: (row.median ?? 0) >= 0 ? ('good' as const) : ('bad' as const),
+                    },
+                    { label: 'IQR (Q1 – Q3)', value: `${fmtPct(row.q1, 1)} to ${fmtPct(row.q3, 1)}` },
+                    { label: 'P10 – P90 Range', value: `${fmtPct(row.p10, 1)} to ${fmtPct(row.p90, 1)}` },
+                  ]
+                : [{ label: 'Observations', value: '0 closed trades' }],
+            context:
+              row.n === 0
+                ? 'No trades entered under this market stress state.'
+                : row.insufficient
+                  ? 'Dashed outline indicates fewer than 30 trades; treat tail shape as directional only.'
+                  : 'Silverman KDE envelope overlaid with P10–P90 whisker, Q1–Q3 core box, and white median tick.',
+          };
+
           return (
-            <g key={row.key}>
+            <g
+              key={row.key}
+              className="cursor-default"
+              onMouseEnter={(e) => {
+                setHoveredKey(row.key);
+                showTooltip(e, rowTip);
+              }}
+              onMouseMove={(e) => moveTooltip(e, rowTip)}
+            >
+              {/* Invisible full-row hover hit area */}
+              <rect
+                x={0}
+                y={cy - rowH / 2}
+                width={w}
+                height={rowH}
+                fill={isHovered ? 'var(--surface-2)' : 'transparent'}
+                fillOpacity={isHovered ? 0.55 : 0}
+              />
+
               {/* Horizontal row baseline */}
               <line
                 x1={padL}
@@ -1993,26 +2081,25 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
                 y1={cy}
                 y2={cy}
                 stroke="var(--hairline)"
-                strokeWidth={0.75}
+                strokeWidth={0.8}
               />
 
               {/* Regime label */}
               <text
-                x={padL - 8}
-                y={cy - 3}
+                x={padL - 10}
+                y={cy - 2}
                 textAnchor="end"
-                fontSize="9.5"
-                fontWeight="500"
+                fontSize="11"
                 fill="var(--text)"
                 fontFamily="var(--f-mono)"
               >
                 {row.label}
               </text>
               <text
-                x={padL - 8}
-                y={cy + 9}
+                x={padL - 10}
+                y={cy + 11}
                 textAnchor="end"
-                fontSize="8.5"
+                fontSize="10.5"
                 fill="var(--text-3)"
                 fontFamily="var(--f-mono)"
               >
@@ -2021,9 +2108,9 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
 
               {row.n === 0 ? (
                 <text
-                  x={padL + 8}
-                  y={cy + 3}
-                  fontSize="9"
+                  x={padL + 10}
+                  y={cy + 4}
+                  fontSize="10.5"
                   fill="var(--text-3)"
                   fontFamily="var(--f-mono)"
                 >
@@ -2036,10 +2123,10 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
                     <path
                       d={violinD}
                       fill={color}
-                      fillOpacity={row.insufficient ? 0.16 : 0.28}
+                      fillOpacity={isHovered ? 0.4 : row.insufficient ? 0.16 : 0.28}
                       stroke={color}
-                      strokeOpacity={0.85}
-                      strokeWidth={1}
+                      strokeOpacity={0.88}
+                      strokeWidth={isHovered ? 1.4 : 1.1}
                       strokeDasharray={row.insufficient ? '3 2' : undefined}
                     />
                   )}
@@ -2052,7 +2139,7 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
                       y1={cy}
                       y2={cy}
                       stroke="var(--text-2)"
-                      strokeWidth={1.2}
+                      strokeWidth={1.3}
                     />
                   )}
 
@@ -2064,7 +2151,7 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
                       width={Math.max(2, toX(row.q3) - toX(row.q1))}
                       height={8}
                       fill="var(--text)"
-                      fillOpacity={0.72}
+                      fillOpacity={0.75}
                     />
                   )}
 
@@ -2076,7 +2163,7 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
                       y1={cy - 7}
                       y2={cy + 7}
                       stroke="var(--surface)"
-                      strokeWidth={2}
+                      strokeWidth={1.8}
                     />
                   )}
                 </>
@@ -2088,9 +2175,9 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
         {/* X-axis tick labels */}
         <text
           x={padL}
-          y={h - 4}
+          y={h - 5}
           textAnchor="start"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
@@ -2098,9 +2185,9 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
         </text>
         <text
           x={zeroX}
-          y={h - 4}
+          y={h - 5}
           textAnchor="middle"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-2)"
           fontFamily="var(--f-mono)"
         >
@@ -2108,15 +2195,16 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
         </text>
         <text
           x={w - padR}
-          y={h - 4}
+          y={h - 5}
           textAnchor="end"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
           +{domHi.toFixed(1)}%
         </text>
       </svg>
+      <EditorialHoverTooltip tooltip={tooltip} />
 
       {/* Compact quantile summary table */}
       <div className="overflow-x-auto border-t border-hairline pt-2.5">

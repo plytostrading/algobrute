@@ -1,16 +1,22 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
   closedTradesByExit,
@@ -153,6 +159,7 @@ export function Chapter2Idea({
   onInspectLens,
 }: Chapter2IdeaProps) {
   const { scenario } = useEquityReportScenario();
+  const narrative = useChapterNarrative(2, bundle);
   const isEvidence = viewMode === 'evidence';
   const capitalScale = scenario.capitalUsd / 100_000;
 
@@ -291,6 +298,7 @@ export function Chapter2Idea({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
         {/* Left 5 cols: Strategy DNA & Plain-English Rule Sheet */}
         <EditorialExhibit
+          id="er-exhibit-ch2_strategy_dna"
           className="xl:col-span-5"
           title="Strategy DNA & Plain-English Rule Sheet"
           subtitle="Frozen entry/exit logic, holding horizon, stop rules, and discovery universe."
@@ -304,6 +312,7 @@ export function Chapter2Idea({
           }
         >
           <div className="space-y-6">
+            <ExhibitNarrativeSetup text={narrative.exhibits.ch2_strategy_dna?.setup} />
             {/* Plain-English Mechanics */}
             <dl className="divide-y divide-hairline border-y border-hairline text-xs">
               <div className="py-2.5 space-y-1">
@@ -444,11 +453,18 @@ export function Chapter2Idea({
                 </div>
               </div>
             )}
+
+            <ExhibitNarrativeReading
+              reading={narrative.exhibits.ch2_strategy_dna?.reading}
+              crossReference={narrative.exhibits.ch2_strategy_dna?.cross_reference}
+              collateralLinks={narrative.exhibits.ch2_strategy_dna?.collateralLinks}
+            />
           </div>
         </EditorialExhibit>
 
         {/* Right 7 cols: Worked Median Trade Walkthrough */}
         <EditorialExhibit
+          id="er-exhibit-ch2_worked_trade"
           className="xl:col-span-7"
           title="Worked Median-P&L Trade Walkthrough"
           subtitle={`Single realized trade selected at the median of closed-trade net P&L${capitalScale !== 1 ? ` (scaled linearly to ${fmtUsd(scenario.capitalUsd)} account)` : ''}.`}
@@ -461,6 +477,7 @@ export function Chapter2Idea({
             />
           }
         >
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch2_worked_trade?.setup} />
           {!medianTrade ? (
             <p className="text-xs text-text-2">No closed trades available to walk through.</p>
           ) : (
@@ -621,10 +638,22 @@ export function Chapter2Idea({
                   targetPct={targetPct}
                 />
               </div>
+
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch2_worked_trade?.reading}
+                crossReference={narrative.exhibits.ch2_worked_trade?.cross_reference}
+                collateralLinks={narrative.exhibits.ch2_worked_trade?.collateralLinks}
+              />
             </div>
           )}
         </EditorialExhibit>
       </div>
+
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer (Data Integrity, TouchDiagnostic, Split Note, Hashes) */}
       <AppendixDrawer
@@ -749,6 +778,8 @@ function TradePathSparkline({
   stopPct: number | null;
   targetPct: number | null;
 }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
   const path = trade.pnl_path_pct;
 
   if (!path || path.length < 2) {
@@ -779,12 +810,12 @@ function TradePathSparkline({
     );
   }
 
-  const w = 520;
-  const h = 128;
-  const padL = 44;
+  const w = 560;
+  const h = 152;
+  const padL = 52;
   const padR = 18;
-  const padT = 14;
-  const padB = 22;
+  const padT = 16;
+  const padB = 26;
   const innerW = w - padL - padR;
   const innerH = h - padT - padB;
 
@@ -814,9 +845,13 @@ function TradePathSparkline({
     <div className="space-y-1.5">
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="w-full h-[132px] block overflow-visible"
+        className="w-full h-auto block select-none overflow-visible"
         role="img"
         aria-label={`In-trade P&L path across ${path.length} bars ending at ${lastVal.toFixed(2)}%`}
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          hideTooltip();
+        }}
       >
         {/* Y-axis min / zero / max ticks */}
         <line
@@ -828,30 +863,30 @@ function TradePathSparkline({
           strokeWidth={1}
         />
         <text
-          x={padL - 6}
-          y={zeroY + 3}
+          x={padL - 8}
+          y={zeroY + 4}
           textAnchor="end"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
           0.0%
         </text>
         <text
-          x={padL - 6}
+          x={padL - 8}
           y={padT + 4}
           textAnchor="end"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
           {hi >= 0 ? `+${hi.toFixed(1)}%` : `${hi.toFixed(1)}%`}
         </text>
         <text
-          x={padL - 6}
+          x={padL - 8}
           y={h - padB}
           textAnchor="end"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
@@ -872,9 +907,9 @@ function TradePathSparkline({
             />
             <text
               x={w - padR}
-              y={toY(stopPct) - 3}
+              y={toY(stopPct) - 4}
               textAnchor="end"
-              fontSize="9"
+              fontSize="10.5"
               fill="var(--alert)"
               fontFamily="var(--f-mono)"
             >
@@ -897,9 +932,9 @@ function TradePathSparkline({
             />
             <text
               x={w - padR}
-              y={toY(targetPct) - 3}
+              y={toY(targetPct) - 4}
               textAnchor="end"
-              fontSize="9"
+              fontSize="10.5"
               fill="var(--mint)"
               fontFamily="var(--f-mono)"
             >
@@ -913,8 +948,30 @@ function TradePathSparkline({
           d={lineD}
           fill="none"
           stroke={SERIES_PALETTE.strategy}
-          strokeWidth={2}
+          strokeWidth={1.65}
         />
+
+        {/* Hover crosshair & highlight dot */}
+        {hoverIdx != null && path[hoverIdx] != null && (
+          <g>
+            <line
+              x1={toX(hoverIdx)}
+              x2={toX(hoverIdx)}
+              y1={padT}
+              y2={padT + innerH}
+              stroke="var(--hairline-strong)"
+              strokeDasharray="2 2"
+            />
+            <circle
+              cx={toX(hoverIdx)}
+              cy={toY(path[hoverIdx])}
+              r={3.5}
+              fill={SERIES_PALETTE.strategy}
+              stroke="var(--surface)"
+              strokeWidth={1.2}
+            />
+          </g>
+        )}
 
         {/* Entry and exit square markers */}
         <rect
@@ -935,9 +992,9 @@ function TradePathSparkline({
         {/* X-axis endpoints */}
         <text
           x={padL}
-          y={h - 4}
+          y={h - 6}
           textAnchor="start"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
@@ -945,14 +1002,53 @@ function TradePathSparkline({
         </text>
         <text
           x={w - padR}
-          y={h - 4}
+          y={h - 6}
           textAnchor="end"
-          fontSize="9"
+          fontSize="10.5"
           fill="var(--text-3)"
           fontFamily="var(--f-mono)"
         >
           Bar {path.length - 1} ({trade.exit_date ?? 'Exit'})
         </text>
+
+        {/* Interactive hover hit strips */}
+        {path.map((val, i) => {
+          const cx = toX(i);
+          const stripW = path.length > 1 ? innerW / (path.length - 1) : innerW;
+          const tip = {
+            title: `Holding Bar ${i} of ${path.length - 1}`,
+            subtitle: `${trade.ticker} · ${trade.entry_date} → ${trade.exit_date ?? 'Exit'}`,
+            rows: [
+              {
+                label: 'Unrealized P&L',
+                value: fmtPct(val, 2),
+                tone: val >= 0 ? ('good' as const) : ('bad' as const),
+              },
+              { label: 'Peak MFE / Trough', value: `${fmtPct(peakVal, 2)} / ${fmtPct(troughVal, 2)}` },
+            ],
+            context:
+              i === path.length - 1
+                ? `Closed via ${trade.exit_reason ?? 'Exit'} at ${fmtPct(lastVal, 2)}.`
+                : val >= 0
+                  ? 'Position sitting in unrealized gain above entry fill.'
+                  : 'Position experiencing unrealized heat beneath entry fill.',
+          };
+          return (
+            <rect
+              key={i}
+              x={Math.max(padL, cx - stripW / 2)}
+              y={padT}
+              width={stripW}
+              height={innerH}
+              fill="transparent"
+              onMouseEnter={(e) => {
+                setHoverIdx(i);
+                showTooltip(e, tip);
+              }}
+              onMouseMove={(e) => moveTooltip(e, tip)}
+            />
+          );
+        })}
       </svg>
 
       <div className="flex flex-wrap justify-between gap-2 font-mono text-[10.5px] text-text-3 tabular-nums">
@@ -960,6 +1056,7 @@ function TradePathSparkline({
         <span>Deepest path dip: {fmtPct(troughVal, 2)}</span>
         <span>Final close: {fmtPct(lastVal, 2)}</span>
       </div>
+      <EditorialHoverTooltip tooltip={tooltip} />
     </div>
   );
 }

@@ -2,11 +2,14 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 import {
@@ -15,8 +18,18 @@ import {
   WATERCOLOR_AVATARS,
   type GlossaryTerm as GlossaryEntry,
 } from '@/lib/equityReportAnalytics';
+import {
+  buildChapterNarrative,
+  type ChapterNarrativeSpec,
+  type CollateralEdge,
+  type NarrativeChapterId,
+} from '@/lib/chapterNarrativeEngine';
+import {
+  fetchLiveChapterNarrative,
+  mergeChapterNarrative,
+} from '@/lib/equityReportApi';
 import { REPORT_CHAPTERS } from '@/lib/speed1Prose';
-import type { ReportChapterId } from '@/types/equityReport';
+import type { EquityReportBundle, ReportChapterId } from '@/types/equityReport';
 
 export type EditorialTone = 'neutral' | 'warn' | 'alert';
 export type StatusTone = 'good' | 'warn' | 'bad' | 'muted';
@@ -82,6 +95,8 @@ export interface EquityReportScenarioContextValue {
   ) => void;
   resetScenario: () => void;
   evidenceMode: boolean;
+  /** Optional chapter/exhibit anchor navigator wired by EquityReportShell for self-referential collateral jumps. */
+  navigateToCollateral?: (targetChapter: ReportChapterId, targetAnchor?: string) => void;
 }
 
 const NOOP_SCENARIO_CONTEXT: EquityReportScenarioContextValue = {
@@ -91,6 +106,7 @@ const NOOP_SCENARIO_CONTEXT: EquityReportScenarioContextValue = {
   setScenario: () => {},
   resetScenario: () => {},
   evidenceMode: false,
+  navigateToCollateral: undefined,
 };
 
 export const EquityReportScenarioContext =
@@ -283,6 +299,7 @@ export function ChapterLead({
  * Frameless hairline exhibit container: top 1px rule, clean title, quiet actions, footnote.
  */
 export function EditorialExhibit({
+  id,
   title,
   subtitle,
   actions,
@@ -290,6 +307,7 @@ export function EditorialExhibit({
   className = '',
   children,
 }: {
+  id?: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
@@ -299,7 +317,8 @@ export function EditorialExhibit({
 }) {
   return (
     <section
-      className={`border-t border-hairline pt-5 space-y-4 min-w-0 ${className}`}
+      id={id}
+      className={`border-t border-hairline pt-5 space-y-4 min-w-0 scroll-mt-20 ${className}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 space-y-0.5">
@@ -1065,5 +1084,322 @@ export function ChapterFooterNav({
         )}
       </div>
     </nav>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Version 10.2 Self-Referential Narrative Primitives (Strict Warm Paper)
+// ---------------------------------------------------------------------------
+
+/**
+ * Plain-English framing paragraph placed directly above an exhibit.
+ * Zero box, zero border, zero pills.
+ */
+export function ExhibitNarrativeSetup({
+  text,
+  className = '',
+}: {
+  text?: string | null;
+  className?: string;
+}) {
+  if (!text) return null;
+  return (
+    <div className={`er-prose ${className}`.trim()}>
+      <p>{text}</p>
+    </div>
+  );
+}
+
+export interface ExhibitNarrativeReadingProps {
+  reading?: string | null;
+  crossReference?: string | null;
+  collateralLinks?: readonly CollateralEdge[];
+  onJumpCollateral?: (targetChapter: ReportChapterId, targetAnchor: string) => void;
+  className?: string;
+}
+
+/**
+ * Plain-English insight extraction + self-referential collateral bridge below an exhibit.
+ * Uses quiet dotted inline links—zero tinted box, zero left-margin bars, zero pills.
+ */
+export function ExhibitNarrativeReading({
+  reading,
+  crossReference,
+  collateralLinks = [],
+  onJumpCollateral,
+  className = '',
+}: ExhibitNarrativeReadingProps) {
+  const { navigateToCollateral } = useEquityReportScenario();
+  const handleJump = onJumpCollateral ?? navigateToCollateral;
+
+  if (!reading && !crossReference) return null;
+
+  return (
+    <div
+      className={`er-prose pt-2 space-y-2 ${className}`.trim()}
+      data-er-narrative-reading="true"
+    >
+      {reading && <p>{reading}</p>}
+      {(crossReference || collateralLinks.length > 0) && (
+        <p className="text-[13.5px] leading-[1.62] text-text-2">
+          {crossReference}
+          {collateralLinks.length > 0 && (
+            <span className="inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1 ml-2 font-mono text-[11px]">
+              {collateralLinks.map((edge, idx) => (
+                <button
+                  key={`${edge.targetChapter}-${edge.targetAnchor}-${idx}`}
+                  type="button"
+                  onClick={() => handleJump?.(edge.targetChapter, edge.targetAnchor)}
+                  className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+                >
+                  {edge.label} →
+                </button>
+              ))}
+            </span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export interface ChapterSynthesisCardProps {
+  synthesis?: string | null;
+  nextBridge?: string | null;
+  nextChapterId?: ReportChapterId | null;
+  onNavigateChapter?: (targetChapter: ReportChapterId) => void;
+  className?: string;
+}
+
+/**
+ * Quiet top-hairline editorial synthesis tying all exhibits in a chapter together
+ * as mutually reinforcing collateral before the Layer 3 Technical Appendix.
+ */
+export function ChapterSynthesisCard({
+  synthesis,
+  nextBridge,
+  nextChapterId,
+  onNavigateChapter,
+  className = '',
+}: ChapterSynthesisCardProps) {
+  const { navigateToCollateral } = useEquityReportScenario();
+  const handleNav =
+    onNavigateChapter ??
+    (navigateToCollateral ? (ch: ReportChapterId) => navigateToCollateral(ch) : undefined);
+
+  if (!synthesis) return null;
+
+  const nextMeta =
+    nextChapterId != null
+      ? REPORT_CHAPTERS.find((c) => c.id === nextChapterId) ?? null
+      : null;
+
+  return (
+    <section
+      aria-label="Chapter synthesis"
+      data-er-chapter-synthesis="true"
+      className={`border-t border-hairline pt-5 space-y-2.5 ${className}`.trim()}
+    >
+      <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
+        Chapter Synthesis
+      </div>
+      <div className="er-prose space-y-2.5">
+        <p>{synthesis}</p>
+        {nextBridge && (
+          <p className="text-[13.5px] leading-[1.62] text-text-2">
+            {nextBridge}
+            {nextMeta && handleNav && (
+              <button
+                type="button"
+                onClick={() => handleNav(nextMeta.id)}
+                className="ml-2 font-mono text-[11px] text-text hover:text-mint underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+              >
+                Continue to Ch. {nextMeta.id} · {nextMeta.title} →
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Synchronously resolves deterministic narrative for any chapter (1..8) and
+ * optionally hydrates from `GET /api/backtest/{jobId}/chapter-narrative/{chapterId}`
+ * in Live API mode when the scenario is unmodified (404-tolerant).
+ */
+export function useChapterNarrative(
+  chapterId: NarrativeChapterId,
+  bundle: EquityReportBundle,
+  peerBundles?: readonly EquityReportBundle[],
+): ChapterNarrativeSpec {
+  const { scenario, isModified } = useEquityReportScenario();
+
+  const localSpec = useMemo(
+    () => buildChapterNarrative(chapterId, bundle, scenario, peerBundles),
+    [chapterId, bundle, scenario, peerBundles],
+  );
+
+  const [liveSpec, setLiveSpec] = useState<ChapterNarrativeSpec | null>(null);
+  const jobId = bundle.dataSource === 'live' ? bundle.summary.job_id : null;
+
+  useEffect(() => {
+    setLiveSpec(null);
+    if (!jobId || isModified) return undefined;
+    let cancelled = false;
+    void fetchLiveChapterNarrative(jobId, chapterId).then((res) => {
+      if (!cancelled && res) {
+        setLiveSpec(res);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, chapterId, isModified]);
+
+  return useMemo(
+    () => (!isModified && liveSpec ? mergeChapterNarrative(localSpec, liveSpec) : localSpec),
+    [isModified, liveSpec, localSpec],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Universal Viewport-Clamped Warm Paper Floating Tooltip
+// ---------------------------------------------------------------------------
+
+export interface FloatingTooltipRow {
+  label: string;
+  value: string;
+  tone?: 'neutral' | 'good' | 'warn' | 'bad';
+}
+
+export interface FloatingTooltipContent {
+  title: string;
+  subtitle?: string;
+  rows?: readonly FloatingTooltipRow[];
+  context?: string;
+}
+
+export interface FloatingTooltipState {
+  x: number;
+  y: number;
+  content: FloatingTooltipContent;
+}
+
+const TOOLTIP_EST_W = 316;
+const TOOLTIP_EST_H = 176;
+const TOOLTIP_OFFSET = 14;
+const VIEWPORT_MARGIN = 12;
+
+function clampTooltipPosition(clientX: number, clientY: number): { x: number; y: number } {
+  if (typeof window === 'undefined') {
+    return { x: clientX + TOOLTIP_OFFSET, y: clientY + TOOLTIP_OFFSET };
+  }
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+
+  let x = clientX + TOOLTIP_OFFSET;
+  if (x + TOOLTIP_EST_W > vw - VIEWPORT_MARGIN) {
+    x = Math.max(VIEWPORT_MARGIN, clientX - TOOLTIP_EST_W - TOOLTIP_OFFSET);
+  }
+
+  let y = clientY + TOOLTIP_OFFSET;
+  if (y + TOOLTIP_EST_H > vh - VIEWPORT_MARGIN) {
+    y = Math.max(VIEWPORT_MARGIN, clientY - TOOLTIP_EST_H - TOOLTIP_OFFSET);
+  }
+
+  return { x, y };
+}
+
+export function useFloatingTooltip() {
+  const [tooltip, setTooltip] = useState<FloatingTooltipState | null>(null);
+
+  const showTooltip = useCallback(
+    (e: ReactMouseEvent<Element>, content: FloatingTooltipContent) => {
+      const pos = clampTooltipPosition(e.clientX, e.clientY);
+      setTooltip({ x: pos.x, y: pos.y, content });
+    },
+    [],
+  );
+
+  const moveTooltip = useCallback(
+    (e: ReactMouseEvent<Element>, content?: FloatingTooltipContent) => {
+      const pos = clampTooltipPosition(e.clientX, e.clientY);
+      setTooltip((prev) => {
+        const resolved = content ?? prev?.content;
+        if (!resolved) return null;
+        return { x: pos.x, y: pos.y, content: resolved };
+      });
+    },
+    [],
+  );
+
+  const hideTooltip = useCallback(() => {
+    setTooltip(null);
+  }, []);
+
+  return { tooltip, showTooltip, moveTooltip, hideTooltip };
+}
+
+/**
+ * Viewport-clamped `position: fixed; pointer-events: none; z-index: 9999`
+ * Warm Paper floating tooltip with serif title, tabular-nums mono rows,
+ * and 1-line plain-English context.
+ */
+export function EditorialHoverTooltip({
+  tooltip,
+}: {
+  tooltip: FloatingTooltipState | null;
+}) {
+  if (!tooltip) return null;
+  const { x, y, content } = tooltip;
+
+  const toneClass = (tone?: 'neutral' | 'good' | 'warn' | 'bad') => {
+    if (tone === 'good') return 'text-mint';
+    if (tone === 'warn') return 'text-warn';
+    if (tone === 'bad') return 'text-alert';
+    return 'text-text';
+  };
+
+  return (
+    <div
+      role="tooltip"
+      className="er-float-tip space-y-1.5"
+      style={{ left: `${x}px`, top: `${y}px` }}
+    >
+      <div className="border-b border-hairline pb-1.5">
+        <div className="font-display text-[15px] leading-snug font-normal text-text">
+          {content.title}
+        </div>
+        {content.subtitle && (
+          <div className="font-mono text-[10px] text-text-3 mt-0.5">
+            {content.subtitle}
+          </div>
+        )}
+      </div>
+
+      {content.rows && content.rows.length > 0 && (
+        <dl className="space-y-1 font-mono text-[11px] tabular-nums">
+          {content.rows.map((row, idx) => (
+            <div
+              key={`${row.label}-${idx}`}
+              className="flex items-baseline justify-between gap-3"
+            >
+              <dt className="text-text-3 text-[10.5px]">{row.label}</dt>
+              <dd className={`font-medium text-right ${toneClass(row.tone)}`}>
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {content.context && (
+        <p className="pt-1 border-t border-hairline text-[11px] leading-snug text-text-2">
+          {content.context}
+        </p>
+      )}
+    </div>
   );
 }

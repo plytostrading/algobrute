@@ -22,14 +22,20 @@ import { Slider } from '@/components/ui/slider';
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
   type StatusTone,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
@@ -225,12 +231,15 @@ function formatBlockReasons(
 }
 
 function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLeg[] }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
+
   const validLegs = legs.filter((l) => l.equity_checkpoints.length >= 2);
   if (validLegs.length === 0) return null;
 
-  const w = 680;
-  const h = 196;
-  const pad = { top: 14, right: 18, bottom: 30, left: 56 };
+  const w = 960;
+  const h = 232;
+  const pad = { top: 18, right: 24, bottom: 34, left: 64 };
   const plotW = w - pad.left - pad.right;
   const plotH = h - pad.top - pad.bottom;
 
@@ -251,6 +260,10 @@ function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLe
   const yTicks = [yMin, yMin + (yMax - yMin) * 0.5, yMax];
   const xTickIdx = Array.from(
     new Set([0, Math.floor((nPts - 1) * 0.33), Math.floor((nPts - 1) * 0.67), nPts - 1]),
+  );
+
+  const allParity = validLegs.every(
+    (l) => Object.keys(l.block_reason_counts).length === 0 && l.pct_sessions_halted === 0,
   );
 
   return (
@@ -277,6 +290,10 @@ function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLe
         className="w-full h-auto block select-none"
         role="img"
         aria-label="Engine-native paired live-brake counterfactual normalized equity curves"
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          hideTooltip();
+        }}
       >
         {yTicks.map((tick, idx) => {
           const py = yToSvg(tick);
@@ -291,11 +308,11 @@ function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLe
                 strokeDasharray="2 3"
               />
               <text
-                x={pad.left - 8}
-                y={py + 3}
+                x={pad.left - 10}
+                y={py + 4}
                 textAnchor="end"
                 fill="var(--text-3)"
-                fontSize="10"
+                fontSize="11"
                 fontFamily="var(--f-mono)"
               >
                 {`${((tick - 1) * 100) >= 0 ? '+' : ''}${((tick - 1) * 100).toFixed(1)}%`}
@@ -331,12 +348,45 @@ function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLe
               d={d}
               fill="none"
               stroke={meta.color}
-              strokeWidth={legIdx === 0 ? 2.4 : 1.75}
-              strokeOpacity={legIdx === 0 ? 0.9 : 0.85}
+              strokeWidth={legIdx === 0 ? 1.85 : 1.55}
+              strokeOpacity={legIdx === 0 ? 0.92 : 0.85}
               strokeDasharray={meta.dashed ? '5 3' : legIdx === 1 ? '8 3' : undefined}
             />
           );
         })}
+
+        {hoverIdx != null && refCheckpoints[hoverIdx] && (
+          <g>
+            <line
+              x1={xToSvg(hoverIdx)}
+              x2={xToSvg(hoverIdx)}
+              y1={pad.top}
+              y2={pad.top + plotH}
+              stroke="var(--hairline-strong)"
+              strokeDasharray="2 2"
+            />
+            {validLegs.map((leg) => {
+              const meta = BRAKE_LEG_META[leg.label];
+              const ptIdx =
+                leg.equity_checkpoints.length === nPts
+                  ? hoverIdx
+                  : Math.round((hoverIdx / Math.max(1, nPts - 1)) * (leg.equity_checkpoints.length - 1));
+              const pt = leg.equity_checkpoints[ptIdx];
+              if (!pt) return null;
+              return (
+                <circle
+                  key={leg.label}
+                  cx={xToSvg(hoverIdx)}
+                  cy={yToSvg(pt.equity)}
+                  r={3.5}
+                  fill={meta.color}
+                  stroke="var(--surface)"
+                  strokeWidth={1.2}
+                />
+              );
+            })}
+          </g>
+        )}
 
         <line
           x1={pad.left}
@@ -349,16 +399,58 @@ function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLe
           <text
             key={idx}
             x={xToSvg(idx)}
-            y={pad.top + plotH + 16}
+            y={pad.top + plotH + 18}
             textAnchor={idx === 0 ? 'start' : idx === nPts - 1 ? 'end' : 'middle'}
             fill="var(--text-3)"
-            fontSize="10"
+            fontSize="11"
             fontFamily="var(--f-mono)"
           >
             {refCheckpoints[idx]?.date ?? ''}
           </text>
         ))}
+
+        {/* Transparent hover hit strips */}
+        {refCheckpoints.map((cp, idx) => {
+          const cx = xToSvg(idx);
+          const stripW = nPts > 1 ? plotW / (nPts - 1) : plotW;
+          const buildTip = () => ({
+            title: cp.date,
+            subtitle: 'Paired Rust Kernel-Brake Counterfactual',
+            rows: validLegs.map((leg) => {
+              const ptIdx =
+                leg.equity_checkpoints.length === nPts
+                  ? idx
+                  : Math.round((idx / Math.max(1, nPts - 1)) * (leg.equity_checkpoints.length - 1));
+              const pt = leg.equity_checkpoints[ptIdx];
+              const retPct = pt ? (pt.equity - 1) * 100 : 0;
+              return {
+                label: leg.label,
+                value: `${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}%`,
+                tone: retPct >= 0 ? ('good' as const) : ('bad' as const),
+              };
+            }),
+            context: allParity
+              ? 'All legs overlap identically in raw_unbraked baseline parity because drawdown stayed below the halt threshold.'
+              : 'Divergence between dashed braked legs and solid raw_unbraked shows avoided drawdown versus forgone rebound.',
+          });
+          return (
+            <rect
+              key={`${cp.date}-${idx}`}
+              x={Math.max(pad.left, cx - stripW / 2)}
+              y={pad.top}
+              width={stripW}
+              height={plotH}
+              fill="transparent"
+              onMouseEnter={(e) => {
+                setHoverIdx(idx);
+                showTooltip(e, buildTip());
+              }}
+              onMouseMove={(e) => moveTooltip(e, buildTip())}
+            />
+          );
+        })}
       </svg>
+      <EditorialHoverTooltip tooltip={tooltip} />
     </div>
   );
 }
@@ -371,6 +463,13 @@ export function Chapter7Bot({
   onFrameChange,
 }: Chapter7BotProps) {
   const { scenario, evidenceMode } = useEquityReportScenario();
+  const narrative = useChapterNarrative(7, bundle);
+  const {
+    tooltip: meterTooltip,
+    showTooltip: showMeterTooltip,
+    moveTooltip: moveMeterTooltip,
+    hideTooltip: hideMeterTooltip,
+  } = useFloatingTooltip();
   const isEvidence = viewMode === 'evidence' || evidenceMode;
   const p = bundle.passport;
 
@@ -930,6 +1029,8 @@ export function Chapter7Bot({
         currentText: `−${ddAbs.toFixed(2)}% / −10.0%`,
         ratio: Math.min(1, ddAbs / 10),
         tone: (ddAbs >= 8 ? 'bad' : ddAbs >= 4 ? 'warn' : 'good') as StatusTone,
+        context:
+          'Permanent drawdown latch trips at −10.0% peak-to-trough equity; requires explicit operator reset before resuming entries.',
       },
       {
         id: 'streak',
@@ -937,6 +1038,8 @@ export function Chapter7Bot({
         currentText: `${liveBook.lossStreak} / 5 (peak ${replayStats.peakLossStreak})`,
         ratio: Math.min(1, liveBook.lossStreak / 5),
         tone: (liveBook.lossStreak >= 4 ? 'bad' : liveBook.lossStreak >= 2 ? 'warn' : 'good') as StatusTone,
+        context:
+          'Tracks consecutive closed losing fills; reaching 5 straight losses triggers a live circuit-breaker review.',
       },
       {
         id: 'cusum',
@@ -944,6 +1047,8 @@ export function Chapter7Bot({
         currentText: `${cusumNeg.toFixed(2)} / 4.50`,
         ratio: Math.min(1, cusumNeg / 4.5),
         tone: (cusumNeg >= 4.0 ? 'bad' : cusumNeg >= 2.5 ? 'warn' : 'good') as StatusTone,
+        context:
+          'Accumulates persistent downside return surprises against backtest mean; crossing h = 4.5 flags structural edge erosion.',
       },
       {
         id: 'weight',
@@ -951,6 +1056,8 @@ export function Chapter7Bot({
         currentText: `${liveBook.investedPct.toFixed(1)}% / 100%`,
         ratio: Math.min(1, liveBook.investedPct / 100),
         tone: (liveBook.investedPct >= 95 ? 'warn' : 'good') as StatusTone,
+        context:
+          'Share of portfolio capital currently deployed in open equity exposure versus idle cash shield (capped at 1× unlevered).',
       },
       {
         id: 'slippage',
@@ -972,6 +1079,8 @@ export function Chapter7Bot({
                 : 'good'
             : 'muted'
         ) as StatusTone,
+        context:
+          'Compares realized rolling execution friction against the break-even slippage budget that zeroes out strategy expectancy.',
       },
     ];
   }, [
@@ -1431,17 +1540,11 @@ export function Chapter7Bot({
         </p>
       </ChapterMasthead>
 
-      {/* Bridging Prose → Exhibits 1–4: Operational Replay Cockpit */}
-      <div className="er-prose">
-        <p>
-          Step through the replay bar by bar — or jump directly to the first trade, the worst
-          drawdown trough, or the longest losing streak. Every journal entry, pipeline check, book
-          balance, and guardrail bar below reads strictly causally on or before the playhead date.
-        </p>
-      </div>
+      {/* Bridging Setup → Operational Replay Cockpit (Zero-Jitter Ordered Layout) */}
+      <ExhibitNarrativeSetup text={narrative.exhibits.ch7_replay_cockpit?.setup} />
 
-      {/* Exhibit 1: Replay Transport + Event Jump Bookmarks */}
-      <section className="space-y-6">
+      {/* Exhibit 1: Zero-Jitter Replay Cockpit — Transport -> Fixed-Height Charts -> Locked Pipeline/Strip/Meters/Journal */}
+      <section className="space-y-4 scroll-mt-20" id="er-exhibit-ch7_replay_cockpit">
         <div className="border-y border-hairline py-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div
@@ -1644,218 +1747,7 @@ export function Chapter7Bot({
           </div>
         </div>
 
-        {/* Exhibit 2: Bot Journal Prose + 4-Stage Decision Pipeline */}
-        <div className="space-y-4">
-          <div className="border-b border-hairline pb-4 space-y-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
-                Daily Bot Journal · {currentFrame?.bar.date ?? '—'}
-              </span>
-              <RegimeInline regime={currentFrame?.bar.regime ?? null} />
-            </div>
-            <p className="text-sm leading-relaxed text-text max-w-[76ch]">
-              On <span className="font-mono">{currentFrame?.bar.date ?? '—'}</span>, the market
-              climate reads{' '}
-              <span className="font-mono font-medium">
-                {liveBook.v25Cell ??
-                  (currentFrame?.bar.regime != null
-                    ? REGIME_PALETTE[currentFrame.bar.regime].name
-                    : 'UNKNOWN')}
-              </span>
-              {liveBook.v25Phase ? (
-                <>
-                  {' '}
-                  in transition phase <span className="font-mono">{liveBook.v25Phase}</span>
-                </>
-              ) : null}
-              . Capital stands{' '}
-              <LiveNum>{`${liveBook.investedPct.toFixed(1)}%`}</LiveNum> invested /{' '}
-              <LiveNum>{`${(100 - liveBook.investedPct).toFixed(1)}%`}</LiveNum> cash shield.{' '}
-              {liveBook.exitedToday.length > 0 ? (
-                <>
-                  OMS closed{' '}
-                  <span className="font-mono">{liveBook.exitedToday[0].ticker}</span> via{' '}
-                  <span className="font-mono">
-                    {liveBook.exitedToday[0].exit_reason ?? 'Exit'}
-                  </span>{' '}
-                  for{' '}
-                  <LiveNum
-                    tone={(liveBook.exitedToday[0].realized_pnl ?? 0) >= 0 ? 'good' : 'bad'}
-                  >
-                    {fmtUsd((liveBook.exitedToday[0].realized_pnl ?? 0) * capitalScale, true)}
-                  </LiveNum>
-                  .
-                </>
-              ) : liveBook.enteredToday.length > 0 ? (
-                <>
-                  OMS filled a new{' '}
-                  <span className="font-mono">{liveBook.enteredToday[0].side}</span> entry in{' '}
-                  <span className="font-mono">{liveBook.enteredToday[0].ticker}</span> at{' '}
-                  <span className="font-mono">
-                    {fmtUsd(liveBook.enteredToday[0].entry_price)}
-                  </span>{' '}
-                  <span className="font-mono text-[10.5px] text-text-3">(fwd-adj)</span>.
-                </>
-              ) : liveBook.openTrade ? (
-                <>
-                  Holding open <span className="font-mono">{liveBook.openTrade.ticker}</span> from{' '}
-                  <span className="font-mono">{liveBook.openTrade.entry_date}</span> (MTM{' '}
-                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
-                    {fmtUsd(liveBook.unrealizedUsd, true)}
-                  </LiveNum>
-                  {liveBook.openMtmPct != null
-                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
-                    : ''}
-                  ); OMS holds awaiting exit condition.
-                </>
-              ) : liveBook.positionOpen ? (
-                <>
-                  Position open (MTM{' '}
-                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
-                    {fmtUsd(liveBook.unrealizedUsd, true)}
-                  </LiveNum>
-                  {liveBook.openMtmPct != null
-                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
-                    : ''}
-                  ); OMS holds awaiting exit condition.
-                </>
-              ) : (
-                <>Position is flat; OMS sits in cash awaiting a qualified entry setup.</>
-              )}
-              {liveBook.eventNote ? (
-                <>
-                  {' '}
-                  <span className="font-mono text-[11px] text-text-2">
-                    [{liveBook.eventNote}]
-                  </span>
-                </>
-              ) : null}
-            </p>
-          </div>
-
-          {/* 4-Stage Decision Pipeline */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-hairline border-y border-hairline">
-            {decisionPipeline.map((item) => (
-              <div key={item.stage} className="bg-surface p-3.5 space-y-1">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
-                  {item.stage}
-                </div>
-                <div className="pt-0.5">
-                  <StatusWord tone={item.tone} className="text-xs">
-                    {item.status}
-                  </StatusWord>
-                </div>
-                <p className="text-[11px] text-text-2 leading-snug">{item.detail}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Exhibit 3: 6-Metric Live Book Strip + 5 Visual Running Guardrail Meters */}
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Equity</div>
-              <div className="mt-1 text-sm font-medium text-text">
-                {formatCompactUsd(liveBook.equityUsd)}
-              </div>
-            </div>
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Cash Shield</div>
-              <div className="mt-1 text-sm font-medium text-text">
-                {formatCompactUsd(liveBook.cashUsd)}
-              </div>
-            </div>
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Invested</div>
-              <div className="mt-1 text-sm font-medium text-text">
-                {formatCompactUsd(liveBook.investedUsd)}{' '}
-                <span className="text-[10.5px] text-text-2">
-                  ({liveBook.investedPct.toFixed(0)}%)
-                </span>
-              </div>
-            </div>
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Realized $</div>
-              <div
-                className={`mt-1 text-sm font-medium ${
-                  liveBook.realizedUsd >= 0 ? 'text-mint' : 'text-alert'
-                }`}
-              >
-                {fmtUsd(liveBook.realizedUsd, true)}
-              </div>
-            </div>
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Unrealized $</div>
-              <div
-                className={`mt-1 text-sm font-medium ${
-                  liveBook.unrealizedUsd > 0
-                    ? 'text-mint'
-                    : liveBook.unrealizedUsd < 0
-                      ? 'text-alert'
-                      : 'text-text-2'
-                }`}
-              >
-                {fmtUsd(liveBook.unrealizedUsd, true)}
-              </div>
-            </div>
-            <div className="bg-surface px-3 py-2.5">
-              <div className="text-[10px] uppercase text-text-2">Position</div>
-              <div
-                className={`mt-1 text-sm font-medium ${
-                  liveBook.positionOpen || liveBook.openTrade ? 'text-mint' : 'text-text-2'
-                }`}
-              >
-                {liveBook.openTrade
-                  ? `Long · ${liveBook.openTrade.ticker}`
-                  : liveBook.positionOpen
-                    ? `Long · ${bundle.summary.ticker}`
-                    : 'Flat'}
-                {liveBook.openMtmPct != null && (liveBook.positionOpen || liveBook.openTrade) ? (
-                  <>
-                    {' '}
-                    <span className="text-[10.5px] text-text-2">
-                      ({liveBook.openMtmPct >= 0 ? '+' : ''}
-                      {liveBook.openMtmPct.toFixed(2)}%)
-                    </span>
-                  </>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          {/* 5 Visual Running Guardrail Progress Meters (thin rectangular hairline tracks) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 border-b border-hairline pb-4">
-            {guardrailMeters.map((m) => {
-              const barColor =
-                m.tone === 'bad'
-                  ? 'bg-alert'
-                  : m.tone === 'warn'
-                    ? 'bg-warn'
-                    : m.tone === 'good'
-                      ? 'bg-mint'
-                      : 'bg-text-3';
-              return (
-                <div key={m.id} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
-                    <span className="text-text-2 truncate">{m.label}</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-bg-2 overflow-hidden" aria-hidden="true">
-                    <div
-                      className={`h-full transition-all duration-150 ${barColor}`}
-                      style={{ width: `${Math.round(m.ratio * 100)}%` }}
-                    />
-                  </div>
-                  <div className="font-mono text-[10.5px] tabular-nums text-text">
-                    {m.currentText}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Exhibit 4: Capital & Cash Shield Stacked Area + Underwater Drawdown Replay */}
+        {/* Fixed-Height Animated Replay Charts immediately beneath Transport Bar (Zero-Jitter Lock) */}
         <EditorialExhibit
           title="Capital & cash shield replay with underwater drawdown"
           subtitle={`Stacked invested capital vs. idle cash shield scaled to ${formatCompactUsd(scenario.capitalUsd)} through ${currentFrame?.bar.date ?? '—'}; entry fills marked on curve.`}
@@ -1868,13 +1760,13 @@ export function Chapter7Bot({
             </ToggleTextButton>
           }
         >
-          <div className="space-y-3">
+          <div className="space-y-3 er-cockpit-chart-lock">
             {frames.length === 0 ? (
               <p className="py-12 text-center text-xs text-text-2">
                 No time-series bars available for playback.
               </p>
             ) : showTimelineTable ? (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto h-[363px] overflow-y-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
@@ -2136,6 +2028,248 @@ export function Chapter7Bot({
             </div>
           </div>
         </EditorialExhibit>
+
+        {/* Locked-Height Telemetry Bands Below Replay Charts (Zero Vertical Layout Shift) */}
+        <div className="space-y-4">
+          {/* 4-Stage Decision Pipeline (locked 82px height) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-hairline border-y border-hairline">
+            {decisionPipeline.map((item) => (
+              <div
+                key={item.stage}
+                className="bg-surface px-3.5 py-2.5 er-bot-pipeline-locked flex flex-col justify-between"
+              >
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3 truncate">
+                  {item.stage}
+                </div>
+                <div>
+                  <StatusWord tone={item.tone} className="text-xs">
+                    {item.status}
+                  </StatusWord>
+                </div>
+                <p className="text-[11px] text-text-2 leading-tight line-clamp-2">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* 6-Metric Live Book Strip (locked 78px height) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Equity</div>
+              <div className="mt-1 text-sm font-medium text-text truncate">
+                {formatCompactUsd(liveBook.equityUsd)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Cash Shield</div>
+              <div className="mt-1 text-sm font-medium text-text truncate">
+                {formatCompactUsd(liveBook.cashUsd)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Invested</div>
+              <div className="mt-1 text-sm font-medium text-text truncate">
+                {formatCompactUsd(liveBook.investedUsd)}{' '}
+                <span className="text-[10.5px] text-text-2">
+                  ({liveBook.investedPct.toFixed(0)}%)
+                </span>
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Realized $</div>
+              <div
+                className={`mt-1 text-sm font-medium truncate ${
+                  liveBook.realizedUsd >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {fmtUsd(liveBook.realizedUsd, true)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Unrealized $</div>
+              <div
+                className={`mt-1 text-sm font-medium truncate ${
+                  liveBook.unrealizedUsd > 0
+                    ? 'text-mint'
+                    : liveBook.unrealizedUsd < 0
+                      ? 'text-alert'
+                      : 'text-text-2'
+                }`}
+              >
+                {fmtUsd(liveBook.unrealizedUsd, true)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5 er-bot-strip-locked flex flex-col justify-center">
+              <div className="text-[10px] uppercase text-text-2">Position</div>
+              <div
+                className={`mt-1 text-sm font-medium truncate ${
+                  liveBook.positionOpen || liveBook.openTrade ? 'text-mint' : 'text-text-2'
+                }`}
+              >
+                {liveBook.openTrade
+                  ? `Long · ${liveBook.openTrade.ticker}`
+                  : liveBook.positionOpen
+                    ? `Long · ${bundle.summary.ticker}`
+                    : 'Flat'}
+                {liveBook.openMtmPct != null && (liveBook.positionOpen || liveBook.openTrade) ? (
+                  <>
+                    {' '}
+                    <span className="text-[10.5px] text-text-2">
+                      ({liveBook.openMtmPct >= 0 ? '+' : ''}
+                      {liveBook.openMtmPct.toFixed(2)}%)
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {/* 5 Visual Running Guardrail Meters (locked 62px height + hover tooltips) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 border-b border-hairline pb-3">
+            {guardrailMeters.map((m) => {
+              const barColor =
+                m.tone === 'bad'
+                  ? 'bg-alert'
+                  : m.tone === 'warn'
+                    ? 'bg-warn'
+                    : m.tone === 'good'
+                      ? 'bg-mint'
+                      : 'bg-text-3';
+              const meterTip = {
+                title: m.label,
+                subtitle: `Playhead ${currentFrame?.bar.date ?? '—'}`,
+                rows: [
+                  {
+                    label: 'Current / Limit',
+                    value: m.currentText,
+                    tone: m.tone === 'muted' ? ('neutral' as const) : m.tone,
+                  },
+                  {
+                    label: 'Utilization',
+                    value: `${Math.round(m.ratio * 100)}%`,
+                  },
+                ],
+                context: m.context,
+              };
+              return (
+                <div
+                  key={m.id}
+                  className="er-bot-meter-locked flex flex-col justify-between py-1 cursor-default"
+                  onMouseEnter={(e) => showMeterTooltip(e, meterTip)}
+                  onMouseMove={(e) => moveMeterTooltip(e, meterTip)}
+                  onMouseLeave={hideMeterTooltip}
+                >
+                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="text-text-2 truncate">{m.label}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-bg-2 overflow-hidden" aria-hidden="true">
+                    <div
+                      className={`h-full transition-all duration-150 ${barColor}`}
+                      style={{ width: `${Math.round(m.ratio * 100)}%` }}
+                    />
+                  </div>
+                  <div className="font-mono text-[10.5px] tabular-nums text-text truncate">
+                    {m.currentText}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Locked-Height Daily Bot Journal (88px with overflow-y: auto) */}
+          <div className="border-b border-hairline pb-3 er-bot-journal-locked pr-1 space-y-1.5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Daily Bot Journal · {currentFrame?.bar.date ?? '—'}
+              </span>
+              <RegimeInline regime={currentFrame?.bar.regime ?? null} />
+            </div>
+            <p className="text-sm leading-relaxed text-text max-w-[76ch]">
+              On <span className="font-mono">{currentFrame?.bar.date ?? '—'}</span>, the market
+              climate reads{' '}
+              <span className="font-mono font-medium">
+                {liveBook.v25Cell ??
+                  (currentFrame?.bar.regime != null
+                    ? REGIME_PALETTE[currentFrame.bar.regime].name
+                    : 'UNKNOWN')}
+              </span>
+              {liveBook.v25Phase ? (
+                <>
+                  {' '}
+                  in transition phase <span className="font-mono">{liveBook.v25Phase}</span>
+                </>
+              ) : null}
+              . Capital stands{' '}
+              <LiveNum>{`${liveBook.investedPct.toFixed(1)}%`}</LiveNum> invested /{' '}
+              <LiveNum>{`${(100 - liveBook.investedPct).toFixed(1)}%`}</LiveNum> cash shield.{' '}
+              {liveBook.exitedToday.length > 0 ? (
+                <>
+                  OMS closed{' '}
+                  <span className="font-mono">{liveBook.exitedToday[0].ticker}</span> via{' '}
+                  <span className="font-mono">
+                    {liveBook.exitedToday[0].exit_reason ?? 'Exit'}
+                  </span>{' '}
+                  for{' '}
+                  <LiveNum
+                    tone={(liveBook.exitedToday[0].realized_pnl ?? 0) >= 0 ? 'good' : 'bad'}
+                  >
+                    {fmtUsd((liveBook.exitedToday[0].realized_pnl ?? 0) * capitalScale, true)}
+                  </LiveNum>
+                  .
+                </>
+              ) : liveBook.enteredToday.length > 0 ? (
+                <>
+                  OMS filled a new{' '}
+                  <span className="font-mono">{liveBook.enteredToday[0].side}</span> entry in{' '}
+                  <span className="font-mono">{liveBook.enteredToday[0].ticker}</span> at{' '}
+                  <span className="font-mono">
+                    {fmtUsd(liveBook.enteredToday[0].entry_price)}
+                  </span>{' '}
+                  <span className="font-mono text-[10.5px] text-text-3">(fwd-adj)</span>.
+                </>
+              ) : liveBook.openTrade ? (
+                <>
+                  Holding open <span className="font-mono">{liveBook.openTrade.ticker}</span> from{' '}
+                  <span className="font-mono">{liveBook.openTrade.entry_date}</span> (MTM{' '}
+                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
+                    {fmtUsd(liveBook.unrealizedUsd, true)}
+                  </LiveNum>
+                  {liveBook.openMtmPct != null
+                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
+                    : ''}
+                  ); OMS holds awaiting exit condition.
+                </>
+              ) : liveBook.positionOpen ? (
+                <>
+                  Position open (MTM{' '}
+                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
+                    {fmtUsd(liveBook.unrealizedUsd, true)}
+                  </LiveNum>
+                  {liveBook.openMtmPct != null
+                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
+                    : ''}
+                  ); OMS holds awaiting exit condition.
+                </>
+              ) : (
+                <>Position is flat; OMS sits in cash awaiting a qualified entry setup.</>
+              )}
+              {liveBook.eventNote ? (
+                <>
+                  {' '}
+                  <span className="font-mono text-[11px] text-text-2">
+                    [{liveBook.eventNote}]
+                  </span>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+
+        <ExhibitNarrativeReading
+          reading={narrative.exhibits.ch7_replay_cockpit?.reading}
+          crossReference={narrative.exhibits.ch7_replay_cockpit?.cross_reference}
+          collateralLinks={narrative.exhibits.ch7_replay_cockpit?.collateralLinks}
+        />
+        <EditorialHoverTooltip tooltip={meterTooltip} />
       </section>
 
       {/* Bridging Prose → Exhibit 5: Drift Detector Suite */}
@@ -2154,6 +2288,7 @@ export function Chapter7Bot({
       {/* Drift Suite Row 1: Mean/Variance CUSUM + Win-Rate/Payoff SPRT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <EditorialExhibit
+          id="er-exhibit-ch7_cusum"
           className="lg:col-span-6"
           title={
             cusumMode === 'variance'
@@ -2190,6 +2325,7 @@ export function Chapter7Bot({
             </span>
           }
         >
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch7_cusum?.setup} />
           {(cusumMode === 'variance' ? driftSuite.varianceCusum : cusum).length === 0 ? (
             <p className="py-10 text-center text-xs text-text-2">
               CUSUM requires passport return mean/std and closed trades.
@@ -2363,9 +2499,15 @@ export function Chapter7Bot({
               </ResponsiveContainer>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch7_cusum?.reading}
+            crossReference={narrative.exhibits.ch7_cusum?.cross_reference}
+            collateralLinks={narrative.exhibits.ch7_cusum?.collateralLinks}
+          />
         </EditorialExhibit>
 
         <EditorialExhibit
+          id="er-exhibit-ch7_sprt"
           className="lg:col-span-6"
           title={
             sprtMode === 'payoff'
@@ -2409,6 +2551,7 @@ export function Chapter7Bot({
             </span>
           }
         >
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch7_sprt?.setup} />
           <div className="space-y-3">
             {sprtMode !== 'payoff' && sprt && sprtConfig && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 border-y border-hairline py-2 font-mono text-[11px] tabular-nums text-text-2">
@@ -2590,12 +2733,18 @@ export function Chapter7Bot({
               </p>
             )}
           </div>
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch7_sprt?.reading}
+            crossReference={narrative.exhibits.ch7_sprt?.cross_reference}
+            collateralLinks={narrative.exhibits.ch7_sprt?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Drift Suite Row 2: Rolling 63d/126d Sharpe & Mean Z-Score + Regime-Occupancy PSI */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <EditorialExhibit
+          id="er-exhibit-ch7_rolling_drift"
           className="lg:col-span-6"
           title={
             rollingMode === 'zscore'
@@ -2634,6 +2783,7 @@ export function Chapter7Bot({
             </span>
           }
         >
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch7_rolling_drift?.setup} />
           {rollingChartData.length === 0 ? (
             <p className="py-10 text-center text-xs text-text-2">
               At least 63 daily return sessions are needed for rolling Sharpe / Z-score tracking.
@@ -2744,9 +2894,15 @@ export function Chapter7Bot({
               </ResponsiveContainer>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch7_rolling_drift?.reading}
+            crossReference={narrative.exhibits.ch7_rolling_drift?.cross_reference}
+            collateralLinks={narrative.exhibits.ch7_rolling_drift?.collateralLinks}
+          />
         </EditorialExhibit>
 
         <EditorialExhibit
+          id="er-exhibit-ch7_psi"
           className="lg:col-span-6"
           title="Regime-occupancy Population Stability Index (PSI)"
           subtitle="Compares recent regime mix vs. full discovery baseline (<0.10 stable · 0.10–0.25 moderate · >0.25 severe)."
@@ -2774,6 +2930,7 @@ export function Chapter7Bot({
           }
           footnote="PSI = Σ (q_k − p_k) · ln(q_k / p_k) with ε = 10⁻⁴ smoothing. Elevated PSI warns that current market weather no longer matches the training distribution."
         >
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch7_psi?.setup} />
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
               <div className="bg-surface px-3 py-2 flex items-baseline justify-between gap-2">
@@ -2884,13 +3041,21 @@ export function Chapter7Bot({
               </div>
             )}
           </div>
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch7_psi?.reading}
+            crossReference={narrative.exhibits.ch7_psi?.cross_reference}
+            collateralLinks={narrative.exhibits.ch7_psi?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Engine-Native Paired Live-Brake Counterfactual (Rust kernel_paired) */}
       {brakeCf && brakeCf.legs.length > 0 && (
-        <EditorialExhibit
-          title="Engine-Native Paired Live-Brake Counterfactual"
+        <div className="space-y-4">
+          <ExhibitNarrativeSetup text={narrative.exhibits.ch7_brake_counterfactual?.setup} />
+          <EditorialExhibit
+            id="er-exhibit-ch7_brake_counterfactual"
+            title="Engine-Native Paired Live-Brake Counterfactual"
           subtitle={`${
             brakeCf.mode === 'kernel_paired'
               ? 'Verified Rust kernel-paired replay (kernel_paired)'
@@ -2986,12 +3151,21 @@ export function Chapter7Bot({
               </EditorialNote>
             )}
           </div>
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch7_brake_counterfactual?.reading}
+            crossReference={narrative.exhibits.ch7_brake_counterfactual?.cross_reference}
+            collateralLinks={narrative.exhibits.ch7_brake_counterfactual?.collateralLinks}
+          />
         </EditorialExhibit>
+        </div>
       )}
 
       {/* Interactive Auto-Brake Edge-Decay Simulator */}
-      <EditorialExhibit
-        title="Interactive auto-brake edge-decay simulator"
+      <div className="space-y-4">
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch7_edge_decay?.setup} />
+        <EditorialExhibit
+          id="er-exhibit-ch7_edge_decay"
+          title="Interactive auto-brake edge-decay simulator"
         subtitle="Injects 0%–70% per-trade edge decay and compares unbraked equity against automatic CUSUM/SPRT halting."
         actions={
           <StatusWord
@@ -3177,22 +3351,20 @@ export function Chapter7Bot({
             </div>
           )}
         </div>
+        <ExhibitNarrativeReading
+          reading={narrative.exhibits.ch7_edge_decay?.reading}
+          crossReference={narrative.exhibits.ch7_edge_decay?.cross_reference}
+          collateralLinks={narrative.exhibits.ch7_edge_decay?.collateralLinks}
+        />
       </EditorialExhibit>
-
-      {/* Bridging Prose → Exhibit 6: 3-Year Forward Fan & Terminal Histogram */}
-      <div className="er-prose">
-        <p>
-          Finally, assuming the strategy’s historical daily return structure persists without decay,
-          what range of 3-year wealth trajectories could an investor actually experience? Chaining
-          random-length blocks of real trading days via the Politis–Romano{' '}
-          <GlossaryTerm termKey="stationary_block_bootstrap" /> (756 sessions, 2,000 paths, average
-          block 15 days) preserves volatility clustering and maps the full distribution at your{' '}
-          <LiveNum>{formatCompactUsd(scenario.capitalUsd)}</LiveNum> scenario allocation.
-        </p>
       </div>
+
+      {/* Bridging Setup → Exhibit 6: 3-Year Forward Fan & Terminal Histogram */}
+      <ExhibitNarrativeSetup text={narrative.exhibits.ch7_forward_fan?.setup} />
 
       {/* Exhibit 6: Projected 3-Year Forward Fan & Terminal 3-Year Return Histogram */}
       <EditorialExhibit
+        id="er-exhibit-ch7_forward_fan"
         title="Projected 3-year forward fan & terminal return distribution"
         subtitle={
           usingEngineFan && engineForwardFan
@@ -3471,7 +3643,18 @@ export function Chapter7Bot({
             </div>
           </div>
         )}
+        <ExhibitNarrativeReading
+          reading={narrative.exhibits.ch7_forward_fan?.reading}
+          crossReference={narrative.exhibits.ch7_forward_fan?.cross_reference}
+          collateralLinks={narrative.exhibits.ch7_forward_fan?.collateralLinks}
+        />
       </EditorialExhibit>
+
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer (Circuit-Breaker Taxonomy, SH-001..SH-008, Live-vs-Replay Caveat) */}
       <AppendixDrawer

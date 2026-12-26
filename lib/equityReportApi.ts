@@ -41,6 +41,13 @@ import type {
   WaitOverlapPolicy,
 } from '@/types/equityReport';
 import type { JitReportSectionSpec } from '@/lib/jitLayoutEngine';
+import type {
+  ChapterNarrativeSpec,
+  CollateralEdge,
+  ExhibitNarrativeSlot,
+  NarrativeChapterId,
+} from '@/lib/chapterNarrativeEngine';
+import type { ReportChapterId } from '@/types/equityReport';
 
 /**
  * Mirrors `_KNOB_REGISTRY` in algobrute/services/delta_packet_service.py:46-109.
@@ -516,6 +523,418 @@ export async function deleteLiveJitSection(
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Live Chapter Narrative API Client (404 / network-error tolerant)
+// ---------------------------------------------------------------------------
+
+/**
+ * Canonical mapping from all 45 backend `CHAPTER_COLLATERAL_GRAPH` exhibit IDs
+ * (`algobrute.annotation.templates.chapter_narrative`) to frontend DOM anchor IDs
+ * (`EXHIBIT_ANCHORS_BY_CHAPTER`).
+ */
+export const BACKEND_TO_FRONTEND_EXHIBIT_IDS: Record<string, readonly string[]> = {
+  // Chapter 1 (7)
+  hero_equity: ['ch1_equity_drawdown'],
+  risk_scorecard: ['ch1_risk_scorecard'],
+  monthly_rhythm: ['ch1_monthly_rhythm'],
+  trade_waterfall: ['ch1_trade_waterfall'],
+  drop_best_k: ['ch1_drop_best_k'],
+  gate_dumbbell: ['ch1_gate_clearance'],
+  deployment_ladder: ['ch1_deployment_ladder'],
+  // Chapter 2 (2)
+  strategy_dna: ['ch2_strategy_dna'],
+  worked_trade: ['ch2_worked_trade'],
+  // Chapter 3 (6)
+  crash_replays: ['ch3_crash_replay'],
+  regime_ci_table: ['ch3_regime_table'],
+  regime_violins: ['ch3_regime_violins'],
+  matrix_12cell: ['ch3_matrix12'],
+  climate_mix: ['ch3_climate_outlook'],
+  regime_banded_equity: ['ch3_price_equity_regimes'],
+  // Chapter 4 (9)
+  discovery_holdout_strip: ['ch4_discovery_holdout'],
+  bootstrap_ci_bar: ['ch4_bootstrap_ci'],
+  dsr_decay: ['ch4_dsr_decay'],
+  param_stability_3d: ['ch4_param_surface'],
+  cpcv_splits: ['ch4_cpcv_splits'],
+  tail_ribbon: ['ch4_tail_ribbon'],
+  trade_histogram_kde: ['ch4_trade_portrait'],
+  normal_qq: ['ch4_normal_qq'],
+  daily_tail_vs_bell: ['ch4_tail_histogram'],
+  // Chapter 5 (6)
+  cost_waterfall: ['ch5_cost_bridge'],
+  mae_mfe_scatter: ['ch5_mae_mfe'],
+  holding_anatomy: ['ch5_holding_period'],
+  exit_reasons: ['ch5_exit_reasons'],
+  setup_funnel: ['ch5_setup_funnel'],
+  trade_ledger: ['ch5_trade_ledger'],
+  // Chapter 6 (5)
+  sizing_desk: ['ch6_capacity_kelly'],
+  impact_scaling: ['ch6_capital_curve'],
+  kelly_table: ['ch6_capacity_kelly'],
+  shock_breaking_point: ['ch6_shock_breaking'],
+  risk_cushion_3d: ['ch6_risk_cushion'],
+  // Chapter 7 (6)
+  holdout_replay: ['ch7_replay_cockpit'],
+  guardrail_meters: ['ch7_replay_cockpit'],
+  cusum_sprt: ['ch7_cusum', 'ch7_sprt'],
+  rolling_drift_psi: ['ch7_rolling_drift', 'ch7_psi'],
+  brake_counterfactual: ['ch7_brake_counterfactual'],
+  forward_fan_3y: ['ch7_forward_fan'],
+  // Chapter 8 (4)
+  peer_frontier: ['ch8_frontier_lorenz'],
+  lorenz_gini: ['ch8_frontier_lorenz'],
+  mbb_peer_diff: ['ch8_metric_deltas'],
+  soak_cutover_gate: ['ch8_governance_handoff'],
+};
+
+const SECONDARY_BACKEND_EXHIBITS = new Set([
+  'sizing_desk',
+  'guardrail_meters',
+  'lorenz_gini',
+]);
+
+const FRONTEND_EXHIBIT_META: Record<
+  string,
+  { chapter: NarrativeChapterId; label: string }
+> = {
+  // Chapter 1
+  ch1_equity_drawdown: { chapter: 1, label: 'Ch. 1 · Growth & Drawdown' },
+  ch1_gate_clearance: { chapter: 1, label: 'Ch. 1 · Evidence Gate Clearance' },
+  ch1_risk_scorecard: { chapter: 1, label: 'Ch. 1 · 10-KPI Scorecard' },
+  ch1_monthly_rhythm: { chapter: 1, label: 'Ch. 1 · Monthly Return Rhythm' },
+  ch1_trade_waterfall: { chapter: 1, label: 'Ch. 1 · Trade Waterfall' },
+  ch1_drop_best_k: { chapter: 1, label: 'Ch. 1 · Drop-Best-k Stress' },
+  ch1_deployment_ladder: { chapter: 1, label: 'Ch. 1 · Deployment Ladder' },
+  // Chapter 2
+  ch2_strategy_dna: { chapter: 2, label: 'Ch. 2 · Strategy DNA' },
+  ch2_worked_trade: { chapter: 2, label: 'Ch. 2 · Worked Median Trade' },
+  // Chapter 3
+  ch3_crash_replay: { chapter: 3, label: 'Ch. 3 · Crash Protection Replay' },
+  ch3_regime_table: { chapter: 3, label: 'Ch. 3 · Entry Regime Table' },
+  ch3_regime_violins: { chapter: 3, label: 'Ch. 3 · Return Violins & IQR' },
+  ch3_climate_outlook: { chapter: 3, label: 'Ch. 3 · Climate-Mix Expectancy' },
+  ch3_matrix12: { chapter: 3, label: 'Ch. 3 · 12-Cell Regime Matrix' },
+  ch3_price_equity_regimes: { chapter: 3, label: 'Ch. 3 · Four Stress Regimes' },
+  // Chapter 4
+  ch4_discovery_holdout: { chapter: 4, label: 'Ch. 4 · Discovery → Holdout' },
+  ch4_bootstrap_ci: { chapter: 4, label: 'Ch. 4 · Bootstrap 95% CI' },
+  ch4_dsr_decay: { chapter: 4, label: 'Ch. 4 · DSR Trial Decay' },
+  ch4_equity_fan: { chapter: 4, label: 'Ch. 4 · 252-Bar Equity Fan' },
+  ch4_param_surface: { chapter: 4, label: 'Ch. 4 · Parameter Sensitivity Grid' },
+  ch4_cpcv_splits: { chapter: 4, label: 'Ch. 4 · CPCV Split Dispersion' },
+  ch4_tail_ribbon: { chapter: 4, label: 'Ch. 4 · Return Distribution Ribbon' },
+  ch4_trade_portrait: { chapter: 4, label: 'Ch. 4 · Trade Return Portrait' },
+  ch4_normal_qq: { chapter: 4, label: 'Ch. 4 · Normal Q-Q Tail Check' },
+  ch4_tail_histogram: { chapter: 4, label: 'Ch. 4 · Tail Risk Histogram' },
+  // Chapter 5
+  ch5_cost_bridge: { chapter: 5, label: 'Ch. 5 · Gross-to-Net Cost Bridge' },
+  ch5_mae_mfe: { chapter: 5, label: 'Ch. 5 · MAE vs. MFE Scatter' },
+  ch5_holding_period: { chapter: 5, label: 'Ch. 5 · Holding-Period Anatomy' },
+  ch5_stop_target: { chapter: 5, label: 'Ch. 5 · Stop / Target Preview' },
+  ch5_setup_funnel: { chapter: 5, label: 'Ch. 5 · Setup-to-Fill Funnel' },
+  ch5_exit_reasons: { chapter: 5, label: 'Ch. 5 · Exit Reasons' },
+  ch5_long_short: { chapter: 5, label: 'Ch. 5 · Long vs. Short Split' },
+  ch5_trade_ledger: { chapter: 5, label: 'Ch. 5 · Executed Trade Ledger' },
+  // Chapter 6
+  ch6_capital_curve: { chapter: 6, label: 'Ch. 6 · Capital Scaling Curve' },
+  ch6_capacity_kelly: { chapter: 6, label: 'Ch. 6 · Capacity vs. Kelly Sizing' },
+  ch6_shock_breaking: { chapter: 6, label: 'Ch. 6 · Shock Breaking Point' },
+  ch6_risk_cushion: { chapter: 6, label: 'Ch. 6 · 3D Risk Cushion' },
+  // Chapter 7
+  ch7_replay_cockpit: { chapter: 7, label: 'Ch. 7 · Causal Replay Cockpit' },
+  ch7_cusum: { chapter: 7, label: 'Ch. 7 · CUSUM Drift Monitor' },
+  ch7_sprt: { chapter: 7, label: 'Ch. 7 · SPRT Likelihood Ratio' },
+  ch7_rolling_drift: { chapter: 7, label: 'Ch. 7 · Rolling Drift' },
+  ch7_psi: { chapter: 7, label: 'Ch. 7 · Regime PSI Monitor' },
+  ch7_brake_counterfactual: { chapter: 7, label: 'Ch. 7 · Live-Brake Counterfactual' },
+  ch7_edge_decay: { chapter: 7, label: 'Ch. 7 · Auto-Brake Simulator' },
+  ch7_forward_fan: { chapter: 7, label: 'Ch. 7 · 3-Year Forward Fan' },
+  // Chapter 8
+  ch8_frontier_lorenz: { chapter: 8, label: 'Ch. 8 · Frontier & Lorenz' },
+  ch8_metric_deltas: { chapter: 8, label: 'Ch. 8 · Aligned Metric Deltas' },
+  ch8_trade_diff: { chapter: 8, label: 'Ch. 8 · Matched Trade Diff' },
+  ch8_gate_flips: { chapter: 8, label: 'Ch. 8 · Gate Flips & Parameters' },
+  ch8_governance_handoff: { chapter: 8, label: 'Ch. 8 · Promotion Gates & Sign-Off' },
+};
+
+function dedupeCollateralLinks(
+  links: readonly CollateralEdge[],
+  sourceFrontendId: string,
+): CollateralEdge[] {
+  const seen = new Set<string>();
+  const out: CollateralEdge[] = [];
+  for (const edge of links) {
+    if (!edge.targetAnchor || edge.targetAnchor === sourceFrontendId) continue;
+    const key = `${edge.targetChapter}:${edge.targetAnchor}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(edge);
+  }
+  return out;
+}
+
+function resolveCollateralRef(
+  rawRef: unknown,
+  sourceFrontendId: string,
+): CollateralEdge | null {
+  if (typeof rawRef !== 'string' || !rawRef.trim()) return null;
+  const trimmed = rawRef.trim();
+  const mappedTargets = BACKEND_TO_FRONTEND_EXHIBIT_IDS[trimmed];
+  const targetAnchor = mappedTargets?.[0] ?? trimmed;
+  if (targetAnchor === sourceFrontendId) return null;
+  const meta = FRONTEND_EXHIBIT_META[targetAnchor];
+  if (!meta) return null;
+  return {
+    label: meta.label,
+    targetChapter: meta.chapter,
+    targetAnchor,
+  };
+}
+
+function normalizeCollateralEdge(raw: unknown): CollateralEdge | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const label = typeof r.label === 'string' ? r.label : '';
+  const targetChapterRaw = r.targetChapter ?? r.target_chapter;
+  const rawAnchor =
+    typeof r.targetAnchor === 'string'
+      ? r.targetAnchor
+      : typeof r.target_anchor === 'string'
+        ? r.target_anchor
+        : '';
+  const mappedTargets = BACKEND_TO_FRONTEND_EXHIBIT_IDS[rawAnchor];
+  const targetAnchor = mappedTargets?.[0] ?? rawAnchor;
+  const meta = FRONTEND_EXHIBIT_META[targetAnchor];
+  const chNum = Number(targetChapterRaw ?? meta?.chapter);
+  const resolvedLabel = label || meta?.label || '';
+  if (
+    !resolvedLabel ||
+    !targetAnchor ||
+    !Number.isInteger(chNum) ||
+    chNum < 1 ||
+    chNum > 8
+  ) {
+    return null;
+  }
+  const validRelations = new Set([
+    'corroborates',
+    'constrains',
+    'explains',
+    'stress_tests',
+    'gates',
+  ]);
+  const relation =
+    typeof r.relation === 'string' && validRelations.has(r.relation)
+      ? (r.relation as CollateralEdge['relation'])
+      : undefined;
+  return {
+    label: resolvedLabel,
+    targetChapter: chNum as ReportChapterId,
+    targetAnchor,
+    ...(relation ? { relation } : {}),
+  };
+}
+
+interface NormalizedBackendExhibitEntry {
+  rawBackendId: string;
+  slot: ExhibitNarrativeSlot;
+}
+
+function normalizeExhibitSlot(raw: unknown): NormalizedBackendExhibitEntry[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const r = raw as Record<string, unknown>;
+  const rawId = typeof r.exhibit_id === 'string' ? r.exhibit_id.trim() : '';
+  const exhibit_title =
+    typeof r.exhibit_title === 'string' && r.exhibit_title.trim()
+      ? r.exhibit_title
+      : rawId;
+  const setup = typeof r.setup === 'string' ? r.setup : '';
+  const reading = typeof r.reading === 'string' ? r.reading : '';
+  const cross_reference =
+    typeof r.cross_reference === 'string' ? r.cross_reference : '';
+  if (!rawId || !setup || !reading || !cross_reference) return [];
+
+  const targetFrontendIds = BACKEND_TO_FRONTEND_EXHIBIT_IDS[rawId] ?? [rawId];
+
+  const rawStructuredLinks = Array.isArray(r.collateralLinks)
+    ? r.collateralLinks
+    : Array.isArray(r.collateral_links)
+      ? r.collateral_links
+      : [];
+  const structuredLinks = rawStructuredLinks
+    .map(normalizeCollateralEdge)
+    .filter((item): item is CollateralEdge => item !== null);
+
+  const rawRefs = Array.isArray(r.collateral_refs) ? r.collateral_refs : [];
+
+  return targetFrontendIds.map((frontendId) => {
+    const resolvedRefs = rawRefs
+      .map((ref) => resolveCollateralRef(ref, frontendId))
+      .filter((item): item is CollateralEdge => item !== null);
+    const collateralLinks = dedupeCollateralLinks(
+      [...structuredLinks, ...resolvedRefs],
+      frontendId,
+    );
+    return {
+      rawBackendId: rawId,
+      slot: {
+        exhibit_id: frontendId,
+        exhibit_title,
+        setup,
+        reading,
+        cross_reference,
+        collateralLinks,
+      },
+    };
+  });
+}
+
+/**
+ * Safely merges a hydrated `liveSpec` over deterministic `localSpec`:
+ * - Preserves `localSlot` intact for any unmapped / frontend-only exhibits
+ *   (e.g. `ch4_equity_fan`, `ch5_stop_target`, `ch5_long_short`, `ch7_edge_decay`,
+ *   `ch8_trade_diff`, `ch8_gate_flips`).
+ * - Preserves `localSlot.collateralLinks` when a live slot supplies no resolved links.
+ * - Preserves `strategy_id`, `ticker`, and `next_chapter_bridge` when omitted or null.
+ */
+export function mergeChapterNarrative(
+  localSpec: ChapterNarrativeSpec,
+  liveSpec: ChapterNarrativeSpec,
+): ChapterNarrativeSpec {
+  const mergedExhibits: Record<string, ExhibitNarrativeSlot> = {};
+  for (const anchor of localSpec.exhibit_order) {
+    const localSlot = localSpec.exhibits[anchor];
+    const liveSlot = liveSpec.exhibits[anchor];
+    if (localSlot && liveSlot) {
+      mergedExhibits[anchor] = {
+        ...localSlot,
+        ...liveSlot,
+        exhibit_id: anchor,
+        exhibit_title: liveSlot.exhibit_title || localSlot.exhibit_title,
+        setup: liveSlot.setup || localSlot.setup,
+        reading: liveSlot.reading || localSlot.reading,
+        cross_reference: liveSlot.cross_reference || localSlot.cross_reference,
+        collateralLinks:
+          liveSlot.collateralLinks.length > 0
+            ? liveSlot.collateralLinks
+            : localSlot.collateralLinks,
+      };
+    } else if (localSlot) {
+      mergedExhibits[anchor] = localSlot;
+    } else if (liveSlot) {
+      mergedExhibits[anchor] = liveSlot;
+    }
+  }
+  for (const [id, slot] of Object.entries(liveSpec.exhibits)) {
+    if (!mergedExhibits[id]) {
+      mergedExhibits[id] = slot;
+    }
+  }
+
+  return {
+    ...localSpec,
+    strategy_id: liveSpec.strategy_id || localSpec.strategy_id,
+    ticker: liveSpec.ticker || localSpec.ticker,
+    source: 'live_api',
+    exhibits: mergedExhibits,
+    exhibit_order: [...localSpec.exhibit_order],
+    chapter_synthesis: liveSpec.chapter_synthesis || localSpec.chapter_synthesis,
+    next_chapter_bridge: liveSpec.next_chapter_bridge || localSpec.next_chapter_bridge,
+    next_chapter_id: liveSpec.next_chapter_id ?? localSpec.next_chapter_id,
+  };
+}
+
+/**
+ * Fetches an optional server-generated Chapter Narrative (`GET /api/backtest/{jobId}/chapter-narrative/{chapterId}`).
+ * Translates backend Pydantic `ChapterNarrativeSpec` exhibit IDs and `collateral_refs`
+ * into canonical frontend anchors & typed `collateralLinks`.
+ * Strictly 404/network-error tolerant: returns `null` on any failure so local
+ * deterministic `buildChapterNarrative` renders seamlessly without blocking.
+ */
+export async function fetchLiveChapterNarrative(
+  jobId: string,
+  chapterId: NarrativeChapterId,
+  useLlm = false,
+): Promise<ChapterNarrativeSpec | null> {
+  try {
+    const query = useLlm ? '?use_llm=true' : '';
+    const res = await apiFetch(
+      `/api/backtest/${encodeURIComponent(jobId)}/chapter-narrative/${chapterId}${query}`,
+    );
+    if (!res.ok) return null;
+    const parsed: unknown = await res.json();
+    if (!parsed || typeof parsed !== 'object') return null;
+    const obj = parsed as Record<string, unknown>;
+    const synthesis =
+      typeof obj.chapter_synthesis === 'string' ? obj.chapter_synthesis : '';
+    const nextBridge =
+      typeof obj.next_chapter_bridge === 'string' ? obj.next_chapter_bridge : '';
+    if (!synthesis) return null;
+
+    const rawExhibits = obj.exhibits;
+    const entries: NormalizedBackendExhibitEntry[] = [];
+    if (Array.isArray(rawExhibits)) {
+      for (const item of rawExhibits) {
+        entries.push(...normalizeExhibitSlot(item));
+      }
+    } else if (rawExhibits && typeof rawExhibits === 'object') {
+      for (const val of Object.values(rawExhibits as Record<string, unknown>)) {
+        entries.push(...normalizeExhibitSlot(val));
+      }
+    }
+    if (entries.length === 0) return null;
+
+    const exhibits: Record<string, ExhibitNarrativeSlot> = {};
+    const exhibit_order: string[] = [];
+    for (const { rawBackendId, slot } of entries) {
+      const existing = exhibits[slot.exhibit_id];
+      if (!existing) {
+        exhibits[slot.exhibit_id] = slot;
+        exhibit_order.push(slot.exhibit_id);
+      } else if (SECONDARY_BACKEND_EXHIBITS.has(rawBackendId)) {
+        exhibits[slot.exhibit_id] = {
+          ...existing,
+          collateralLinks: dedupeCollateralLinks(
+            [...existing.collateralLinks, ...slot.collateralLinks],
+            slot.exhibit_id,
+          ),
+        };
+      } else {
+        exhibits[slot.exhibit_id] = {
+          ...slot,
+          collateralLinks: dedupeCollateralLinks(
+            [...slot.collateralLinks, ...existing.collateralLinks],
+            slot.exhibit_id,
+          ),
+        };
+      }
+    }
+
+    const nextChRaw = obj.next_chapter_id;
+    const next_chapter_id =
+      typeof nextChRaw === 'number' && nextChRaw >= 1 && nextChRaw <= 8
+        ? (nextChRaw as ReportChapterId)
+        : chapterId < 8
+          ? ((chapterId + 1) as ReportChapterId)
+          : 1;
+
+    return {
+      chapter_id: chapterId,
+      strategy_id: typeof obj.strategy_id === 'string' ? obj.strategy_id : '',
+      ticker: typeof obj.ticker === 'string' ? obj.ticker : '',
+      source: 'live_api',
+      exhibits,
+      exhibit_order,
+      chapter_synthesis: synthesis,
+      next_chapter_bridge: nextBridge,
+      next_chapter_id,
+    };
+  } catch {
+    return null;
   }
 }
 

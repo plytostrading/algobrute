@@ -19,14 +19,20 @@ import {
 import {
   AppendixDrawer,
   ChapterMasthead,
+  ChapterSynthesisCard,
   EditorialExhibit,
+  EditorialHoverTooltip,
   EditorialNote,
+  ExhibitNarrativeReading,
+  ExhibitNarrativeSetup,
   GlossaryTerm,
   LensLink,
   LiveNum,
   StatusWord,
   ToggleTextButton,
+  useChapterNarrative,
   useEquityReportScenario,
+  useFloatingTooltip,
 } from '@/components/equity-report/EditorialPrimitives';
 import { Surface3DCanvas } from '@/components/equity-report/charts/Surface3DCanvas';
 import {
@@ -109,6 +115,14 @@ export function Chapter4Proof({
   onInspectLens,
 }: Chapter4ProofProps) {
   const { scenario, defaultTrialsN } = useEquityReportScenario();
+  const narrative = useChapterNarrative(4, bundle);
+  const {
+    tooltip: rugTooltip,
+    showTooltip: showRugTooltip,
+    moveTooltip: moveRugTooltip,
+    hideTooltip: hideRugTooltip,
+  } = useFloatingTooltip();
+  const [hoveredSplitIdx, setHoveredSplitIdx] = useState<number | null>(null);
   const isEvidence = viewMode === 'evidence';
 
   const [dsrTable, setDsrTable] = useState(false);
@@ -661,17 +675,10 @@ export function Chapter4Proof({
 
       {/* Exhibit 1 & 2: Paired Discovery -> Holdout Comparison Strip + Visual Block-Bootstrap ScaleBar */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Start with two ground-truth tests: how the strategy held up after discovery closed, and
-            whether block-resampled confidence intervals clear zero without assuming bell-curve
-            returns. Missing holdout breakdowns are disclosed directly rather than interpolated.
-          </p>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left 7 cols: Paired Discovery -> Holdout 6-Metric Comparison Strip */}
           <EditorialExhibit
+            id="er-exhibit-ch4_discovery_holdout"
             className="lg:col-span-7"
             title="Paired Discovery → Holdout Comparison"
             subtitle={
@@ -700,72 +707,80 @@ export function Chapter4Proof({
               ) : undefined
             }
           >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    <th className="py-2 pr-3 font-normal">Metric</th>
-                    <th className="py-2 px-3 text-right font-normal">Discovery</th>
-                    <th className="py-2 px-3 text-right font-normal">Holdout</th>
-                    <th className="py-2 pl-3 text-right font-normal">Delta / Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
-                  {holdoutMetrics.rows.map((row) => (
-                    <tr key={row.metric}>
-                      <td className="py-2.5 pr-3 font-sans font-medium text-text">{row.metric}</td>
-                      <td className="py-2.5 px-3 text-right text-text">{row.discovery}</td>
-                      <td
-                        className={`py-2.5 px-3 text-right ${
-                          row.populated ? 'font-medium text-text' : 'text-text-3'
-                        }`}
-                      >
-                        {row.holdout}
-                      </td>
-                      <td className="py-2.5 pl-3 text-right text-text-2">{row.delta}</td>
+            <div className="space-y-4">
+              <ExhibitNarrativeSetup text={narrative.exhibits.ch4_discovery_holdout?.setup} />
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">Metric</th>
+                      <th className="py-2 px-3 text-right font-normal">Discovery</th>
+                      <th className="py-2 px-3 text-right font-normal">Holdout</th>
+                      <th className="py-2 pl-3 text-right font-normal">Delta / Rate</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
+                    {holdoutMetrics.rows.map((row) => (
+                      <tr key={row.metric}>
+                        <td className="py-2.5 pr-3 font-sans font-medium text-text">{row.metric}</td>
+                        <td className="py-2.5 px-3 text-right text-text">{row.discovery}</td>
+                        <td
+                          className={`py-2.5 px-3 text-right ${
+                            row.populated ? 'font-medium text-text' : 'text-text-3'
+                          }`}
+                        >
+                          {row.holdout}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right text-text-2">{row.delta}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch4_discovery_holdout?.reading}
+                crossReference={narrative.exhibits.ch4_discovery_holdout?.cross_reference}
+                collateralLinks={narrative.exhibits.ch4_discovery_holdout?.collateralLinks}
+              />
             </div>
           </EditorialExhibit>
 
           {/* Right 5 cols: Visual Block-Bootstrap 95% Sharpe CI ScaleBar */}
           <EditorialExhibit
+            id="er-exhibit-ch4_bootstrap_ci"
             className="lg:col-span-5"
             title="Block-Bootstrap 95% Sharpe CI ScaleBar"
             subtitle="Aligned daily return interval anchored against zero — reported separately from Mean CPCV Sharpe."
           >
-            {p ? (
-              <BootstrapScaleBar
-                observedSharpe={p.sharpe_mean}
-                ciLower={p.bootstrap_sharpe_ci_lower}
-                ciUpper={p.bootstrap_sharpe_ci_upper}
+            <div className="space-y-4">
+              <ExhibitNarrativeSetup text={narrative.exhibits.ch4_bootstrap_ci?.setup} />
+              {p ? (
+                <BootstrapScaleBar
+                  observedSharpe={p.sharpe_mean}
+                  ciLower={p.bootstrap_sharpe_ci_lower}
+                  ciUpper={p.bootstrap_sharpe_ci_upper}
+                />
+              ) : (
+                <p className="py-8 text-center text-xs text-text-2">
+                  Bootstrap confidence interval unavailable.
+                </p>
+              )}
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch4_bootstrap_ci?.reading}
+                crossReference={narrative.exhibits.ch4_bootstrap_ci?.cross_reference}
+                collateralLinks={narrative.exhibits.ch4_bootstrap_ci?.collateralLinks}
               />
-            ) : (
-              <p className="py-8 text-center text-xs text-text-2">
-                Bootstrap confidence interval unavailable.
-              </p>
-            )}
+            </div>
           </EditorialExhibit>
         </div>
       </div>
 
       {/* Exhibit 3 & 4: Anchored DSR Decay Curve + Resampled Equity Fan (First 252 Bars) */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Adjusting the Trials N control in the Scenario Bar below shifts the vertical trial
-            marker along the Bailey &amp; López de Prado decay curve in real time, showing exactly
-            how quickly apparent skill erodes as more research variants are inspected. Beside it,
-            the 252-bar bootstrap fan illustrates first-year path dispersion (strictly a resample
-            of observed returns, not a zero-edge null test).
-          </p>
-        </div>
-
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left 5 cols: Anchored DSR Decay Curve */}
           <EditorialExhibit
+            id="er-exhibit-ch4_dsr_decay"
             className="lg:col-span-5"
             title={`Deflated Sharpe decay across N = 1 to ${maxTrials} trials`}
             subtitle="Anchored analytical curve (Bailey & López de Prado 2014)."
@@ -795,6 +810,7 @@ export function Chapter4Proof({
               ) : undefined
             }
           >
+            <ExhibitNarrativeSetup text={narrative.exhibits.ch4_dsr_decay?.setup} />
             {!dsrCurve || !p ? (
               <p className="py-10 text-center text-xs text-text-2">
                 Anchored DSR curve unavailable (requires positive Sharpe, valid PSR/DSR in (0,1),
@@ -929,10 +945,16 @@ export function Chapter4Proof({
                 </ResponsiveContainer>
               </div>
             )}
+            <ExhibitNarrativeReading
+              reading={narrative.exhibits.ch4_dsr_decay?.reading}
+              crossReference={narrative.exhibits.ch4_dsr_decay?.cross_reference}
+              collateralLinks={narrative.exhibits.ch4_dsr_decay?.collateralLinks}
+            />
           </EditorialExhibit>
 
           {/* Right 7 cols: Resampled Equity Fan — First 252 Bars */}
           <EditorialExhibit
+            id="er-exhibit-ch4_equity_fan"
             className="lg:col-span-7"
             title="Resampled equity fan — first 252 bars"
             subtitle="Pointwise p5–p95 and p25–p75 quantiles beside observed 2019 equity (not a zero-edge null)."
@@ -952,6 +974,7 @@ export function Chapter4Proof({
             }
           >
             <div className="space-y-4">
+              <ExhibitNarrativeSetup text={narrative.exhibits.ch4_equity_fan?.setup} />
               {fanChartData.length === 0 ? (
                 <p className="py-10 text-center text-xs text-text-2">
                   No 252-bar equity fan data attached to this run.
@@ -1141,6 +1164,11 @@ export function Chapter4Proof({
                 quantiles from a resample of the strategy&apos;s own returns rather than a zero-edge
                 null distribution; no skill claim is made from this fan.
               </EditorialNote>
+              <ExhibitNarrativeReading
+                reading={narrative.exhibits.ch4_equity_fan?.reading}
+                crossReference={narrative.exhibits.ch4_equity_fan?.cross_reference}
+                collateralLinks={narrative.exhibits.ch4_equity_fan?.collateralLinks}
+              />
             </div>
           </EditorialExhibit>
         </div>
@@ -1148,16 +1176,10 @@ export function Chapter4Proof({
 
       {/* Exhibit 5: 3D/2D Parameter Stability Surface */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Robust edges sit on broad plateaus rather than needle-sharp parameter peaks. The
-            surface below sweeps adjacent parameter values around the frozen configuration —
-            automatically collapsing to an honest 2D slice whenever one parameter axis is inert so
-            flat ridges are never mistaken for true stability.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch4_param_surface?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch4_param_surface"
           title="Parameter sensitivity across the 2D discovery grid"
           subtitle={
             grid
@@ -1311,21 +1333,20 @@ export function Chapter4Proof({
               No 2D parameter sensitivity grid was captured for this run.
             </p>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch4_param_surface?.reading}
+            crossReference={narrative.exhibits.ch4_param_surface?.cross_reference}
+            collateralLinks={narrative.exhibits.ch4_param_surface?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 6: 15-Split CPCV Sharpe Distribution (Histogram + Rug + Sequence Toggle) */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Combinatorial purged cross-validation stitches together{' '}
-            <LiveNum>{cpcvSplits.length}</LiveNum> overlapping out-of-sample paths so no single
-            chronological cut gets lucky. Toggle between the binned distribution, the ordered split
-            sequence, and the exact split table to spot negative paths immediately.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch4_cpcv_splits?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch4_cpcv_splits"
           title={`CPCV split Sharpe distribution across ${cpcvSplits.length} overlapping splits`}
           subtitle="Bin width 0.25 anchored at 0.00, with individual split rug marks and sequence toggle."
           actions={
@@ -1547,22 +1568,26 @@ export function Chapter4Proof({
                   </span>
                 </div>
                 <svg
-                  viewBox="0 0 600 42"
-                  className="w-full h-10 overflow-visible"
+                  viewBox="0 0 960 52"
+                  className="w-full h-auto block select-none overflow-visible"
                   role="img"
                   aria-label={`Rug plot of ${cpcvSplits.length} CPCV split Sharpes with mean ${fmtNum(p?.sharpe_mean, 3)}`}
+                  onMouseLeave={() => {
+                    setHoveredSplitIdx(null);
+                    hideRugTooltip();
+                  }}
                 >
                   <line
-                    x1={20}
-                    y1={24}
-                    x2={580}
-                    y2={24}
+                    x1={24}
+                    y1={28}
+                    x2={936}
+                    y2={28}
                     stroke="var(--hairline-strong)"
-                    strokeWidth={1.5}
+                    strokeWidth={1.25}
                   />
                   {(() => {
                     const span = Math.max(0.25, rugBounds.max - rugBounds.min);
-                    const toX = (v: number) => 20 + ((v - rugBounds.min) / span) * 560;
+                    const toX = (v: number) => 24 + ((v - rugBounds.min) / span) * 912;
                     const zeroX = toX(0);
                     const meanX = p ? toX(p.sharpe_mean) : null;
                     return (
@@ -1571,18 +1596,18 @@ export function Chapter4Proof({
                           <g>
                             <line
                               x1={zeroX}
-                              y1={10}
+                              y1={12}
                               x2={zeroX}
-                              y2={34}
+                              y2={38}
                               stroke="var(--text-2)"
                               strokeDasharray="2 2"
                               strokeWidth={1}
                             />
                             <text
                               x={zeroX}
-                              y={40}
+                              y={50}
                               textAnchor="middle"
-                              fontSize="9"
+                              fontSize="11"
                               fill="var(--text-2)"
                               fontFamily="var(--f-mono)"
                             >
@@ -1592,36 +1617,72 @@ export function Chapter4Proof({
                         )}
                         {cpcvSplits.map((sr, i) => {
                           const x = toX(sr);
+                          const isHovered = hoveredSplitIdx === i;
+                          const tip = {
+                            title: `CPCV Split #${i + 1}`,
+                            subtitle: 'Out-of-sample path Sharpe',
+                            rows: [
+                              {
+                                label: 'Split Sharpe',
+                                value: sr.toFixed(3),
+                                tone: sr >= 0 ? ('good' as const) : ('bad' as const),
+                              },
+                              {
+                                label: 'vs. CPCV Mean',
+                                value:
+                                  p != null
+                                    ? `${sr - p.sharpe_mean >= 0 ? '+' : ''}${(sr - p.sharpe_mean).toFixed(3)}`
+                                    : '—',
+                              },
+                            ],
+                            context:
+                              sr < 0
+                                ? 'Negative out-of-sample path contributing to PBO overfitting risk.'
+                                : 'Positive out-of-sample split corroborating discovery Sharpe.',
+                          };
                           return (
-                            <line
+                            <g
                               key={i}
-                              x1={x}
-                              y1={15}
-                              x2={x}
-                              y2={31}
-                              stroke={sr >= 0 ? SERIES_PALETTE.strategy : 'var(--alert)'}
-                              strokeWidth={2}
+                              className="cursor-default"
+                              onMouseEnter={(e) => {
+                                setHoveredSplitIdx(i);
+                                showRugTooltip(e, tip);
+                              }}
+                              onMouseMove={(e) => moveRugTooltip(e, tip)}
                             >
-                              <title>{`Split ${i}: Sharpe ${sr.toFixed(3)}`}</title>
-                            </line>
+                              <rect
+                                x={x - 6}
+                                y={12}
+                                width={12}
+                                height={26}
+                                fill="transparent"
+                              />
+                              <line
+                                x1={x}
+                                y1={isHovered ? 13 : 17}
+                                x2={x}
+                                y2={isHovered ? 37 : 34}
+                                stroke={sr >= 0 ? SERIES_PALETTE.strategy : 'var(--alert)'}
+                                strokeWidth={isHovered ? 2.4 : 1.75}
+                              />
+                            </g>
                           );
                         })}
                         {meanX != null && p && (
                           <g>
                             <line
                               x1={meanX}
-                              y1={4}
+                              y1={12}
                               x2={meanX}
-                              y2={34}
+                              y2={38}
                               stroke="var(--text)"
-                              strokeWidth={2}
+                              strokeWidth={1.75}
                             />
                             <text
                               x={meanX}
                               y={9}
                               textAnchor="middle"
-                              fontSize="9"
-                              fontWeight="600"
+                              fontSize="11"
                               fill="var(--text)"
                               fontFamily="var(--f-mono)"
                             >
@@ -1633,23 +1694,24 @@ export function Chapter4Proof({
                     );
                   })()}
                 </svg>
+                <EditorialHoverTooltip tooltip={rugTooltip} />
               </div>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch4_cpcv_splits?.reading}
+            crossReference={narrative.exhibits.ch4_cpcv_splits?.cross_reference}
+            collateralLinks={narrative.exhibits.ch4_cpcv_splits?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 7: 10-Metric Return Distribution, Tails & Excursion Ribbon */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Normal-distribution statistics understate risk whenever daily returns exhibit fat tails
-            or sharp negative skew. The ten-metric ribbon below pairs empirical tail risk (VaR-95,
-            CVaR-95, excess kurtosis) with trade-level upside capture and excursion geometry.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch4_tail_ribbon?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch4_tail_ribbon"
           title="Return Distribution, Tails & Excursion Ribbon"
           subtitle={`Daily return moments across n = ${tailRibbon.nDays.toLocaleString()} sessions paired with n = ${tailRibbon.nTrades} closed trades.`}
         >
@@ -1721,19 +1783,20 @@ export function Chapter4Proof({
               sub={tailRibbon.nMae > 0 ? `n=${tailRibbon.nMae} trades` : 'Not persisted'}
             />
           </div>
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch4_tail_ribbon?.reading}
+            crossReference={narrative.exhibits.ch4_tail_ribbon?.cross_reference}
+            collateralLinks={narrative.exhibits.ch4_tail_ribbon?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
       {/* Exhibit 8: Trade Return Portrait (Histogram + Silverman KDE vs. Wins vs. Losses) */}
       <div className="space-y-4">
-        <div className="er-prose">
-          <p>
-            Looking directly at the histogram of realized trade returns reveals whether winners
-            and losers sit tightly clustered around zero or stretch into an asymmetric right tail.
-          </p>
-        </div>
+        <ExhibitNarrativeSetup text={narrative.exhibits.ch4_trade_portrait?.setup} />
 
         <EditorialExhibit
+          id="er-exhibit-ch4_trade_portrait"
           title={
             portraitMode === 'kde'
               ? 'Trade Return Portrait — Histogram & Silverman KDE'
@@ -1880,6 +1943,11 @@ export function Chapter4Proof({
               </ResponsiveContainer>
             </div>
           )}
+          <ExhibitNarrativeReading
+            reading={narrative.exhibits.ch4_trade_portrait?.reading}
+            crossReference={narrative.exhibits.ch4_trade_portrait?.cross_reference}
+            collateralLinks={narrative.exhibits.ch4_trade_portrait?.collateralLinks}
+          />
         </EditorialExhibit>
       </div>
 
@@ -1887,6 +1955,7 @@ export function Chapter4Proof({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left 6 cols: Normal Q-Q Plot */}
         <EditorialExhibit
+          id="er-exhibit-ch4_normal_qq"
           className="lg:col-span-6"
           title="Normal Q-Q Plot (Gaussian Tail Check)"
           subtitle={`Acklam normal quantiles vs. standardized empirical returns · R² = ${activeQQ.rSquared != null ? activeQQ.rSquared.toFixed(3) : '—'}.`}
@@ -1908,11 +1977,20 @@ export function Chapter4Proof({
           }
           footnote="Points peeling away from the dashed 45° normal line in the lower-left or upper-right corners reveal heavier-than-Gaussian tail shocks."
         >
-          <NormalQQSvg result={activeQQ} />
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={narrative.exhibits.ch4_normal_qq?.setup} />
+            <NormalQQSvg result={activeQQ} />
+            <ExhibitNarrativeReading
+              reading={narrative.exhibits.ch4_normal_qq?.reading}
+              crossReference={narrative.exhibits.ch4_normal_qq?.cross_reference}
+              collateralLinks={narrative.exhibits.ch4_normal_qq?.collateralLinks}
+            />
+          </div>
         </EditorialExhibit>
 
         {/* Right 6 cols: Daily Return Tail Risk vs. Bell Curve Histogram */}
         <EditorialExhibit
+          id="er-exhibit-ch4_tail_histogram"
           className="lg:col-span-6"
           title="Daily Return Tail Risk vs. Gaussian Bell Curve"
           subtitle="Empirical daily return density vs. matched N(μ, σ²) normal curve; red bars mark ≤ VaR-95 left tail."
@@ -1924,7 +2002,9 @@ export function Chapter4Proof({
             </>
           }
         >
-          {dailyTailChartData.length === 0 ? (
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={narrative.exhibits.ch4_tail_histogram?.setup} />
+            {dailyTailChartData.length === 0 ? (
             <p className="py-10 text-center text-xs text-text-2">
               Daily return histogram unavailable.
             </p>
@@ -1992,8 +2072,20 @@ export function Chapter4Proof({
               </ResponsiveContainer>
             </div>
           )}
+            <ExhibitNarrativeReading
+              reading={narrative.exhibits.ch4_tail_histogram?.reading}
+              crossReference={narrative.exhibits.ch4_tail_histogram?.cross_reference}
+              collateralLinks={narrative.exhibits.ch4_tail_histogram?.collateralLinks}
+            />
+          </div>
         </EditorialExhibit>
       </div>
+
+      <ChapterSynthesisCard
+        synthesis={narrative.chapter_synthesis}
+        nextBridge={narrative.next_chapter_bridge}
+        nextChapterId={narrative.next_chapter_id}
+      />
 
       {/* Layer 3: Technical Appendix Drawer (All v9 statistical proofs preserved verbatim) */}
       <AppendixDrawer
@@ -2211,6 +2303,7 @@ function BootstrapScaleBar({
   ciLower: number;
   ciUpper: number;
 }) {
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
   const midpoint = (ciLower + ciUpper) / 2;
   const width = ciUpper - ciLower;
   const gap = observedSharpe - midpoint;
@@ -2220,10 +2313,10 @@ function BootstrapScaleBar({
   const domHi = Math.max(1.2, ciUpper + 0.25, observedSharpe + 0.25);
   const span = Math.max(0.5, domHi - domLo);
 
-  const w = 400;
-  const h = 88;
-  const padL = 22;
-  const padR = 22;
+  const w = 480;
+  const h = 96;
+  const padL = 24;
+  const padR = 24;
   const innerW = w - padL - padR;
   const toX = (v: number) => padL + ((v - domLo) / span) * innerW;
 
@@ -2233,20 +2326,35 @@ function BootstrapScaleBar({
   const midX = toX(midpoint);
   const obsX = toX(observedSharpe);
 
+  const barTip = {
+    title: 'Block-Bootstrap 95% Sharpe CI',
+    subtitle: crossesZero ? 'Crosses 0.00 — noise not ruled out' : 'Strictly > 0.00 — skill signal',
+    rows: [
+      { label: '95% CI Bounds', value: `[${ciLower.toFixed(2)}, ${ciUpper.toFixed(2)}]`, tone: crossesZero ? ('bad' as const) : ('good' as const) },
+      { label: 'Bootstrap Midpoint', value: midpoint.toFixed(3) },
+      { label: 'Observed CPCV Mean', value: observedSharpe.toFixed(3) },
+    ],
+    context:
+      'Stationary block bootstrap resamples aligned daily returns; an interval overlapping zero cannot rule out luck at 95% confidence.',
+  };
+
   return (
     <div className="space-y-4">
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="w-full h-[88px] block overflow-visible"
+        className="w-full h-auto block select-none overflow-visible"
         role="img"
         aria-label={`Block-bootstrap 95% Sharpe confidence interval from ${ciLower.toFixed(2)} to ${ciUpper.toFixed(2)}`}
+        onMouseEnter={(e) => showTooltip(e, barTip)}
+        onMouseMove={(e) => moveTooltip(e, barTip)}
+        onMouseLeave={hideTooltip}
       >
         {/* Horizontal axis track */}
         <line
           x1={padL}
           x2={w - padR}
-          y1={46}
-          y2={46}
+          y1={50}
+          y2={50}
           stroke="var(--hairline-strong)"
           strokeWidth={1.25}
         />
@@ -2255,17 +2363,17 @@ function BootstrapScaleBar({
         <line
           x1={zeroX}
           x2={zeroX}
-          y1={16}
-          y2={68}
+          y1={18}
+          y2={72}
           stroke="var(--alert)"
           strokeDasharray="3 3"
           strokeWidth={1.2}
         />
         <text
           x={zeroX}
-          y={82}
+          y={88}
           textAnchor="middle"
-          fontSize="9.5"
+          fontSize="11"
           fill="var(--alert)"
           fontFamily="var(--f-mono)"
         >
@@ -2275,21 +2383,21 @@ function BootstrapScaleBar({
         {/* 95% CI horizontal bar */}
         <rect
           x={Math.min(loX, hiX)}
-          y={38}
+          y={42}
           width={Math.max(4, Math.abs(hiX - loX))}
           height={16}
           fill={SERIES_PALETTE.strategy}
           fillOpacity={0.22}
           stroke={SERIES_PALETTE.strategy}
-          strokeWidth={1.5}
+          strokeWidth={1.4}
         />
 
         {/* Lower & Upper end labels */}
         <text
           x={loX}
-          y={31}
+          y={34}
           textAnchor="middle"
-          fontSize="9.5"
+          fontSize="11"
           fill="var(--text-2)"
           fontFamily="var(--f-mono)"
         >
@@ -2297,9 +2405,9 @@ function BootstrapScaleBar({
         </text>
         <text
           x={hiX}
-          y={31}
+          y={34}
           textAnchor="middle"
-          fontSize="9.5"
+          fontSize="11"
           fill="var(--text-2)"
           fontFamily="var(--f-mono)"
         >
@@ -2310,33 +2418,33 @@ function BootstrapScaleBar({
         <line
           x1={midX}
           x2={midX}
-          y1={36}
-          y2={56}
+          y1={40}
+          y2={60}
           stroke="var(--text-2)"
-          strokeWidth={1.6}
+          strokeWidth={1.5}
           strokeDasharray="2 2"
         />
 
         {/* Observed CPCV Mean distinct square marker */}
         <rect
           x={obsX - 4}
-          y={42}
+          y={46}
           width={8}
           height={8}
           fill="var(--text)"
         />
         <text
           x={obsX}
-          y={14}
+          y={15}
           textAnchor="middle"
-          fontSize="9.5"
-          fontWeight="600"
+          fontSize="11"
           fill="var(--text)"
           fontFamily="var(--f-mono)"
         >
           Obs {observedSharpe.toFixed(2)}
         </text>
       </svg>
+      <EditorialHoverTooltip tooltip={tooltip} />
 
       {/* 4-column readout strip */}
       <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
@@ -2375,6 +2483,9 @@ function BootstrapScaleBar({
 }
 
 function NormalQQSvg({ result }: { result: NormalQQResult }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { tooltip, showTooltip, moveTooltip, hideTooltip } = useFloatingTooltip();
+
   // Downsample symmetrically if > 240 points for crisp SVG performance while preserving extreme tails
   const pts = useMemo(() => {
     const all = result.points;
@@ -2412,12 +2523,12 @@ function NormalQQSvg({ result }: { result: NormalQQResult }) {
   const yLo = minY - padY;
   const yHi = maxY + padY;
 
-  const w = 440;
-  const h = 245;
-  const pL = 42;
-  const pR = 16;
-  const pT = 14;
-  const pB = 30;
+  const w = 480;
+  const h = 264;
+  const pL = 48;
+  const pR = 18;
+  const pT = 16;
+  const pB = 36;
   const iW = w - pL - pR;
   const iH = h - pT - pB;
 
@@ -2429,129 +2540,186 @@ function NormalQQSvg({ result }: { result: NormalQQResult }) {
   const refEnd = Math.min(xHi, yHi);
 
   return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      className="w-full h-[245px] block"
-      role="img"
-      aria-label={`Normal Q-Q plot across ${result.n} observations with R squared ${result.rSquared?.toFixed(3) ?? 'unavailable'}`}
-    >
-      {/* Box border */}
-      <rect
-        x={pL}
-        y={pT}
-        width={iW}
-        height={iH}
-        fill="none"
-        stroke="var(--hairline-strong)"
-        strokeWidth={0.8}
-      />
+    <div>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-auto block select-none"
+        role="img"
+        aria-label={`Normal Q-Q plot across ${result.n} observations with R squared ${result.rSquared?.toFixed(3) ?? 'unavailable'}`}
+        onMouseLeave={() => {
+          setHoverIdx(null);
+          hideTooltip();
+        }}
+      >
+        {/* Box border */}
+        <rect
+          x={pL}
+          y={pT}
+          width={iW}
+          height={iH}
+          fill="none"
+          stroke="var(--hairline-strong)"
+          strokeWidth={0.85}
+        />
 
-      {/* Zero axes */}
-      <line
-        x1={toX(0)}
-        x2={toX(0)}
-        y1={pT}
-        y2={pT + iH}
-        stroke="var(--hairline)"
-        strokeDasharray="2 3"
-      />
-      <line
-        x1={pL}
-        x2={pL + iW}
-        y1={toY(0)}
-        y2={toY(0)}
-        stroke="var(--hairline)"
-        strokeDasharray="2 3"
-      />
-
-      {/* 45-degree Normal reference line */}
-      {refEnd > refStart && (
+        {/* Zero axes */}
         <line
-          x1={toX(refStart)}
-          y1={toY(refStart)}
-          x2={toX(refEnd)}
-          y2={toY(refEnd)}
-          stroke="var(--alert)"
-          strokeDasharray="4 3"
-          strokeWidth={1.3}
+          x1={toX(0)}
+          x2={toX(0)}
+          y1={pT}
+          y2={pT + iH}
+          stroke="var(--hairline)"
+          strokeDasharray="2 3"
         />
-      )}
-
-      {/* Empirical Q-Q dots */}
-      {pts.map((pt, i) => (
-        <circle
-          key={i}
-          cx={toX(pt.theoretical)}
-          cy={toY(pt.sampleStandardized)}
-          r={2}
-          fill={SERIES_PALETTE.strategy}
-          fillOpacity={0.72}
+        <line
+          x1={pL}
+          x2={pL + iW}
+          y1={toY(0)}
+          y2={toY(0)}
+          stroke="var(--hairline)"
+          strokeDasharray="2 3"
         />
-      ))}
 
-      {/* Axis ticks & labels */}
-      <text
-        x={pL}
-        y={h - 14}
-        textAnchor="start"
-        fontSize="9"
-        fill="var(--text-3)"
-        fontFamily="var(--f-mono)"
-      >
-        {xLo.toFixed(1)}σ
-      </text>
-      <text
-        x={pL + iW / 2}
-        y={h - 4}
-        textAnchor="middle"
-        fontSize="9.5"
-        fill="var(--text-2)"
-        fontFamily="var(--f-mono)"
-      >
-        Theoretical Normal Quantile (z)
-      </text>
-      <text
-        x={pL + iW}
-        y={h - 14}
-        textAnchor="end"
-        fontSize="9"
-        fill="var(--text-3)"
-        fontFamily="var(--f-mono)"
-      >
-        +{xHi.toFixed(1)}σ
-      </text>
+        {/* 45-degree Normal reference line */}
+        {refEnd > refStart && (
+          <line
+            x1={toX(refStart)}
+            y1={toY(refStart)}
+            x2={toX(refEnd)}
+            y2={toY(refEnd)}
+            stroke="var(--alert)"
+            strokeDasharray="4 3"
+            strokeWidth={1.3}
+          />
+        )}
 
-      <text
-        x={pL - 6}
-        y={pT + 6}
-        textAnchor="end"
-        fontSize="9"
-        fill="var(--text-3)"
-        fontFamily="var(--f-mono)"
-      >
-        +{yHi.toFixed(1)}
-      </text>
-      <text
-        x={pL - 6}
-        y={toY(0) + 3}
-        textAnchor="end"
-        fontSize="9"
-        fill="var(--text-3)"
-        fontFamily="var(--f-mono)"
-      >
-        0
-      </text>
-      <text
-        x={pL - 6}
-        y={pT + iH}
-        textAnchor="end"
-        fontSize="9"
-        fill="var(--text-3)"
-        fontFamily="var(--f-mono)"
-      >
-        {yLo.toFixed(1)}
-      </text>
-    </svg>
+        {/* Hover crosshair */}
+        {hoverIdx != null && pts[hoverIdx] && (
+          <g>
+            <line
+              x1={toX(pts[hoverIdx].theoretical)}
+              x2={toX(pts[hoverIdx].theoretical)}
+              y1={pT}
+              y2={pT + iH}
+              stroke="var(--hairline-strong)"
+              strokeDasharray="2 2"
+            />
+            <line
+              x1={pL}
+              x2={pL + iW}
+              y1={toY(pts[hoverIdx].sampleStandardized)}
+              y2={toY(pts[hoverIdx].sampleStandardized)}
+              stroke="var(--hairline-strong)"
+              strokeDasharray="2 2"
+            />
+          </g>
+        )}
+
+        {/* Empirical Q-Q dots */}
+        {pts.map((pt, i) => {
+          const cx = toX(pt.theoretical);
+          const cy = toY(pt.sampleStandardized);
+          const hovered = hoverIdx === i;
+          const deviation = pt.sampleStandardized - pt.theoretical;
+          const tip = {
+            title: 'Empirical vs. Gaussian Quantile',
+            subtitle: `R² = ${result.rSquared != null ? result.rSquared.toFixed(3) : '—'} · n = ${result.n.toLocaleString()}`,
+            rows: [
+              { label: 'Theoretical z', value: `${pt.theoretical >= 0 ? '+' : ''}${pt.theoretical.toFixed(2)}σ` },
+              { label: 'Observed z', value: `${pt.sampleStandardized >= 0 ? '+' : ''}${pt.sampleStandardized.toFixed(2)}σ` },
+              {
+                label: 'Tail Deviation',
+                value: `${deviation >= 0 ? '+' : ''}${deviation.toFixed(2)}σ`,
+                tone: Math.abs(deviation) > 1 ? ('warn' as const) : ('neutral' as const),
+              },
+            ],
+            context:
+              Math.abs(pt.theoretical) >= 1.8 && Math.abs(deviation) > 0.5
+                ? 'Extreme tail departs from the 45° Gaussian line, indicating heavier tail shocks than a normal bell curve.'
+                : 'Point sits near the Gaussian reference line inside the distribution core.',
+          };
+          return (
+            <circle
+              key={i}
+              cx={cx}
+              cy={cy}
+              r={hovered ? 4.2 : 2.1}
+              fill={hovered ? 'var(--text)' : SERIES_PALETTE.strategy}
+              fillOpacity={hovered ? 1 : 0.72}
+              onMouseEnter={(e) => {
+                setHoverIdx(i);
+                showTooltip(e, tip);
+              }}
+              onMouseMove={(e) => moveTooltip(e, tip)}
+            />
+          );
+        })}
+
+        {/* Axis ticks & labels */}
+        <text
+          x={pL}
+          y={h - 17}
+          textAnchor="start"
+          fontSize="10.5"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          {xLo.toFixed(1)}σ
+        </text>
+        <text
+          x={pL + iW / 2}
+          y={h - 4}
+          textAnchor="middle"
+          fontSize="11"
+          fill="var(--text-2)"
+          fontFamily="var(--f-mono)"
+        >
+          Theoretical Normal Quantile (z)
+        </text>
+        <text
+          x={pL + iW}
+          y={h - 17}
+          textAnchor="end"
+          fontSize="10.5"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          +{xHi.toFixed(1)}σ
+        </text>
+
+        <text
+          x={pL - 8}
+          y={pT + 6}
+          textAnchor="end"
+          fontSize="10.5"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          +{yHi.toFixed(1)}
+        </text>
+        <text
+          x={pL - 8}
+          y={toY(0) + 4}
+          textAnchor="end"
+          fontSize="10.5"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          0
+        </text>
+        <text
+          x={pL - 8}
+          y={pT + iH}
+          textAnchor="end"
+          fontSize="10.5"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          {yLo.toFixed(1)}
+        </text>
+      </svg>
+      <EditorialHoverTooltip tooltip={tooltip} />
+    </div>
   );
 }
 
