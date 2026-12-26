@@ -148,17 +148,16 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
     );
     expect(await screen.findByRole('status')).toHaveTextContent('Fixture Preview');
 
-    // Wave 2 placeholder chapter
+    // Chapter 3 · The Weather now renders live (Wave 2 unlocked)
     await user.click(screen.getByRole('button', { name: 'Close Draft Shortlist drawer' }));
     await user.click(screen.getByRole('button', { name: /3 · Weather/i }));
-    expect(await screen.findByText('Wave 2 — In Progress')).toBeInTheDocument();
-    expect(screen.getByText('YouTrack AB-417')).toBeInTheDocument();
+    expect(await screen.findByTestId('chapter-3-weather')).toBeInTheDocument();
 
-    // Ensure switch control exists for strategy switcher (Wait for Radix select)
+    // Ensure strategy switcher control exists
     expect(screen.getByLabelText('Select strategy')).toBeInTheDocument();
     const wallCheck = within(document.body);
     await waitFor(() => {
-      expect(wallCheck.getAllByText(/AB-417/).length).toBeGreaterThanOrEqual(1);
+      expect(wallCheck.getAllByText(/v2\.5 Shadow/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 

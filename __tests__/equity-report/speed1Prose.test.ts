@@ -48,8 +48,10 @@ function loadBundle(strategyId: string): EquityReportBundle {
     mcFan: read<EquityFanPoint[]>('mc_fan.json'),
     diagnostics: read<BacktestDiagnosticsSnapshot>('diagnostics.json'),
     setupAttribution: read<SetupAttributionEntry[]>('setup_attribution.json'),
+    setupAttributionTotal: receiptStrategy?.setup_attributions ?? null,
     sensitivityGrid: read<SensitivityGridData>('sensitivity_grid.json'),
     holdoutSummary: read<HoldoutSummarySnapshot>('holdout_summary.json'),
+    matrix12: null,
     receiptStrategy,
     receipt,
     holdoutStatus: {

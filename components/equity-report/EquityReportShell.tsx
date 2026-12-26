@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Eye, GitBranch, ArrowLeft, Lock, Layers } from 'lucide-react';
+import { Eye, GitBranch, ArrowLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -14,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { V3Card, V3CardBody, V3CardHead } from '@/components/v3/primitives/Card';
 import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 import { Skeleton } from '@/components/ui/skeleton';
 import SectionInsightCard from '@/components/insights/SectionInsightCard';
@@ -31,8 +30,8 @@ import {
   buildComputedWall,
   renderHeaderTrustLabel,
   renderHoldoutBadgeLabel,
+  renderPromotionStatusLabel,
   REPORT_CHAPTERS,
-  V8_RELABELS,
 } from '@/lib/speed1Prose';
 import type {
   BacktestRunWithLineageRequest,
@@ -42,8 +41,26 @@ import type {
 } from '@/types/equityReport';
 import { Chapter1Take } from '@/components/equity-report/chapters/Chapter1Take';
 import { Chapter2Idea } from '@/components/equity-report/chapters/Chapter2Idea';
+import { Chapter3Weather } from '@/components/equity-report/chapters/Chapter3Weather';
+import { Chapter4Proof } from '@/components/equity-report/chapters/Chapter4Proof';
+import { Chapter5Trade } from '@/components/equity-report/chapters/Chapter5Trade';
+import { Chapter6Size } from '@/components/equity-report/chapters/Chapter6Size';
+import { Chapter7Bot } from '@/components/equity-report/chapters/Chapter7Bot';
+import { Chapter8Handoff } from '@/components/equity-report/chapters/Chapter8Handoff';
 import { DraftShortlistDrawer } from '@/components/equity-report/DraftShortlistDrawer';
 import { RealityLensDrawer } from '@/components/equity-report/RealityLensDrawer';
+
+const DEFAULT_LENS_BY_CHAPTER: Record<ReportChapterId, string> = {
+  0: 'chrome.wall',
+  1: 'ch1.verdict',
+  2: 'ch2.strategy_dna',
+  3: 'ch3.regime_series',
+  4: 'ch4.surface',
+  5: 'ch5.cost_waterfall',
+  6: 'ch6.capital_scaling',
+  7: 'ch7.monitors',
+  8: 'ch8.delta_packet',
+};
 
 interface EquityReportShellProps {
   /** Force Fixture Preview mode (e.g. from `?source=ab413`). */
@@ -107,7 +124,15 @@ export function EquityReportShell({
     [completedLive, selectedLiveJobId],
   );
 
+  const peerFixtureId = useMemo(() => {
+    if (!useFixtureMode || fixtureStrategies.length < 2) return null;
+    return (
+      fixtureStrategies.find((s) => s.strategy_id !== selectedFixtureId)?.strategy_id ?? null
+    );
+  }, [useFixtureMode, fixtureStrategies, selectedFixtureId]);
+
   const fixtureBundleQuery = useAB413Bundle(selectedFixtureId, useFixtureMode);
+  const peerBundleQuery = useAB413Bundle(peerFixtureId, useFixtureMode && !!peerFixtureId);
   const liveBundleQuery = useLiveEquityReportBundle(
     selectedLiveSummary,
     !useFixtureMode && !!selectedLiveSummary,
@@ -180,8 +205,12 @@ export function EquityReportShell({
   }
 
   const trustState = renderHeaderTrustLabel(bundle);
-  const holdoutBadge = renderHoldoutBadgeLabel(bundle.holdoutStatus?.status);
-  const trialsCount = bundle.holdoutStatus?.cumulative_trials ?? bundle.receiptStrategy?.dsr_trials ?? 0;
+  const promotionStatus = renderPromotionStatusLabel(bundle);
+  const holdoutBadge = bundle.holdoutStatus
+    ? renderHoldoutBadgeLabel(bundle.holdoutStatus.status)
+    : 'Holdout not evaluated';
+  const trialsCount: number | null =
+    bundle.holdoutStatus?.cumulative_trials ?? bundle.receiptStrategy?.dsr_trials ?? null;
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -197,7 +226,7 @@ export function EquityReportShell({
               Classic Insights
             </Link>
             <span className="text-hairline-strong">|</span>
-            <span className="eyebrow">Equities · Interactive Research Report (Step 3 Wave 1)</span>
+            <span className="eyebrow !text-text-2">Equities · Interactive Research Report</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -218,14 +247,14 @@ export function EquityReportShell({
               }`}
               data-testid="trust-pill"
             >
-              {trustState} · {bundle.passport?.deployment_approved ? 'Approved' : V8_RELABELS.pendingLeg2}
+              {trustState} · {promotionStatus}
             </Badge>
             <Badge
               variant="outline"
               className="font-mono text-[10px] border-hairline-strong text-text-2"
               data-testid="holdout-badge"
             >
-              {holdoutBadge} · {trialsCount} trials
+              {holdoutBadge} · {trialsCount != null ? `${trialsCount} trials` : '— trials'}
             </Badge>
           </div>
         </div>
@@ -246,7 +275,7 @@ export function EquityReportShell({
           <div className="flex flex-wrap items-center gap-3">
             {/* Strategy switcher */}
             <div className="flex flex-col gap-1">
-              <Label htmlFor="equity-strategy-select" className="text-[10px] font-mono uppercase text-text-3">
+              <Label htmlFor="equity-strategy-select" className="text-[10px] font-mono uppercase text-text-2">
                 Strategy
               </Label>
               {useFixtureMode ? (
@@ -300,7 +329,7 @@ export function EquityReportShell({
 
             {/* Story | Evidence toggle */}
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-mono uppercase text-text-3">View</span>
+              <span className="text-[10px] font-mono uppercase text-text-2">View</span>
               <div
                 className="inline-flex rounded-md border border-hairline-strong bg-surface-2 p-0.5"
                 role="group"
@@ -337,7 +366,7 @@ export function EquityReportShell({
             <div className="flex flex-col gap-1">
               <Label
                 htmlFor="reality-lens-toggle"
-                className="text-[10px] font-mono uppercase text-text-3"
+                className="text-[10px] font-mono uppercase text-text-2"
               >
                 Reality Lens
               </Label>
@@ -352,8 +381,8 @@ export function EquityReportShell({
                 </span>
                 <button
                   type="button"
-                  onClick={() => openLens(activeChapter === 2 ? 'ch2.strategy_dna' : activeChapter === 1 ? 'ch1.verdict' : 'chrome.wall')}
-                  className="ml-1 text-text-3 hover:text-text"
+                  onClick={() => openLens(DEFAULT_LENS_BY_CHAPTER[activeChapter])}
+                  className="ml-1 text-text-2 hover:text-text"
                   aria-label="Open Reality Lens inspector"
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -363,7 +392,7 @@ export function EquityReportShell({
 
             {/* Draft Shortlist trigger */}
             <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-mono uppercase text-text-3">Lineage</span>
+              <span className="text-[10px] font-mono uppercase text-text-2">Lineage</span>
               <Button
                 type="button"
                 size="sm"
@@ -385,12 +414,12 @@ export function EquityReportShell({
         >
           {REPORT_CHAPTERS.map((ch) => {
             const isActive = activeChapter === ch.id;
-            const isWave2 = ch.wave === 2;
             return (
               <button
                 key={ch.id}
                 type="button"
                 onClick={() => setActiveChapter(ch.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`shrink-0 inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors ${
                   isActive
                     ? 'border-mint/60 bg-mint/10 text-text font-medium'
@@ -398,9 +427,6 @@ export function EquityReportShell({
                 }`}
               >
                 <span>{ch.shortLabel}</span>
-                {isWave2 && (
-                  <Lock className="h-3 w-3 text-text-3" aria-label="Wave 2 in progress" />
-                )}
               </button>
             );
           })}
@@ -415,7 +441,7 @@ export function EquityReportShell({
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
               <section className="xl:col-span-8 rounded-lg border border-hairline-strong bg-surface p-6 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="eyebrow">4×2 Computed-Answer Wall</span>
+                  <span className="eyebrow !text-text-2">4×2 Computed-Answer Wall</span>
                   {lensOn && (
                     <button
                       type="button"
@@ -460,7 +486,7 @@ export function EquityReportShell({
                   />
                 ) : (
                   <div className="rounded-lg border border-dashed border-hairline-strong bg-surface-2/40 p-4 space-y-1.5 h-full flex flex-col justify-center">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-text-3">
+                    <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
                       Speed-2 Narrative Slot
                     </div>
                     <p className="text-xs text-text-2 leading-relaxed">
@@ -499,7 +525,7 @@ export function EquityReportShell({
                         <button
                           type="button"
                           onClick={() => openLens(tile.lensId)}
-                          className="text-text-3 hover:text-text shrink-0"
+                          className="text-text-2 hover:text-text shrink-0"
                           aria-label={`Inspect provenance for ${tile.label}`}
                         >
                           <Eye className="h-3 w-3" />
@@ -509,7 +535,7 @@ export function EquityReportShell({
                     <div className={`font-mono text-2xl font-semibold tracking-tight ${valueColor}`}>
                       {tile.value}
                     </div>
-                    <div className="text-[10px] font-mono text-text-3">{tile.sub}</div>
+                    <div className="text-[10px] font-mono text-text-2">{tile.sub}</div>
                   </div>
                 );
               })}
@@ -535,10 +561,58 @@ export function EquityReportShell({
           />
         )}
 
-        {activeChapter >= 3 && (
-          <Wave2Placeholder
-            chapter={REPORT_CHAPTERS.find((c) => c.id === activeChapter)!}
-            onJumpChapter={setActiveChapter}
+        {activeChapter === 3 && (
+          <Chapter3Weather
+            bundle={bundle}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+          />
+        )}
+
+        {activeChapter === 4 && (
+          <Chapter4Proof
+            bundle={bundle}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+          />
+        )}
+
+        {activeChapter === 5 && (
+          <Chapter5Trade
+            bundle={bundle}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+          />
+        )}
+
+        {activeChapter === 6 && (
+          <Chapter6Size
+            bundle={bundle}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+          />
+        )}
+
+        {activeChapter === 7 && (
+          <Chapter7Bot
+            bundle={bundle}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+          />
+        )}
+
+        {activeChapter === 8 && (
+          <Chapter8Handoff
+            bundle={bundle}
+            peerBundle={useFixtureMode ? (peerBundleQuery.data ?? null) : null}
+            viewMode={viewMode}
+            lensOn={lensOn}
+            onInspectLens={openLens}
           />
         )}
       </main>
@@ -560,47 +634,5 @@ export function EquityReportShell({
         onSelectEntry={setSelectedLensId}
       />
     </div>
-  );
-}
-
-function Wave2Placeholder({
-  chapter,
-  onJumpChapter,
-}: {
-  chapter: (typeof REPORT_CHAPTERS)[number];
-  onJumpChapter: (id: ReportChapterId) => void;
-}) {
-  return (
-    <V3Card>
-      <V3CardHead className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Layers className="h-4 w-4 text-text-3" />
-          <span className="eyebrow">Wave 2 — In Progress</span>
-        </div>
-        {chapter.ticket && (
-          <Badge variant="outline" className="font-mono text-[10px]">
-            YouTrack {chapter.ticket}
-          </Badge>
-        )}
-      </V3CardHead>
-      <V3CardBody className="space-y-3 py-6">
-        <h2 className="font-display text-3xl font-normal text-text">
-          Chapter {chapter.id} · {chapter.title}
-        </h2>
-        <p className="text-sm text-text-2 max-w-2xl">
-          <em>{chapter.question}</em> — Scheduled for Roadmap Step 3 Wave 2 under{' '}
-          <span className="font-mono text-text">{chapter.ticket}</span>. Chapters 0 (Wall),
-          1 (The Take), and 2 (The Idea) are live in Wave 1 with verified AB-413 payloads.
-        </p>
-        <div className="flex gap-2 pt-2">
-          <Button size="sm" variant="outline" onClick={() => onJumpChapter(1)}>
-            Go to Chapter 1 · The Take
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => onJumpChapter(2)}>
-            Go to Chapter 2 · The Idea
-          </Button>
-        </div>
-      </V3CardBody>
-    </V3Card>
   );
 }

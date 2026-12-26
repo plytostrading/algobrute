@@ -20,6 +20,7 @@ import type {
   HoldoutStatusResponse,
   HoldoutSummarySnapshot,
   KnobRegistryEntry,
+  Passport12CellMatrix,
   SensitivityGridData,
   SensitivityGridResponse,
   SetupAttributionEntry,
@@ -273,6 +274,19 @@ export async function fetchJobByPassport(passportId: string): Promise<BacktestJo
   return parseApiJson<BacktestJobSummary>(res);
 }
 
+export async function fetchPassport12CellMatrix(
+  passportId: string,
+): Promise<Passport12CellMatrix> {
+  const res = await apiFetch(`/api/backtest/by-passport/${passportId}/12cell-matrix`);
+  if (!res.ok) {
+    throw new HttpError(
+      res.status,
+      await parseApiError(res, 'Failed to fetch 12-cell passport matrix'),
+    );
+  }
+  return parseApiJson<Passport12CellMatrix>(res);
+}
+
 export async function fetchLiveEquityReportBundle(
   summary: BacktestJobSummary,
 ): Promise<EquityReportBundle> {
@@ -297,19 +311,33 @@ export async function fetchLiveEquityReportBundle(
     }
   };
 
-  const [trades, chartData, mcFan, diagnostics, setupAttr, sensGrid, holdoutStatus, passportRes] =
-    await Promise.all([
-      safeJson<EquityTradeRecord[]>(`/api/backtest/${jobId}/trades`),
-      safeJson<CPCVChartData>(`/api/backtest/${jobId}/chart-data`),
-      safeJson<EquityFanPoint[]>(`/api/backtest/${jobId}/mc-fan`),
-      safeJson<BacktestDiagnosticsSnapshot>(`/api/backtest/${jobId}/diagnostics`),
-      safeJson<SetupAttributionResponse>(`/api/backtest/${jobId}/setup-attribution?limit=500`),
-      safeJson<SensitivityGridResponse>(`/api/backtest/${jobId}/sensitivity-grid`),
-      safeJson<HoldoutStatusResponse>(`/api/backtest/${jobId}/holdout-status`),
-      summary.passport_id
-        ? safePostJson<PassportPromotionResponse>(`/api/backtest/${jobId}/promote-to-passport`)
-        : Promise.resolve(null),
-    ]);
+  const [
+    trades,
+    chartData,
+    mcFan,
+    diagnostics,
+    setupAttr,
+    sensGrid,
+    holdoutStatus,
+    passportRes,
+    matrix12,
+  ] = await Promise.all([
+    safeJson<EquityTradeRecord[]>(`/api/backtest/${jobId}/trades`),
+    safeJson<CPCVChartData>(`/api/backtest/${jobId}/chart-data`),
+    safeJson<EquityFanPoint[]>(`/api/backtest/${jobId}/mc-fan`),
+    safeJson<BacktestDiagnosticsSnapshot>(`/api/backtest/${jobId}/diagnostics`),
+    safeJson<SetupAttributionResponse>(`/api/backtest/${jobId}/setup-attribution?limit=500`),
+    safeJson<SensitivityGridResponse>(`/api/backtest/${jobId}/sensitivity-grid`),
+    safeJson<HoldoutStatusResponse>(`/api/backtest/${jobId}/holdout-status`),
+    summary.passport_id
+      ? safePostJson<PassportPromotionResponse>(`/api/backtest/${jobId}/promote-to-passport`)
+      : Promise.resolve(null),
+    summary.passport_id
+      ? safeJson<Passport12CellMatrix>(
+          `/api/backtest/by-passport/${summary.passport_id}/12cell-matrix`,
+        )
+      : Promise.resolve(null),
+  ]);
 
   let passport: StrategyPassportSnapshot | null = null;
   if (passportRes?.passport_json) {
@@ -329,7 +357,9 @@ export async function fetchLiveEquityReportBundle(
     mcFan: mcFan ?? [],
     diagnostics,
     setupAttribution: setupAttr?.entries ?? [],
+    setupAttributionTotal: setupAttr?.total_available ?? null,
     sensitivityGrid: sensGrid,
+    matrix12,
     holdoutSummary: null,
     receiptStrategy: null,
     receipt: null,
@@ -383,6 +413,7 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     diagnostics,
     setupAttribution,
     sensitivityGrid,
+    matrix12,
     holdoutSummary,
   ] = await Promise.all([
     fetchAB413Receipt(),
@@ -394,11 +425,17 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     load<BacktestDiagnosticsSnapshot>('diagnostics.json'),
     load<SetupAttributionEntry[]>('setup_attribution.json'),
     load<SensitivityGridData>('sensitivity_grid.json'),
+    load<Passport12CellMatrix>('passport_12cell_matrix.json').catch(() => null),
     load<HoldoutSummarySnapshot>('holdout_summary.json'),
   ]);
 
   const receiptStrategy =
     receipt.strategies.find((s) => s.strategy_id === strategyId) ?? null;
+
+  const setupAttributionTotal =
+    receiptStrategy?.setup_attributions ??
+    diagnostics?.output_summary?.setup_attributions ??
+    null;
 
   const syntheticHoldoutStatus: HoldoutStatusResponse = {
     job_id: summary.job_id,
@@ -423,10 +460,17 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     mcFan,
     diagnostics,
     setupAttribution,
+    setupAttributionTotal,
     sensitivityGrid,
+    matrix12,
     holdoutSummary,
     receiptStrategy,
     receipt,
     holdoutStatus: syntheticHoldoutStatus,
   };
+}
+
+export async function fetchAllAB413Bundles(): Promise<EquityReportBundle[]> {
+  const receipt = await fetchAB413Receipt();
+  return Promise.all(receipt.strategies.map((s) => fetchAB413Bundle(s.strategy_id)));
 }

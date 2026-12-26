@@ -1,4 +1,17 @@
 import type {
+  BotFrame,
+  Capacity,
+  CapitalPoint,
+  CostWaterfall,
+  DsrCurve,
+  GridDiagnostics,
+  RegimeMetricRow,
+  SetupFunnel,
+  SizingResult,
+  SprtResult,
+  WeatherBar,
+} from '@/lib/equityReportAnalytics';
+import type {
   ComputedWallMetric,
   DeltaPacket,
   DropBestKRow,
@@ -33,6 +46,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'Overview Wall',
     question: 'At-a-glance verdict, lineage, and key answers.',
     wave: 1,
+    implemented: true,
     ticket: 'AB-415',
   },
   {
@@ -42,6 +56,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Take',
     question: 'Should I trust this?',
     wave: 1,
+    implemented: true,
     ticket: 'AB-416',
   },
   {
@@ -51,6 +66,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Idea',
     question: 'What am I betting on?',
     wave: 1,
+    implemented: true,
     ticket: 'AB-416',
   },
   {
@@ -60,6 +76,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Weather',
     question: 'When does it work, and when is the forecast late?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-417',
   },
   {
@@ -69,6 +86,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Proof',
     question: 'Is it skill, given every try?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-418',
   },
   {
@@ -78,6 +96,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Trade',
     question: 'Where is money made, lost, or left behind?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-419',
   },
   {
@@ -87,6 +106,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Size',
     question: 'How much should I risk?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-420',
   },
   {
@@ -96,6 +116,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Bot',
     question: 'What will it do without me?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-421',
   },
   {
@@ -105,6 +126,7 @@ export const REPORT_CHAPTERS: readonly ReportChapterMeta[] = [
     title: 'The Handoff',
     question: 'What changes if I sign?',
     wave: 2,
+    implemented: true,
     ticket: 'AB-422',
   },
 ] as const;
@@ -541,6 +563,15 @@ export function buildComputedWall(bundle: EquityReportBundle): ComputedWallMetri
 // Deterministic Speed-1 Narrative Prose Generators
 // ---------------------------------------------------------------------------
 
+export function renderPromotionStatusLabel(bundle: EquityReportBundle): string {
+  const p = bundle.passport;
+  if (p?.deployment_approved === true) return 'Approved';
+  const verdict = p?.stage2_certification_verdict;
+  if (verdict === 'fail') return 'Leg-2 failed';
+  if (verdict === 'pass') return 'Leg-2 passed (awaiting sign-off)';
+  return V8_RELABELS.pendingLeg2;
+}
+
 export function renderHeaderTrustLabel(bundle: EquityReportBundle): 'Signed' | 'Draft' | 'Live' {
   if (bundle.passport?.deployment_approved) return 'Signed';
   return 'Draft';
@@ -649,4 +680,196 @@ export function formatRealityLensBadge(entryId: string): string {
     leg2: V8_RELABELS.pendingLeg2,
   };
   return map[entryId] ?? entryId;
+}
+
+// ---------------------------------------------------------------------------
+// Chapters 3–8 Deterministic Narrative Prose Generators (Wave 2)
+// ---------------------------------------------------------------------------
+
+export function renderChapter3Narrative(
+  bundle: EquityReportBundle,
+  bars: WeatherBar[],
+  metrics: RegimeMetricRow[],
+): string {
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  if (bars.length === 0) {
+    return `${strategy} has no market price or regime time series attached yet.`;
+  }
+  const startDate = bars[0].date;
+  const endDate = bars[bars.length - 1].date;
+  const sortedByTrades = [...metrics].sort((a, b) => b.nTrades - a.nTrades);
+  const top = sortedByTrades[0];
+  const zeroRegimes = metrics.filter((m) => m.nTrades === 0).map((m) => m.name);
+  const insufficientCount = metrics.filter((m) => m.insufficient).length;
+
+  const topClause =
+    top && top.nTrades > 0
+      ? `Most closed trades occurred in ${top.name} (${top.nTrades} trades, ${fmtUsd(top.netPnlUsd, true)} net, ${fmtPct(top.winRate != null ? top.winRate * 100 : null, 0, false)} win rate).`
+      : 'No closed trades were recorded across the four regime states.';
+  const zeroClause =
+    zeroRegimes.length > 0
+      ? ` Zero trades occurred in ${zeroRegimes.join(', ')}.`
+      : '';
+  const suffClause =
+    insufficientCount > 0
+      ? ` ${insufficientCount} of 4 regime buckets hold fewer than 30 trades (insufficient sample).`
+      : '';
+  const matrixClause = bundle.matrix12
+    ? ` The 12-cell composite matrix (${V8_RELABELS.regimeShadow}) has ${bundle.matrix12.insufficient_sample_count}/${bundle.matrix12.total_cells} insufficient cells, and ${V8_RELABELS.hazardScore.toLowerCase()} is not captured in this snapshot.`
+    : ` ${V8_RELABELS.hazardScore} is not captured in this snapshot.`;
+
+  return `${strategy} spans ${bars.length.toLocaleString()} sessions (${startDate} to ${endDate}; ${bundle.summary.ticker} shown in USD, pre-2020-split share basis, with ~10% capital deployed per trade). ${topClause}${zeroClause}${suffClause}${matrixClause}`;
+}
+
+export function renderChapter4Narrative(
+  bundle: EquityReportBundle,
+  gridDiag: GridDiagnostics | null,
+  dsrCurve: DsrCurve | null,
+): string {
+  const p = bundle.passport;
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  if (!p) {
+    return `${strategy} has no attached passport to evaluate skill or multiple-testing controls.`;
+  }
+
+  const dsrClause = dsrCurve
+    ? `Under Bailey & López de Prado (2014), PSR ${p.psr.toFixed(3)} at N=1 decays to DSR ${p.dsr.toFixed(3)} at N=${dsrCurve.anchorN} trials (crossing below 0.50 at N=${dsrCurve.firstNBelowHalf ?? '—'}); MinTRL requires ${dsrCurve.minTrl.toLocaleString()} bars versus ${p.actual_trl_observations.toLocaleString()} observed.`
+    : `Under Bailey & López de Prado (2014), stored PSR is ${p.psr.toFixed(3)} and DSR is ${p.dsr.toFixed(3)} across ${p.actual_trl_observations.toLocaleString()} observations.`;
+
+  const gridClause =
+    gridDiag && gridDiag.inertParams.length > 0
+      ? ` Sensitivity grid flags ${gridDiag.inertParams.join(', ')} as inert (${gridDiag.distinctCells} distinct values across 25 cells), so headline robustness overstates true stability.`
+      : p.fragile_parameters.length > 0
+        ? ` Sensitivity scan flags ${p.fragile_parameters.join(', ')} as fragile across adjacent parameter perturbations.`
+        : ' Sensitivity grid shows variation on both axes without a fragile parameter flag.';
+
+  const mcUnevaluated =
+    p.mc_variant_a_p_value === 1 &&
+    p.mc_variant_b_p_value === 1 &&
+    p.mc_variant_c_p_value === 1 &&
+    p.mc_variant_d_p_value === 1 &&
+    p.mc_null_sharpe_95th === 0 &&
+    p.mc_strategy_sharpe_rank === 0;
+  const mcClause = mcUnevaluated
+    ? ' Monte Carlo null p-values are Not evaluated (no zero-edge skill claim is made from the resampled 252-bar equity fan).'
+    : ` Monte Carlo null rank is ${p.mc_strategy_sharpe_rank.toFixed(2)}.`;
+
+  const mcsClause = ` MCS (${V8_RELABELS.pairwiseComparison}) is ${p.mcs_included ? 'included' : 'excluded'}, PBO is ${(p.pbo * 100).toFixed(0)}%, and SPA is ${p.spa_ran ? `p=${p.spa_p_value.toFixed(3)}` : 'Not evaluated'}.`;
+
+  return `${dsrClause}${gridClause}${mcClause}${mcsClause}`;
+}
+
+export function renderChapter5Narrative(
+  bundle: EquityReportBundle,
+  waterfall: CostWaterfall | null,
+  funnel: SetupFunnel | null,
+): string {
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  if (!waterfall) {
+    return `${strategy} does not have itemized Tier 0–2 trade cost records available.`;
+  }
+
+  const totalFees = waterfall.tier0Usd + waterfall.tier1Usd + waterfall.tier2Usd + waterfall.borrowUsd;
+  const feeDragPct =
+    Math.abs(waterfall.grossUsd) > 1e-6 ? (totalFees / Math.abs(waterfall.grossUsd)) * 100 : null;
+  const residualClause =
+    Math.abs(waterfall.residualUsd) <= 0.01 * Math.max(1, waterfall.nUsed)
+      ? `Accounting reconciles cleanly (residual ${fmtUsd(waterfall.residualUsd, true)} across ${waterfall.nUsed}/${waterfall.nTotal} trades).`
+      : `Residual of ${fmtUsd(waterfall.residualUsd, true)} remains across ${waterfall.nUsed}/${waterfall.nTotal} trades.`;
+
+  const funnelClause = funnel
+    ? ` Setup attribution deduplicates ${funnel.rawRows}${funnel.totalAvailable != null ? ` of ${funnel.totalAvailable}` : ''} rows into ${funnel.uniqueSetups} unique setups: ${funnel.filled} TriggeredFilled and ${funnel.expired} ExpiredUnfilled${funnel.stateConflicts > 0 ? ` (${funnel.stateConflicts} fold state conflict${funnel.stateConflicts === 1 ? '' : 's'})` : ''}.`
+    : '';
+
+  return `${strategy} earned ${fmtUsd(waterfall.grossUsd, true)} gross, paid ${fmtUsd(totalFees)} in Tier 0–2 friction${feeDragPct != null ? ` (${feeDragPct.toFixed(1)}% of gross)` : ''} — dominated by ${fmtUsd(waterfall.tier1Usd)} in Tier 1 spread — leaving ${fmtUsd(waterfall.netUsd, true)} net. ${residualClause}${funnelClause} Stop/target sliders render a Linear Ex-Post Preview — requires re-backtest because intraday MFE/MAE paths are unavailable.`;
+}
+
+export function renderChapter6Narrative(
+  bundle: EquityReportBundle,
+  capitalPoint: CapitalPoint | null,
+  capacity: Capacity | null,
+  sizing: SizingResult | null,
+): string {
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  const headline =
+    capacity && !capacity.established
+      ? `Capacity not established: the 95% trade-edge interval (${capacity.edgeCiPct ? `[${capacity.edgeCiPct[0].toFixed(2)}%, ${capacity.edgeCiPct[1].toFixed(2)}%]` : 'unavailable'}) includes zero.`
+      : `Point-estimate capacity for ${strategy} assumes observed Tier 2 impact without ADV participation limits.`;
+
+  const pointClause = capitalPoint
+    ? ` At ${fmtUsd(capitalPoint.capitalUsd)} (${capitalPoint.basis === 'measured' ? 'Measured' : 'Modeled'}, scale ${capitalPoint.scale.toFixed(2)}×), square-root impact modeling projects ${fmtUsd(capitalPoint.impactUsd)} in Tier 2 dollar impact (${capitalPoint.impactBps.toFixed(2)} bps) and ${fmtUsd(capitalPoint.netUsd, true)} net P&L.`
+    : '';
+
+  const sizingClause = sizing
+    ? sizing.capped
+      ? ` Requested notional of ${(sizing.requestedNotional * 100).toFixed(0)}% exceeds 1× and is capped at ${(sizing.appliedNotional * 100).toFixed(0)}% (no leverage).`
+      : ` Applied notional is ${(sizing.appliedNotional * 100).toFixed(0)}% of capital.`
+    : '';
+
+  return `${headline}${pointClause}${sizingClause}`;
+}
+
+export const renderCapitalWhatIfNarrative = renderChapter6Narrative;
+
+export function renderChapter7Narrative(
+  bundle: EquityReportBundle,
+  frame: BotFrame | null,
+  sprt: SprtResult | null,
+): string {
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  if (!frame) {
+    return `${strategy} has no playback bars available for in-sample bot monitoring.`;
+  }
+
+  const regimeNames = ['CALM', 'NORMAL', 'ELEVATED', 'CRISIS'] as const;
+  const regimeLabel = frame.bar.regime != null ? regimeNames[frame.bar.regime] : 'UNKNOWN';
+  const ddText = frame.drawdownPct != null ? fmtPct(frame.drawdownPct, 2, false) : '—';
+  const cusumText = frame.cusum
+    ? `CUSUM S+=${frame.cusum.sPos.toFixed(2)}, S-=${frame.cusum.sNeg.toFixed(2)}${frame.cusum.alarm ? ` (alarm: ${frame.cusum.alarm})` : ''}`
+    : 'CUSUM idle (0 closed trades)';
+  const sprtText =
+    sprt && frame.sprtLlr != null
+      ? `SPRT LLR=${frame.sprtLlr.toFixed(2)} (${frame.sprtState}; bounds [${sprt.lowerB.toFixed(2)}, ${sprt.upperA.toFixed(2)}])`
+      : 'SPRT unavailable';
+  const posText = frame.openTradeId ? '1 open position' : 'flat';
+
+  return `In-sample replay at ${frame.bar.date} (${regimeLabel}): ${frame.tradesClosed} closed trades, ${posText}, drawdown ${ddText}. ${cusumText}; ${sprtText}. Circuit breakers use a ${V8_RELABELS.circuitBreakerLatch.toLowerCase()} (thresholds illustrative while risk_rules is empty).`;
+}
+
+export const renderPlaybackFrameNarrative = renderChapter7Narrative;
+
+export function renderChapter8Narrative(
+  bundle: EquityReportBundle,
+  packet: DeltaPacket | null,
+  isPeerFixture: boolean,
+): string {
+  const strategy = bundle.summary.strategy_name ?? bundle.summary.strategy_id;
+  const lineageClause = isPeerFixture
+    ? 'Fixture Preview compares different strategies (not a parent and child).'
+    : bundle.passport?.parent_passport_id
+      ? `Derived from parent passport ${bundle.passport.parent_passport_id} (v${bundle.passport.passport_version}).`
+      : 'Root passport v1, no rollback target.';
+
+  if (!packet) {
+    return `${strategy}: ${lineageClause} No comparison packet is loaded yet. Status remains ${V8_RELABELS.pendingLeg2} (${V8_RELABELS.gatesSeparation}).`;
+  }
+
+  const aligned = packet.metric_deltas.find((m) => m.metric_name === 'aligned_sharpe');
+  const cpcv = packet.metric_deltas.find((m) => m.metric_name === 'sharpe_mean');
+  const alignedText = aligned
+    ? `${V8_RELABELS.alignedSharpeLabel} delta is ${fmtNum(aligned.delta, 3)}${aligned.delta_ci95 ? ` [${aligned.delta_ci95[0].toFixed(2)}, ${aligned.delta_ci95[1].toFixed(2)}]` : ''} (${aligned.distinguishable ? 'distinguishable' : 'within bootstrap noise'})`
+    : 'Aligned Sharpe comparison unavailable';
+  const cpcvText = cpcv
+    ? `; ${V8_RELABELS.meanCpcvSharpeLabel} point delta is ${fmtNum(cpcv.delta, 3)}`
+    : '';
+  const flipped = packet.gate_flips.filter((g) => g.direction !== 'unchanged');
+  const flipText =
+    flipped.length > 0
+      ? ` Gate flips: ${flipped.map((g) => `${g.gate_name} (${g.direction})`).join(', ')}.`
+      : ' No evidence checks or promotion gates flipped.';
+  const approvalClause = bundle.passport?.deployment_approved
+    ? ' Passport is signed for deployment.'
+    : ` Status remains ${V8_RELABELS.pendingLeg2} with signing disabled (${V8_RELABELS.gatesSeparation}).`;
+
+  return `${lineageClause} ${alignedText}${cpcvText}.${flipText}${approvalClause}`;
 }

@@ -210,7 +210,7 @@ export interface SetupAttributionResponse {
 
 export interface SensitivityGridData {
   param_names: string[];
-  sharpe_matrix: number[][];
+  sharpe_matrix: (number | null)[][];
   trade_count_matrix: number[][];
   x_values: number[];
   y_values: number[];
@@ -315,6 +315,7 @@ export interface StrategyPassportSnapshot {
   reliability_layer_scores: Record<string, number>;
   reliability_hard_failures: string[];
   risk_rules: Record<string, unknown>;
+  monitoring_thresholds?: Record<string, unknown> | null;
   assurance_decisions: AssuranceDecision[];
   sensitivity_scores: Record<string, number>;
   fragile_parameters: string[];
@@ -416,6 +417,66 @@ export interface AB413Receipt {
   strategies: AB413ReceiptStrategy[];
 }
 
+export interface Passport12CellTransitionTag {
+  phase: string;
+  trade_count: number;
+  size_multiplier: number;
+  stop_tightening_pct: number;
+  blackout_bars: number;
+  exempt_from_haircut: boolean;
+}
+
+export interface Passport12CellEntry {
+  cell_key: string;
+  market_regime: string;
+  stress_level: string;
+  legacy_stress_key: string;
+  status: string;
+  qualified: boolean;
+  qualification_reason: string;
+  has_direct_cell_rule: boolean;
+  has_cell_evidence: boolean;
+  stats_projected_from: string | null;
+  projected_stress_qualified: boolean | null;
+  n_trades: number;
+  n_events: number;
+  sharpe: number;
+  win_rate: number;
+  payoff_ratio: number;
+  avg_return_pct: number;
+  cvar_95_pct: number;
+  kelly_fraction: number;
+  kelly_sufficient: boolean;
+  max_position_pct: number;
+  paper_position_pct: number | null;
+  transition_phase_counts: Record<string, number>;
+  dominant_transition_phase?: string;
+  transition_phase_tags?: Passport12CellTransitionTag[];
+}
+
+export interface Passport12CellMatrix {
+  schema_version: string;
+  use_composite_state_surface: boolean;
+  is_consumer_live: boolean;
+  read_only_shadow_diagnostic: boolean;
+  strategy_id: string;
+  ticker: string;
+  passport_id: string;
+  passport_version: number;
+  market_regimes: string[];
+  stress_levels: string[];
+  transition_phases: string[];
+  total_cells: number;
+  qualified_count: number;
+  unqualified_count: number;
+  insufficient_sample_count: number;
+  qualified_cells: string[];
+  unqualified_cells: string[];
+  insufficient_sample_cells: string[];
+  transition_phase_totals: Record<string, number>;
+  cells: Passport12CellEntry[];
+}
+
 export interface EquityReportBundle {
   dataSource: 'fixture' | 'live';
   summary: BacktestJobSummary;
@@ -425,7 +486,9 @@ export interface EquityReportBundle {
   mcFan: EquityFanPoint[];
   diagnostics: BacktestDiagnosticsSnapshot | null;
   setupAttribution: SetupAttributionEntry[];
+  setupAttributionTotal: number | null;
   sensitivityGrid: SensitivityGridData | null;
+  matrix12: Passport12CellMatrix | null;
   holdoutSummary: HoldoutSummarySnapshot | null;
   receiptStrategy: AB413ReceiptStrategy | null;
   receipt: AB413Receipt | null;
@@ -447,6 +510,7 @@ export interface ReportChapterMeta {
   title: string;
   question: string;
   wave: 1 | 2;
+  implemented?: boolean;
   ticket?: string;
 }
 
