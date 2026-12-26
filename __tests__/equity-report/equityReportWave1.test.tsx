@@ -75,7 +75,7 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
       'Draft · Pending leg-2 replay',
     );
     expect(screen.getByTestId('holdout-badge')).toHaveTextContent(
-      'Holdout Pristine · 37 trials',
+      'Holdout Pristine · 13 trials',
     );
 
     // 8 wall tiles rendered
@@ -101,7 +101,7 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
     expect(screen.queryByText('Removed Trades')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Evidence' }));
     expect(screen.getByText('Removed Trades')).toBeInTheDocument();
-    expect(screen.getByText(/sharpe_mean=0\.2251/)).toBeInTheDocument();
+    expect(screen.getByText(/sharpe_mean=1\.0191/)).toBeInTheDocument();
 
     // Navigate to Chapter 2 · The Idea
     await user.click(screen.getByRole('button', { name: '2 · Idea' }));
@@ -177,7 +177,7 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
         name: 'Reference Mean-Reversion Connors RSI(2) (Long-Only)',
       }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('holdout-badge')).toHaveTextContent('37 trials');
+    expect(screen.getByTestId('holdout-badge')).toHaveTextContent('13 trials');
     // Chapter 2 shows Connors parameters
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: '2 · Idea' }));

@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Line,
   LineChart,
@@ -15,22 +18,18 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-} from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import {
-  ChapterLead,
+  AppendixDrawer,
+  ChapterMasthead,
   EditorialExhibit,
   EditorialNote,
+  GlossaryTerm,
   LensLink,
+  LiveNum,
   StatusWord,
   ToggleTextButton,
+  useEquityReportScenario,
   type StatusTone,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
@@ -41,12 +40,24 @@ import {
   buildWeatherSeries,
   closedTradesByExit,
   computeCusum,
+  computeRollingDriftAndPsi,
   computeSprt,
+  computeStationaryBlockBootstrap3Y,
+  dailyReturns,
+  simulateEdgeDecayBrake,
   type CusumPoint,
+  type DatedValue,
   type RegimeId,
+  type VarianceCusumPoint,
+  type WeatherBar,
 } from '@/lib/equityReportAnalytics';
 import { fmtPct, fmtUsd, renderChapter7Narrative, V8_RELABELS } from '@/lib/speed1Prose';
-import type { EquityReportBundle, ReportViewMode } from '@/types/equityReport';
+import type {
+  EquityReportBundle,
+  EquityTradeRecord,
+  HoldoutReplayBar,
+  ReportViewMode,
+} from '@/types/equityReport';
 
 export interface Chapter7BotProps {
   bundle: EquityReportBundle;
@@ -58,6 +69,7 @@ export interface Chapter7BotProps {
 
 const SPEED_OPTIONS = [5, 20, 60] as const;
 type PlaybackSpeed = (typeof SPEED_OPTIONS)[number];
+const DECAY_PRESETS = [0, 20, 40, 60] as const;
 
 const PERMANENT_LATCH_RULES = [
   {
@@ -105,6 +117,37 @@ const REVERSIBLE_THROTTLE_RULES = [
   },
 ] as const;
 
+function resolveDailyReturns(bundle: EquityReportBundle): DatedValue[] {
+  if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
+    return bundle.dailyReturns
+      .filter((d) => Number.isFinite(d.daily_return))
+      .map((d) => ({ date: d.date, value: d.daily_return }));
+  }
+  return dailyReturns(bundle.chartData);
+}
+
+function normalizeRegimeValue(raw: number | string | null | undefined): RegimeId | null {
+  if (raw === 0 || raw === 1 || raw === 2 || raw === 3) return raw;
+  if (typeof raw === 'string') {
+    const u = raw.toUpperCase();
+    if (u.includes('CALM') || u === '0') return 0;
+    if (u.includes('NORMAL') || u === '1') return 1;
+    if (u.includes('ELEVATED') || u === '2') return 2;
+    if (u.includes('CRISIS') || u === '3') return 3;
+  }
+  return null;
+}
+
+function formatCompactUsd(value: number | null | undefined, signed = false): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const abs = Math.abs(value);
+  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
+  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(abs >= 10e6 ? 1 : 2)}M`;
+  if (abs >= 1e3) return `${sign}$${(abs / 1e3).toFixed(abs >= 100e3 ? 0 : 1)}K`;
+  return `${sign}$${abs.toFixed(0)}`;
+}
+
 function RegimeInline({ regime }: { regime: RegimeId | null }) {
   if (regime == null) {
     return <span className="font-mono text-[11px] text-text-2">— · UNKNOWN</span>;
@@ -138,6 +181,13 @@ function shStatusMeta(status: (typeof SH_CAPABILITIES)[number]['status']): {
   }
 }
 
+function psiTone(status: 'stable' | 'moderate' | 'severe' | 'unavailable'): StatusTone {
+  if (status === 'stable') return 'good';
+  if (status === 'moderate') return 'warn';
+  if (status === 'severe') return 'bad';
+  return 'muted';
+}
+
 export function Chapter7Bot({
   bundle,
   viewMode,
@@ -145,14 +195,107 @@ export function Chapter7Bot({
   onInspectLens,
   onFrameChange,
 }: Chapter7BotProps) {
+  const { scenario, evidenceMode } = useEquityReportScenario();
+  const isEvidence = viewMode === 'evidence' || evidenceMode;
   const p = bundle.passport;
 
-  // Precompute all causal replay frames & drift monitors ONCE
-  const bars = useMemo(() => buildWeatherSeries(bundle.chartData), [bundle.chartData]);
-  const totalClosedTrades = useMemo(
-    () => closedTradesByExit(bundle.trades).length,
-    [bundle.trades],
+  const hasHoldoutReplay = Boolean(
+    bundle.holdoutReplay && bundle.holdoutReplay.bars && bundle.holdoutReplay.bars.length > 0,
   );
+  const [replaySource, setReplaySource] = useState<'holdout' | 'discovery'>(
+    hasHoldoutReplay ? 'holdout' : 'discovery',
+  );
+
+  useEffect(() => {
+    setReplaySource(hasHoldoutReplay ? 'holdout' : 'discovery');
+  }, [bundle.summary.job_id, hasHoldoutReplay]);
+
+  const usingHoldout = hasHoldoutReplay && replaySource === 'holdout';
+
+  // Discovery bars + optional Quarantined Holdout Replay bars
+  const discoveryBars = useMemo(() => buildWeatherSeries(bundle.chartData), [bundle.chartData]);
+
+  const { holdoutBars, holdoutRawBarByDate, holdoutBaseEquity } = useMemo(() => {
+    const raw = bundle.holdoutReplay?.bars;
+    if (!raw || raw.length === 0) {
+      return {
+        holdoutBars: [] as WeatherBar[],
+        holdoutRawBarByDate: new Map<string, HoldoutReplayBar>(),
+        holdoutBaseEquity: 100_000,
+      };
+    }
+    const firstEq = raw[0]?.equity;
+    const baseEq = firstEq != null && Number.isFinite(firstEq) && firstEq > 0 ? firstEq : 100_000;
+    const rawMap = new Map<string, HoldoutReplayBar>();
+    const mapped: WeatherBar[] = raw.map((b, idx) => {
+      rawMap.set(b.date, b);
+      return {
+        idx,
+        date: b.date,
+        close: b.close != null && Number.isFinite(b.close) ? b.close : null,
+        equity: Number.isFinite(b.equity) ? b.equity / baseEq : null,
+        regime: normalizeRegimeValue(b.regime),
+      };
+    });
+    return { holdoutBars: mapped, holdoutRawBarByDate: rawMap, holdoutBaseEquity: baseEq };
+  }, [bundle.holdoutReplay]);
+
+  const bars = usingHoldout ? holdoutBars : discoveryBars;
+
+  // Strictly isolate Quarantined Holdout Replay trades from Discovery trades
+  const activeReplayTrades = useMemo<EquityTradeRecord[]>(() => {
+    if (usingHoldout) {
+      return Array.isArray(bundle.holdoutReplay?.trades) ? bundle.holdoutReplay.trades : [];
+    }
+    return bundle.trades;
+  }, [usingHoldout, bundle.holdoutReplay?.trades, bundle.trades]);
+
+  const closedReplayTrades = useMemo(
+    () => closedTradesByExit(activeReplayTrades),
+    [activeReplayTrades],
+  );
+  const totalClosedTrades = closedReplayTrades.length;
+
+  const tradeById = useMemo(
+    () => new Map<string, EquityTradeRecord>(activeReplayTrades.map((t) => [t.trade_id, t])),
+    [activeReplayTrades],
+  );
+  const entryDatesSet = useMemo(
+    () => new Set(activeReplayTrades.map((t) => t.entry_date)),
+    [activeReplayTrades],
+  );
+  const entriesByDate = useMemo(() => {
+    const m = new Map<string, EquityTradeRecord[]>();
+    for (const t of activeReplayTrades) {
+      const list = m.get(t.entry_date);
+      if (list) list.push(t);
+      else m.set(t.entry_date, [t]);
+    }
+    return m;
+  }, [activeReplayTrades]);
+  const exitsByDate = useMemo(() => {
+    const m = new Map<string, EquityTradeRecord[]>();
+    for (const t of closedReplayTrades) {
+      if (!t.exit_date) continue;
+      const list = m.get(t.exit_date);
+      if (list) list.push(t);
+      else m.set(t.exit_date, [t]);
+    }
+    return m;
+  }, [closedReplayTrades]);
+
+  const v25SeriesByDate = useMemo(() => {
+    const map = new Map<string, { cellKey: string | null; phase: string | null }>();
+    for (const pt of bundle.v25Climate?.series ?? []) {
+      map.set(pt.date, {
+        cellKey: pt.cell_key ?? null,
+        phase: pt.transition_phase ?? null,
+      });
+    }
+    return map;
+  }, [bundle.v25Climate]);
+
+  const dailyRets = useMemo(() => resolveDailyReturns(bundle), [bundle]);
 
   const cusum = useMemo(() => {
     if (!p) return [];
@@ -163,6 +306,17 @@ export function Chapter7Bot({
       5.0,
     );
   }, [bundle.trades, p]);
+
+  const replayCusum = useMemo(() => {
+    if (!p) return [];
+    if (!usingHoldout) return cusum;
+    return computeCusum(
+      activeReplayTrades,
+      { mean: p.backtest_avg_return, std: p.backtest_return_std },
+      0.5,
+      5.0,
+    );
+  }, [p, usingHoldout, cusum, activeReplayTrades]);
 
   const sprtConfig = useMemo(() => {
     if (!p || !Number.isFinite(p.backtest_payoff_ratio) || p.backtest_payoff_ratio <= 0) {
@@ -178,10 +332,124 @@ export function Chapter7Bot({
     return computeSprt(bundle.trades, sprtConfig);
   }, [bundle.trades, sprtConfig]);
 
+  const replaySprt = useMemo(() => {
+    if (!sprtConfig) return null;
+    if (!usingHoldout) return sprt;
+    return computeSprt(activeReplayTrades, sprtConfig);
+  }, [sprtConfig, usingHoldout, sprt, activeReplayTrades]);
+
   const frames = useMemo(
-    () => buildBotFrames(bars, bundle.trades, cusum, sprt),
-    [bars, bundle.trades, cusum, sprt],
+    () => buildBotFrames(bars, activeReplayTrades, replayCusum, replaySprt),
+    [bars, activeReplayTrades, replayCusum, replaySprt],
   );
+
+  // Rolling drift, Regime PSI, Variance CUSUM, Payoff SPRT, Cost bps
+  const climateInput = useMemo(() => {
+    const series = bundle.v25Climate?.series;
+    if (series && series.length >= 2) {
+      return series.map((pt) => ({
+        date: pt.date,
+        regime: pt.cell_key ?? pt.market_regime ?? pt.stress_level ?? null,
+        stress: pt.stress_level ?? null,
+      }));
+    }
+    return discoveryBars;
+  }, [bundle.v25Climate, discoveryBars]);
+
+  const driftSuite = useMemo(
+    () => computeRollingDriftAndPsi(dailyRets, climateInput, bundle.trades, p),
+    [dailyRets, climateInput, bundle.trades, p],
+  );
+
+  // 3-Year Stationary Block Bootstrap (756 sessions, 2,000 paths, seed 413)
+  const bootstrap3Y = useMemo(
+    () =>
+      computeStationaryBlockBootstrap3Y(dailyRets, {
+        avgBlock: 15,
+        horizon: 756,
+        nPaths: 2000,
+        seed: 413,
+      }),
+    [dailyRets],
+  );
+
+  // Edge-decay auto-brake simulator state
+  const [decayPct, setDecayPct] = useState<number>(30);
+  const edgeBrake = useMemo(
+    () => simulateEdgeDecayBrake(bundle.trades, p, decayPct),
+    [bundle.trades, p, decayPct],
+  );
+
+  // Per-frame causal realized P&L + consecutive-loss streak + bookmark indices
+  const replayStats = useMemo(() => {
+    let worstDdVal = 0;
+    let worstDdIdx = 0;
+    let firstTradeIdx: number | null = null;
+    let peakLossStreak = 0;
+    let peakLossStreakIdx: number | null = null;
+
+    // Precompute cumulative realized P&L and running loss streak by closed trade index
+    const cumRealizedByCount = new Float64Array(closedReplayTrades.length + 1);
+    const lossStreakByCount = new Int32Array(closedReplayTrades.length + 1);
+    let streak = 0;
+    let maxStreakDate: string | null = null;
+    for (let i = 0; i < closedReplayTrades.length; i++) {
+      const pnl = closedReplayTrades[i].realized_pnl ?? 0;
+      cumRealizedByCount[i + 1] = cumRealizedByCount[i] + pnl;
+      if (pnl <= 0) {
+        streak += 1;
+        if (streak > peakLossStreak) {
+          peakLossStreak = streak;
+          maxStreakDate = closedReplayTrades[i].exit_date ?? null;
+        }
+      } else {
+        streak = 0;
+      }
+      lossStreakByCount[i + 1] = streak;
+    }
+
+    for (let idx = 0; idx < frames.length; idx++) {
+      const f = frames[idx];
+      const rawHoldout = usingHoldout ? holdoutRawBarByDate.get(f.bar.date) : undefined;
+      const hasPosition =
+        Boolean(rawHoldout?.position_open) ||
+        rawHoldout?.open_trade_id != null ||
+        f.openTradeId != null ||
+        f.tradesClosed > 0;
+      if (firstTradeIdx === null && hasPosition) {
+        firstTradeIdx = idx;
+      }
+      const ddVal =
+        rawHoldout?.drawdown_pct != null && Number.isFinite(rawHoldout.drawdown_pct)
+          ? rawHoldout.drawdown_pct
+          : f.drawdownPct;
+      if (ddVal != null && ddVal < worstDdVal) {
+        worstDdVal = ddVal;
+        worstDdIdx = idx;
+      }
+      if (
+        rawHoldout?.consecutive_losses != null &&
+        Number.isFinite(rawHoldout.consecutive_losses) &&
+        rawHoldout.consecutive_losses > peakLossStreak
+      ) {
+        peakLossStreak = rawHoldout.consecutive_losses;
+        peakLossStreakIdx = idx;
+      }
+      if (maxStreakDate != null && peakLossStreakIdx === null && f.bar.date >= maxStreakDate) {
+        peakLossStreakIdx = idx;
+      }
+    }
+
+    return {
+      cumRealizedByCount,
+      lossStreakByCount,
+      worstDdVal,
+      worstDdIdx,
+      firstTradeIdx,
+      peakLossStreak,
+      peakLossStreakIdx,
+    };
+  }, [frames, closedReplayTrades, usingHoldout, holdoutRawBarByDate]);
 
   const maxIdx = Math.max(0, frames.length - 1);
   const [frameIdx, setFrameIdx] = useState<number>(maxIdx);
@@ -189,9 +457,12 @@ export function Chapter7Bot({
   const [speed, setSpeed] = useState<PlaybackSpeed>(20);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
 
+  // Exhibit view toggles
   const [showTimelineTable, setShowTimelineTable] = useState<boolean>(false);
-  const [showCusumTable, setShowCusumTable] = useState<boolean>(false);
-  const [showSprtTable, setShowSprtTable] = useState<boolean>(false);
+  const [cusumMode, setCusumMode] = useState<'mean' | 'variance' | 'table'>('mean');
+  const [sprtMode, setSprtMode] = useState<'winrate' | 'payoff' | 'table'>('winrate');
+  const [rollingMode, setRollingMode] = useState<'sharpe' | 'zscore' | 'table'>('sharpe');
+  const [psiWindow, setPsiWindow] = useState<'126' | '252' | 'table'>('126');
 
   // Detect prefers-reduced-motion safely for browsers and jsdom
   useEffect(() => {
@@ -209,17 +480,16 @@ export function Chapter7Bot({
     return undefined;
   }, []);
 
-  // Reset frame index cleanly when switching strategy/job
+  // Reset frame index cleanly when switching strategy/job or replay source
   useEffect(() => {
     setIsPlaying(false);
     setFrameIdx(Math.max(0, frames.length - 1));
-  }, [bundle.summary.job_id, frames.length]);
+  }, [bundle.summary.job_id, frames.length, replaySource]);
 
-  // Clamp frameIdx safely
   const safeFrameIdx = Math.min(Math.max(0, frameIdx), maxIdx);
   const currentFrame = frames[safeFrameIdx] ?? null;
 
-  // requestAnimationFrame playback loop (5 / 20 / 60 bars/sec, disabled under reduced motion)
+  // requestAnimationFrame playback loop
   const speedRef = useRef<PlaybackSpeed>(speed);
   speedRef.current = speed;
 
@@ -228,7 +498,6 @@ export function Chapter7Bot({
     frameIdxRef.current = safeFrameIdx;
   }, [safeFrameIdx]);
 
-  // Playback rAF loop (5 / 20 / 60 bars/sec, disabled under reduced motion; pure updater)
   useEffect(() => {
     if (!isPlaying || prefersReducedMotion || frames.length <= 1) return undefined;
     let rafId = 0;
@@ -283,12 +552,20 @@ export function Chapter7Bot({
     [maxIdx],
   );
 
-  const narrative = useMemo(
-    () => renderChapter7Narrative(bundle, currentFrame, sprt),
-    [bundle, currentFrame, sprt],
+  const jumpToFrame = useCallback(
+    (idx: number) => {
+      setIsPlaying(false);
+      setFrameIdx(Math.min(maxIdx, Math.max(0, idx)));
+    },
+    [maxIdx],
   );
 
-  // Fire optional reactive narration callback on user-driven frame changes (never 60Hz spam while playing)
+  const legacyNarrative = useMemo(
+    () => renderChapter7Narrative(bundle, currentFrame, replaySprt),
+    [bundle, currentFrame, replaySprt],
+  );
+
+  // Fire optional reactive narration callback on user-driven frame changes
   const lastNotifiedRef = useRef<string>(`${bundle.summary.job_id}|${maxIdx}`);
   useEffect(() => {
     if (isPlaying) return;
@@ -297,24 +574,315 @@ export function Chapter7Bot({
     const prevJob = lastNotifiedRef.current.split('|')[0];
     lastNotifiedRef.current = key;
     if (prevJob === bundle.summary.job_id) {
-      onFrameChange?.(narrative);
+      onFrameChange?.(legacyNarrative);
     }
-  }, [bundle.summary.job_id, safeFrameIdx, isPlaying, narrative, onFrameChange]);
+  }, [bundle.summary.job_id, safeFrameIdx, isPlaying, legacyNarrative, onFrameChange]);
 
-  // Precompute base sampled indices once per strategy so regime bands never recompute on playback
+  // Compute live book, MTM, OMS action & 5 guardrail meters at safeFrameIdx
+  const capitalScale = scenario.capitalUsd / 100_000;
+  const holdoutScale = holdoutBaseEquity > 0 ? scenario.capitalUsd / holdoutBaseEquity : capitalScale;
+  const liveBook = useMemo(() => {
+    if (!currentFrame) {
+      return {
+        equityUsd: scenario.capitalUsd,
+        investedUsd: 0,
+        cashUsd: scenario.capitalUsd,
+        investedPct: 0,
+        realizedUsd: 0,
+        unrealizedUsd: 0,
+        positionOpen: false,
+        openTrade: null as EquityTradeRecord | null,
+        openMtmPct: null as number | null,
+        lossStreak: 0,
+        enteredToday: [] as EquityTradeRecord[],
+        exitedToday: [] as EquityTradeRecord[],
+        v25Cell: null as string | null,
+        v25Phase: null as string | null,
+        eventNote: null as string | null,
+      };
+    }
+
+    const rawHoldout = usingHoldout ? holdoutRawBarByDate.get(currentFrame.bar.date) : undefined;
+    const relEq =
+      currentFrame.bar.equity != null && Number.isFinite(currentFrame.bar.equity)
+        ? currentFrame.bar.equity
+        : 1.0;
+    const equityUsd =
+      rawHoldout != null && Number.isFinite(rawHoldout.equity)
+        ? rawHoldout.equity * holdoutScale
+        : scenario.capitalUsd * relEq;
+
+    const positionOpen =
+      rawHoldout?.position_open != null
+        ? Boolean(rawHoldout.position_open)
+        : rawHoldout?.open_trade_id != null || currentFrame.openTradeId != null;
+
+    const effectiveOpenTradeId =
+      rawHoldout?.open_trade_id ?? (positionOpen ? currentFrame.openTradeId : null);
+    const openTrade = effectiveOpenTradeId
+      ? (tradeById.get(effectiveOpenTradeId) ?? null)
+      : null;
+
+    const openMtmPct =
+      rawHoldout?.open_mtm_pct != null && Number.isFinite(rawHoldout.open_mtm_pct)
+        ? rawHoldout.open_mtm_pct
+        : null;
+
+    let investedUsd = 0;
+    let cashUsd = equityUsd;
+    let unrealizedUsd = 0;
+
+    if (
+      rawHoldout != null &&
+      rawHoldout.invested != null &&
+      Number.isFinite(rawHoldout.invested) &&
+      rawHoldout.cash != null &&
+      Number.isFinite(rawHoldout.cash)
+    ) {
+      investedUsd = Math.max(0, rawHoldout.invested * holdoutScale);
+      cashUsd = Math.max(0, rawHoldout.cash * holdoutScale);
+      if (positionOpen) {
+        if (openMtmPct != null) {
+          const denom = 1 + openMtmPct / 100;
+          unrealizedUsd = denom > 1e-6 ? investedUsd - investedUsd / denom : 0;
+        } else if (openTrade && currentFrame.bar.close != null && Number.isFinite(currentFrame.bar.close)) {
+          const direction = openTrade.side?.toLowerCase() === 'short' ? -1 : 1;
+          unrealizedUsd =
+            direction *
+            (currentFrame.bar.close - openTrade.entry_price) *
+            Math.abs(openTrade.quantity) *
+            holdoutScale;
+        }
+      }
+    } else {
+      const holdoutPos = rawHoldout?.position;
+      if (openTrade) {
+        const baseNotional = Math.abs(openTrade.quantity * openTrade.entry_price);
+        const scaledNotional = baseNotional * capitalScale;
+        if (currentFrame.bar.close != null && Number.isFinite(currentFrame.bar.close)) {
+          const direction = openTrade.side?.toLowerCase() === 'short' ? -1 : 1;
+          const mtmRaw =
+            direction * (currentFrame.bar.close - openTrade.entry_price) * Math.abs(openTrade.quantity);
+          unrealizedUsd = mtmRaw * capitalScale;
+          investedUsd = Math.max(0, Math.min(equityUsd, scaledNotional + unrealizedUsd));
+        } else {
+          investedUsd = Math.max(0, Math.min(equityUsd, scaledNotional));
+        }
+      } else if (holdoutPos != null && Number.isFinite(holdoutPos) && Math.abs(holdoutPos) > 1e-6) {
+        const frac = Math.min(1, Math.abs(holdoutPos));
+        investedUsd = equityUsd * (frac <= 1 ? frac : 0.1);
+      }
+      cashUsd = Math.max(0, equityUsd - investedUsd);
+    }
+
+    const investedPct = equityUsd > 0 ? (investedUsd / equityUsd) * 100 : 0;
+    const closedIdx = Math.min(currentFrame.tradesClosed, closedReplayTrades.length);
+    const realizedUsd =
+      (replayStats.cumRealizedByCount[closedIdx] ?? 0) *
+      (usingHoldout ? holdoutScale : capitalScale);
+    const lossStreak =
+      rawHoldout?.consecutive_losses != null && Number.isFinite(rawHoldout.consecutive_losses)
+        ? rawHoldout.consecutive_losses
+        : (replayStats.lossStreakByCount[closedIdx] ?? 0);
+
+    const v25Meta = v25SeriesByDate.get(currentFrame.bar.date);
+    const holdoutCell =
+      rawHoldout?.market_regime && rawHoldout?.regime != null
+        ? `${rawHoldout.market_regime}.${String(rawHoldout.regime).toLowerCase()}`
+        : null;
+
+    return {
+      equityUsd,
+      investedUsd,
+      cashUsd,
+      investedPct,
+      realizedUsd,
+      unrealizedUsd,
+      positionOpen,
+      openTrade,
+      openMtmPct,
+      lossStreak,
+      enteredToday: entriesByDate.get(currentFrame.bar.date) ?? [],
+      exitedToday: exitsByDate.get(currentFrame.bar.date) ?? [],
+      v25Cell: holdoutCell ?? v25Meta?.cellKey ?? null,
+      v25Phase: rawHoldout?.transition_phase ?? v25Meta?.phase ?? null,
+      eventNote: rawHoldout?.event_note ?? null,
+    };
+  }, [
+    currentFrame,
+    scenario.capitalUsd,
+    tradeById,
+    usingHoldout,
+    holdoutRawBarByDate,
+    holdoutScale,
+    capitalScale,
+    closedReplayTrades.length,
+    replayStats.cumRealizedByCount,
+    replayStats.lossStreakByCount,
+    v25SeriesByDate,
+    entriesByDate,
+    exitsByDate,
+  ]);
+
+  // 5 visual running guardrail meters
+  const guardrailMeters = useMemo(() => {
+    const ddAbs = Math.abs(currentFrame?.drawdownPct ?? 0);
+    const cusumNeg = currentFrame?.cusum?.sNeg ?? 0;
+    const latestCostBps =
+      driftSuite.costBpsSeries.length > 0
+        ? driftSuite.costBpsSeries[driftSuite.costBpsSeries.length - 1].rolling10Bps
+        : driftSuite.meanCostBps;
+    const beBps = p?.breakeven_slippage_bps ?? 0;
+    const beValid = Number.isFinite(beBps) && beBps > 0 && p?.slippage_sensitivity_ran;
+
+    return [
+      {
+        id: 'dd',
+        label: 'Drawdown vs. 10% halt',
+        currentText: `−${ddAbs.toFixed(2)}% / −10.0%`,
+        ratio: Math.min(1, ddAbs / 10),
+        tone: (ddAbs >= 8 ? 'bad' : ddAbs >= 4 ? 'warn' : 'good') as StatusTone,
+      },
+      {
+        id: 'streak',
+        label: 'Cold streak vs. 5 losses',
+        currentText: `${liveBook.lossStreak} / 5 (peak ${replayStats.peakLossStreak})`,
+        ratio: Math.min(1, liveBook.lossStreak / 5),
+        tone: (liveBook.lossStreak >= 4 ? 'bad' : liveBook.lossStreak >= 2 ? 'warn' : 'good') as StatusTone,
+      },
+      {
+        id: 'cusum',
+        label: 'Drift CUSUM S⁻ vs. h = 4.5',
+        currentText: `${cusumNeg.toFixed(2)} / 4.50`,
+        ratio: Math.min(1, cusumNeg / 4.5),
+        tone: (cusumNeg >= 4.0 ? 'bad' : cusumNeg >= 2.5 ? 'warn' : 'good') as StatusTone,
+      },
+      {
+        id: 'weight',
+        label: 'Position weight vs. 100% (1× cap)',
+        currentText: `${liveBook.investedPct.toFixed(1)}% / 100%`,
+        ratio: Math.min(1, liveBook.investedPct / 100),
+        tone: (liveBook.investedPct >= 95 ? 'warn' : 'good') as StatusTone,
+      },
+      {
+        id: 'slippage',
+        label: 'Modeled slippage vs. break-even bps',
+        currentText:
+          latestCostBps != null
+            ? beValid
+              ? `${latestCostBps.toFixed(1)} / ${beBps.toFixed(1)} bps`
+              : `${latestCostBps.toFixed(1)} bps (break-even not run)`
+            : 'Cost bps unavailable',
+        ratio:
+          latestCostBps != null && beValid ? Math.min(1, latestCostBps / beBps) : 0,
+        tone: (
+          latestCostBps != null && beValid
+            ? latestCostBps / beBps >= 0.8
+              ? 'bad'
+              : latestCostBps / beBps >= 0.5
+                ? 'warn'
+                : 'good'
+            : 'muted'
+        ) as StatusTone,
+      },
+    ];
+  }, [
+    currentFrame,
+    driftSuite.costBpsSeries,
+    driftSuite.meanCostBps,
+    p,
+    liveBook.lossStreak,
+    liveBook.investedPct,
+    replayStats.peakLossStreak,
+  ]);
+
+  // 4-Stage Decision Pipeline snapshot at current bar
+  const decisionPipeline = useMemo(() => {
+    const reg = currentFrame?.bar.regime ?? null;
+    const regName = reg != null ? REGIME_PALETTE[reg].name : 'UNKNOWN';
+    const regCaution = reg === 2 || reg === 3;
+
+    const entryAction =
+      liveBook.enteredToday.length > 0
+        ? `Entry filled (${liveBook.enteredToday.length})`
+        : liveBook.exitedToday.length > 0
+          ? `Exit (${liveBook.exitedToday[0].exit_reason ?? 'Closed'})`
+          : liveBook.positionOpen || liveBook.openTrade
+            ? 'Holding open'
+            : 'Flat · Monitoring';
+
+    const closeSuffix =
+      currentFrame?.bar.close != null && Number.isFinite(currentFrame.bar.close)
+        ? ` · Close ${fmtUsd(currentFrame.bar.close)} (fwd-adj)`
+        : '';
+
+    const anyBad =
+      guardrailMeters.some((m) => m.tone === 'bad') ||
+      currentFrame?.sprtState === 'degraded' ||
+      currentFrame?.cusum?.alarm === 'down';
+    const anyWarn = guardrailMeters.some((m) => m.tone === 'warn');
+
+    return [
+      {
+        stage: '1 · Regime Gate',
+        status: liveBook.v25Cell ?? regName,
+        tone: (regCaution ? 'warn' : 'good') as StatusTone,
+        detail: liveBook.v25Phase
+          ? `Phase: ${liveBook.v25Phase} (shadow)`
+          : regCaution
+            ? 'Elevated/Crisis haircut window'
+            : 'Calm/Normal liquidity window',
+      },
+      {
+        stage: '2 · Entry Signal',
+        status: entryAction,
+        tone: (
+          liveBook.enteredToday.length > 0 || liveBook.positionOpen || liveBook.openTrade
+            ? 'good'
+            : 'muted'
+        ) as StatusTone,
+        detail:
+          liveBook.openTrade != null
+            ? `Open since ${liveBook.openTrade.entry_date}${
+                liveBook.openMtmPct != null
+                  ? ` (${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%)`
+                  : ''
+              }${closeSuffix}`
+            : `${currentFrame?.tradesClosed ?? 0} fills closed to date${closeSuffix}`,
+      },
+      {
+        stage: '3 · Position Size',
+        status: liveBook.investedPct > 0.1 ? `${liveBook.investedPct.toFixed(1)}% Invested` : '0% (Cash)',
+        tone: (liveBook.investedPct > 0.1 ? 'good' : 'muted') as StatusTone,
+        detail: `${formatCompactUsd(liveBook.investedUsd)} deployed · 1× unlevered cap`,
+      },
+      {
+        stage: '4 · Safety Guards',
+        status: anyBad ? 'Guard Alarm' : anyWarn ? 'Watch' : 'All Clear',
+        tone: (anyBad ? 'bad' : anyWarn ? 'warn' : 'good') as StatusTone,
+        detail: `DD −${Math.abs(currentFrame?.drawdownPct ?? 0).toFixed(2)}% · SPRT ${currentFrame?.sprtState ?? '—'}`,
+      },
+    ];
+  }, [currentFrame, liveBook, guardrailMeters]);
+
+  // Precompute base sampled indices once per strategy
   const baseSampledIndices = useMemo(() => {
     if (frames.length === 0) return [] as number[];
     const stride = frames.length > 420 ? Math.ceil(frames.length / 400) : 1;
     const set = new Set<number>();
     for (let i = 0; i < frames.length; i += stride) set.add(i);
+    // Include trade entry dates so entry marker dots always show cleanly
+    for (let i = 0; i < frames.length; i++) {
+      if (entryDatesSet.has(frames[i].bar.date)) set.add(i);
+    }
     set.add(0);
     set.add(frames.length - 1);
     return Array.from(set).sort((a, b) => a - b);
-  }, [frames]);
+  }, [frames, entryDatesSet]);
 
-  // Merge adjacent equal-regime bands and snap once to base sampled dates
+  // Merge adjacent equal-regime bands
   const timelineRegimeBands = useMemo(() => {
-    const rawBands = bundle.chartData?.regime_bands;
+    const rawBands = !usingHoldout ? bundle.chartData?.regime_bands : undefined;
     if (!rawBands || rawBands.length === 0 || baseSampledIndices.length === 0) return [];
 
     const dates = baseSampledIndices.map((idx) => frames[idx].bar.date);
@@ -348,9 +916,9 @@ export function Chapter7Bot({
         regime: b.regime,
       }))
       .filter((b) => b.x1 < b.x2);
-  }, [bundle.chartData?.regime_bands, baseSampledIndices, frames]);
+  }, [usingHoldout, bundle.chartData?.regime_bands, baseSampledIndices, frames]);
 
-  // Downsample timeline to keep 60 bars/sec playback silky while preserving exact active frame
+  // Capital & Cash Shield + Underwater Drawdown timeline series
   const timelineChartData = useMemo(() => {
     if (frames.length === 0) return [];
     const picked = new Set<number>(baseSampledIndices);
@@ -361,34 +929,140 @@ export function Chapter7Bot({
       .map((idx) => {
         const f = frames[idx];
         const elapsed = idx <= safeFrameIdx;
+        const rawHoldout = usingHoldout ? holdoutRawBarByDate.get(f.bar.date) : undefined;
+        const eqUsd =
+          rawHoldout != null && Number.isFinite(rawHoldout.equity)
+            ? rawHoldout.equity * holdoutScale
+            : f.bar.equity != null && Number.isFinite(f.bar.equity)
+              ? f.bar.equity * scenario.capitalUsd
+              : null;
+        let invUsd = 0;
+        let cashUsd: number | null = eqUsd;
+        if (
+          rawHoldout != null &&
+          rawHoldout.invested != null &&
+          Number.isFinite(rawHoldout.invested) &&
+          rawHoldout.cash != null &&
+          Number.isFinite(rawHoldout.cash)
+        ) {
+          invUsd = Math.max(0, rawHoldout.invested * holdoutScale);
+          cashUsd = Math.max(0, rawHoldout.cash * holdoutScale);
+        } else if (eqUsd != null) {
+          if (f.openTradeId) {
+            const tr = tradeById.get(f.openTradeId);
+            const rawNotional = tr ? Math.abs(tr.quantity * tr.entry_price) * capitalScale : eqUsd * 0.1;
+            invUsd = Math.max(0, Math.min(eqUsd, rawNotional));
+          } else if (rawHoldout?.position != null && Number.isFinite(rawHoldout.position)) {
+            if (Math.abs(rawHoldout.position) > 1e-6) {
+              invUsd = eqUsd * Math.min(1, Math.abs(rawHoldout.position));
+            }
+          }
+          cashUsd = Math.max(0, eqUsd - invUsd);
+        }
+        const hasEntry = entryDatesSet.has(f.bar.date);
+
         return {
           idx,
           date: f.bar.date,
-          equityElapsed: elapsed ? f.bar.equity : null,
-          equityPending: idx >= safeFrameIdx ? f.bar.equity : null,
+          equityElapsed: elapsed ? eqUsd : null,
+          equityPending: idx >= safeFrameIdx ? eqUsd : null,
+          investedElapsed: elapsed ? invUsd : null,
+          cashElapsed: elapsed ? cashUsd : null,
+          entryDot: elapsed && hasEntry ? eqUsd : null,
           drawdownElapsed: elapsed ? f.drawdownPct : null,
           regime: f.bar.regime,
         };
       });
-  }, [frames, baseSampledIndices, safeFrameIdx]);
+  }, [
+    frames,
+    baseSampledIndices,
+    safeFrameIdx,
+    scenario.capitalUsd,
+    tradeById,
+    capitalScale,
+    holdoutScale,
+    usingHoldout,
+    holdoutRawBarByDate,
+    entryDatesSet,
+  ]);
 
   const cusumAlarms = useMemo(
-    () => cusum.filter((pt) => pt.alarm != null).length,
-    [cusum],
+    () => replayCusum.filter((pt) => pt.alarm != null).length,
+    [replayCusum],
   );
-  const activeCusumTradeIdx = currentFrame?.cusum?.i ?? 0;
-  const activeSprtTradeIdx = currentFrame?.tradesClosed ?? 0;
+  const activeCusumTradeIdx = usingHoldout ? 0 : (currentFrame?.cusum?.i ?? 0);
+  const activeSprtTradeIdx = usingHoldout ? 0 : (currentFrame?.tradesClosed ?? 0);
 
   const sprtDomain: [number, number] = useMemo(() => {
-    if (!sprt) return [-3, 3.5];
-    let minV = sprt.lowerB - 0.5;
-    let maxV = sprt.upperA + 0.5;
-    for (const pt of sprt.points) {
+    const activePts =
+      sprtMode === 'payoff' ? (driftSuite.payoffSprt?.points ?? []) : (sprt?.points ?? []);
+    const upper =
+      sprtMode === 'payoff' ? (driftSuite.payoffSprt?.upperA ?? 2.89) : (sprt?.upperA ?? 2.89);
+    const lower =
+      sprtMode === 'payoff' ? (driftSuite.payoffSprt?.lowerB ?? -2.25) : (sprt?.lowerB ?? -2.25);
+    let minV = lower - 0.5;
+    let maxV = upper + 0.5;
+    for (const pt of activePts) {
       if (pt.llr < minV) minV = pt.llr - 0.3;
       if (pt.llr > maxV) maxV = pt.llr + 0.3;
     }
     return [Number(minV.toFixed(2)), Number(maxV.toFixed(2))];
-  }, [sprt]);
+  }, [sprt, driftSuite.payoffSprt, sprtMode]);
+
+  // Downsampled rolling drift series for crisp plotting
+  const rollingChartData = useMemo(() => {
+    const src = driftSuite.rollingSeries.filter(
+      (pt) => pt.sharpe63 != null || pt.sharpe126 != null,
+    );
+    if (src.length <= 260) return src;
+    const stride = Math.ceil(src.length / 240);
+    return src.filter((_, i) => i % stride === 0 || i === src.length - 1);
+  }, [driftSuite.rollingSeries]);
+
+  const activePsi = psiWindow === '252' ? driftSuite.psi252 : driftSuite.psi126;
+  const psiChartData = useMemo(
+    () =>
+      activePsi.breakdown.map((b) => ({
+        key: b.key,
+        basePct: Number((b.baseShare * 100).toFixed(1)),
+        recentPct: Number((b.windowShare * 100).toFixed(1)),
+        contribution: b.contribution,
+      })),
+    [activePsi.breakdown],
+  );
+
+  // 3-Year Forward Fan chart data scaled to scenario.capitalUsd
+  const fan3YData = useMemo(
+    () =>
+      bootstrap3Y.checkpoints.map((cp) => ({
+        yearLabel: `${cp.yearFrac.toFixed(1)}y`,
+        yearFrac: cp.yearFrac,
+        band90: [
+          cp.p5 * scenario.capitalUsd,
+          cp.p95 * scenario.capitalUsd,
+        ] as [number, number],
+        band50: [
+          cp.p25 * scenario.capitalUsd,
+          cp.p75 * scenario.capitalUsd,
+        ] as [number, number],
+        p5Usd: cp.p5 * scenario.capitalUsd,
+        p25Usd: cp.p25 * scenario.capitalUsd,
+        p50Usd: cp.p50 * scenario.capitalUsd,
+        p75Usd: cp.p75 * scenario.capitalUsd,
+        p95Usd: cp.p95 * scenario.capitalUsd,
+      })),
+    [bootstrap3Y.checkpoints, scenario.capitalUsd],
+  );
+
+  const hist3YData = useMemo(
+    () =>
+      bootstrap3Y.terminalHistogram.map((b) => ({
+        ...b,
+        label: `${b.mid >= 0 ? '+' : ''}${b.mid.toFixed(0)}%`,
+        positive: b.mid >= 0,
+      })),
+    [bootstrap3Y.terminalHistogram],
+  );
 
   const riskRuleKeys = p ? Object.keys(p.risk_rules) : [];
   const hasMonitoringThresholds =
@@ -402,27 +1076,114 @@ export function Chapter7Bot({
   }, [frames, safeFrameIdx]);
 
   const finalSprtState =
-    sprt && sprt.points.length > 0 ? sprt.points[sprt.points.length - 1].state : 'unavailable';
+    replaySprt && replaySprt.points.length > 0
+      ? replaySprt.points[replaySprt.points.length - 1].state
+      : replaySprt
+        ? 'continue'
+        : 'unavailable';
 
   const transportBtnClass =
-    'inline-flex items-center gap-1 border border-hairline-strong bg-surface px-2.5 py-1 font-mono text-[11px] text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40';
+    'inline-flex items-center gap-1 border border-hairline-strong bg-surface px-2.5 py-1 font-mono text-[11px] text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer';
+
+  const qTerm = bootstrap3Y.terminalQuantilesPct;
 
   return (
     <div className="space-y-10" data-testid="chapter-7-bot">
-      <ChapterLead
-        eyebrow="Chapter 07 · The Bot — What will it do without me?"
+      {/* Chapter Masthead with Watercolor Avatar & Multi-Paragraph Operational Narrative */}
+      <ChapterMasthead
+        chapterId={7}
+        eyebrow="Chapter 07 · The Bot — What would the live bot actually do, day by day — and when should it brake?"
         headline={`Causal replay spans ${frames.length.toLocaleString()} sessions with ${cusumAlarms} CUSUM alarm${cusumAlarms === 1 ? '' : 's'} and SPRT state “${finalSprtState}”.`}
-        narrative={narrative}
-        meta={<StatusWord tone="warn">In-sample replay — NOT live broker fills</StatusWord>}
+        meta={
+          <StatusWord tone={usingHoldout ? 'good' : 'warn'}>
+            {usingHoldout
+              ? 'Quarantined Holdout Replay'
+              : 'In-sample replay — NOT live broker fills'}
+          </StatusWord>
+        }
         lens={{
           id: 'ch7.monitors',
           label: 'YELLOW · T1',
           lensOn,
           onInspect: onInspectLens,
         }}
-      />
+        evidenceMode={isEvidence}
+        evidenceStrip={
+          <>
+            <span>source={usingHoldout ? 'holdout_replay' : 'discovery_path0'}</span>
+            <span>sessions={frames.length}</span>
+            <span>trades={totalClosedTrades}</span>
+            <span>mean_cusum_alarms={cusumAlarms}</span>
+            <span>var_cusum_alarms={driftSuite.varianceAlarmCount}</span>
+            <span>
+              psi126={driftSuite.psi126.value != null ? driftSuite.psi126.value.toFixed(3) : '—'}
+            </span>
+          </>
+        }
+      >
+        <p>
+          A backtest is a movie watched from the end; live trading is lived one market close at a
+          time. Across <LiveNum>{frames.length.toLocaleString()}</LiveNum>{' '}
+          {usingHoldout ? 'quarantined holdout' : 'in-sample discovery'} sessions and{' '}
+          <LiveNum>{totalClosedTrades}</LiveNum> closed trades, the replay hits a worst
+          peak-to-trough drawdown of{' '}
+          <LiveNum tone="warn">
+            {`−${Math.abs(replayStats.worstDdVal).toFixed(2)}%`}
+          </LiveNum>{' '}
+          and a peak cold streak of{' '}
+          <LiveNum>{replayStats.peakLossStreak}</LiveNum> consecutive losing fills.{' '}
+          {usingHoldout
+            ? 'These bars come from the quarantined out-of-sample holdout slice.'
+            : 'No separate holdout replay bars are attached to this fixture, so the cockpit replays the discovery sample causally (not live broker fills).'}
+        </p>
+        <p>
+          Continuous drift monitoring pairs mean &amp; variance{' '}
+          <GlossaryTerm
+            termKey="cusum"
+            liveValue={`${cusumAlarms} mean / ${driftSuite.varianceAlarmCount} var alarms`}
+          />{' '}
+          with win-rate &amp; payoff{' '}
+          <GlossaryTerm termKey="sprt" liveValue={finalSprtState} /> and regime-occupancy{' '}
+          <GlossaryTerm
+            termKey="psi"
+            liveValue={
+              driftSuite.psi126.value != null
+                ? `${driftSuite.psi126.value.toFixed(3)} (${driftSuite.psi126.status})`
+                : '—'
+            }
+          />
+          . Looking ahead three years via 2,000{' '}
+          <GlossaryTerm
+            termKey="stationary_block_bootstrap"
+            liveValue={
+              qTerm ? `P50 ${fmtPct(qTerm.p50, 1)}` : '—'
+            }
+          />{' '}
+          paths gives a median 3-year return of{' '}
+          <LiveNum tone={(qTerm?.p50 ?? 0) >= 0 ? 'good' : 'bad'}>
+            {qTerm ? fmtPct(qTerm.p50, 1) : '—'}
+          </LiveNum>{' '}
+          with a{' '}
+          <LiveNum>
+            {bootstrap3Y.pPositive != null
+              ? `${(bootstrap3Y.pPositive * 100).toFixed(1)}%`
+              : '—'}
+          </LiveNum>{' '}
+          probability of finishing ahead of{' '}
+          <LiveNum>{formatCompactUsd(scenario.capitalUsd)}</LiveNum>.
+        </p>
+      </ChapterMasthead>
 
-      {/* Playback Stage: Hairline Transport Bar + 9/3 Timeline & Telemetry HUD */}
+      {/* Bridging Prose → Exhibits 1–4: Operational Replay Cockpit */}
+      <div className="er-prose">
+        <p>
+          Step through the replay bar by bar — or jump directly to the first trade, the worst
+          drawdown trough, or the longest losing streak. Every journal entry, pipeline check, book
+          balance, and guardrail bar below reads strictly causally on or before the playhead date.
+        </p>
+      </div>
+
+      {/* Exhibit 1: Replay Transport + Event Jump Bookmarks */}
       <section className="space-y-6">
         <div className="border-y border-hairline py-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -434,14 +1195,10 @@ export function Chapter7Bot({
               <button
                 type="button"
                 className={transportBtnClass}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setFrameIdx(0);
-                }}
+                onClick={() => jumpToFrame(0)}
                 disabled={safeFrameIdx === 0 || frames.length === 0}
                 aria-label="Jump to first bar"
               >
-                <SkipBack className="h-3 w-3" aria-hidden="true" />
                 Start
               </button>
               <button
@@ -451,12 +1208,11 @@ export function Chapter7Bot({
                 disabled={safeFrameIdx === 0 || frames.length === 0}
                 aria-label="Step back 1 bar"
               >
-                <ChevronLeft className="h-3 w-3" aria-hidden="true" />
-                -1
+                −1
               </button>
               <button
                 type="button"
-                className={`inline-flex items-center gap-1 border px-3 py-1 font-mono text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                className={`inline-flex items-center gap-1 border px-3 py-1 font-mono text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer ${
                   isPlaying
                     ? 'border-hairline-strong bg-surface text-text hover:border-text'
                     : 'border-text bg-text text-bg hover:opacity-90'
@@ -466,17 +1222,7 @@ export function Chapter7Bot({
                 aria-pressed={isPlaying}
                 aria-label={isPlaying ? 'Pause replay' : 'Play replay'}
               >
-                {isPlaying ? (
-                  <>
-                    <Pause className="h-3 w-3" aria-hidden="true" />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3 w-3" aria-hidden="true" />
-                    Play
-                  </>
-                )}
+                {isPlaying ? 'Pause' : 'Play'}
               </button>
               <button
                 type="button"
@@ -486,24 +1232,37 @@ export function Chapter7Bot({
                 aria-label="Step forward 1 bar"
               >
                 +1
-                <ChevronRight className="h-3 w-3" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 className={transportBtnClass}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setFrameIdx(maxIdx);
-                }}
+                onClick={() => jumpToFrame(maxIdx)}
                 disabled={safeFrameIdx >= maxIdx || frames.length === 0}
                 aria-label="Jump to last bar"
               >
                 End
-                <SkipForward className="h-3 w-3" aria-hidden="true" />
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
+              {hasHoldoutReplay && discoveryBars.length > 0 && (
+                <div className="flex items-center gap-2 font-mono text-[11px]">
+                  <ToggleTextButton
+                    active={replaySource === 'holdout'}
+                    onClick={() => setReplaySource('holdout')}
+                  >
+                    Holdout Replay
+                  </ToggleTextButton>
+                  <span className="text-hairline-strong">/</span>
+                  <ToggleTextButton
+                    active={replaySource === 'discovery'}
+                    onClick={() => setReplaySource('discovery')}
+                  >
+                    Discovery Replay
+                  </ToggleTextButton>
+                </div>
+              )}
+
               <div className="flex items-center gap-1.5" role="group" aria-label="Playback speed">
                 <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2 mr-1">
                   Speed
@@ -514,7 +1273,7 @@ export function Chapter7Bot({
                     type="button"
                     onClick={() => setSpeed(opt)}
                     aria-pressed={speed === opt}
-                    className={`border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors ${
+                    className={`border px-2 py-0.5 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
                       speed === opt
                         ? 'border-text bg-text text-bg font-medium'
                         : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
@@ -524,13 +1283,27 @@ export function Chapter7Bot({
                   </button>
                 ))}
               </div>
+
               <div className="font-mono text-xs text-text tabular-nums">
                 Bar {frames.length > 0 ? safeFrameIdx + 1 : 0} / {frames.length} ·{' '}
                 <span className="text-text-2">{currentFrame?.bar.date ?? '—'}</span>
+                {currentFrame?.bar.close != null && Number.isFinite(currentFrame.bar.close) && (
+                  <>
+                    {' '}
+                    · Close {fmtUsd(currentFrame.bar.close)}{' '}
+                    <span
+                      className="text-[10px] text-text-3"
+                      title="Pre-2020 split-adjusted forward-adjusted close price"
+                    >
+                      (fwd-adj)
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
+          {/* Scrubber */}
           <div className="flex items-center gap-3">
             <span className="font-mono text-[10px] tabular-nums text-text-2 shrink-0">
               {frames[0]?.bar.date ?? '—'}
@@ -544,8 +1317,7 @@ export function Chapter7Bot({
               onValueChange={(vals) => {
                 const next = vals[0];
                 if (typeof next === 'number') {
-                  setIsPlaying(false);
-                  setFrameIdx(next);
+                  jumpToFrame(next);
                 }
               }}
               disabled={frames.length <= 1}
@@ -555,410 +1327,660 @@ export function Chapter7Bot({
             </span>
           </div>
 
-          {prefersReducedMotion && (
-            <EditorialNote label="Reduced-motion preference active:">
-              Continuous playback is disabled; use Step -1 / +1 or the day scrubber to inspect bars.
-            </EditorialNote>
-          )}
+          {/* Event Jump Bookmarks */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-hairline">
+            <div
+              className="flex flex-wrap items-center gap-2 font-mono text-[11px]"
+              role="group"
+              aria-label="Event jump bookmarks"
+            >
+              <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 mr-1">
+                Jump to
+              </span>
+              <button
+                type="button"
+                disabled={replayStats.firstTradeIdx == null}
+                onClick={() => {
+                  if (replayStats.firstTradeIdx != null) jumpToFrame(replayStats.firstTradeIdx);
+                }}
+                className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4 disabled:opacity-40 disabled:no-underline cursor-pointer"
+              >
+                First trade
+              </button>
+              <span className="text-hairline-strong">·</span>
+              <button
+                type="button"
+                disabled={frames.length === 0}
+                onClick={() => jumpToFrame(replayStats.worstDdIdx)}
+                className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4 disabled:opacity-40 cursor-pointer"
+              >
+                Worst drawdown ({`−${Math.abs(replayStats.worstDdVal).toFixed(2)}%`})
+              </button>
+              <span className="text-hairline-strong">·</span>
+              <button
+                type="button"
+                disabled={replayStats.peakLossStreakIdx == null}
+                onClick={() => {
+                  if (replayStats.peakLossStreakIdx != null) {
+                    jumpToFrame(replayStats.peakLossStreakIdx);
+                  }
+                }}
+                className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4 disabled:opacity-40 disabled:no-underline cursor-pointer"
+              >
+                Longest streak ({replayStats.peakLossStreak}L)
+              </button>
+              <span className="text-hairline-strong">·</span>
+              <button
+                type="button"
+                disabled={frames.length === 0}
+                onClick={() => jumpToFrame(maxIdx)}
+                className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4 disabled:opacity-40 cursor-pointer"
+              >
+                Last bar
+              </button>
+            </div>
+            {prefersReducedMotion && (
+              <span className="font-mono text-[10.5px] text-text-2">
+                Reduced-motion active: use Step −1 / +1 or bookmarks.
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* 9/3 Timeline Chart & Strictly Causal Bot Telemetry HUD */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <EditorialExhibit
-            className="lg:col-span-9"
-            title="Equity curve & underwater drawdown replay"
-            subtitle={`Solid trace reflects data dated on or before ${currentFrame?.bar.date ?? '—'}; ~10% capital deployed per trade.`}
-            actions={
-              <ToggleTextButton
-                active={showTimelineTable}
-                onClick={() => setShowTimelineTable((prev) => !prev)}
-              >
-                {showTimelineTable ? 'View as chart' : 'View as table'}
-              </ToggleTextButton>
-            }
-          >
-            <div className="space-y-3">
-              {frames.length === 0 ? (
-                <p className="py-12 text-center text-xs text-text-2">
-                  No time-series bars available for playback.
-                </p>
-              ) : showTimelineTable ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
-                        <th className="py-2 pr-3 font-normal">Bar</th>
-                        <th className="py-2 pr-3 font-normal">Date</th>
-                        <th className="py-2 pr-3 font-normal">Regime</th>
-                        <th className="py-2 pr-3 font-normal">Close (Pre-Split)</th>
-                        <th className="py-2 pr-3 font-normal">Equity (start = 1.0)</th>
-                        <th className="py-2 pr-3 font-normal">Drawdown</th>
-                        <th className="py-2 font-normal">Closed Trades</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-hairline font-mono tabular-nums">
-                      {timelineTableSample.map((f) => {
-                        const active = f.bar.idx === safeFrameIdx;
-                        const reg = f.bar.regime != null ? REGIME_PALETTE[f.bar.regime] : null;
-                        return (
-                          <tr
-                            key={f.bar.idx}
-                            className={active ? 'bg-bg-2 font-semibold' : undefined}
-                          >
-                            <td className="py-2 pr-3 text-text-2">{f.bar.idx + 1}</td>
-                            <td className="py-2 pr-3 text-text">{f.bar.date}</td>
-                            <td className="py-2 pr-3 text-text-2">
-                              {reg ? `${reg.code} · ${reg.name}` : '—'}
-                            </td>
-                            <td className="py-2 pr-3 text-text-2">{fmtUsd(f.bar.close)}</td>
-                            <td className="py-2 pr-3 text-text">
-                              {f.bar.equity != null && Number.isFinite(f.bar.equity)
-                                ? f.bar.equity.toFixed(4)
-                                : '—'}
-                            </td>
-                            <td className="py-2 pr-3 text-alert">
-                              {f.drawdownPct != null ? fmtPct(f.drawdownPct, 2, false) : '—'}
-                            </td>
-                            <td className="py-2 text-text-2">{f.tradesClosed}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+        {/* Exhibit 2: Bot Journal Prose + 4-Stage Decision Pipeline */}
+        <div className="space-y-4">
+          <div className="border-b border-hairline pb-4 space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Daily Bot Journal · {currentFrame?.bar.date ?? '—'}
+              </span>
+              <RegimeInline regime={currentFrame?.bar.regime ?? null} />
+            </div>
+            <p className="text-sm leading-relaxed text-text max-w-[76ch]">
+              On <span className="font-mono">{currentFrame?.bar.date ?? '—'}</span>, the market
+              climate reads{' '}
+              <span className="font-mono font-medium">
+                {liveBook.v25Cell ??
+                  (currentFrame?.bar.regime != null
+                    ? REGIME_PALETTE[currentFrame.bar.regime].name
+                    : 'UNKNOWN')}
+              </span>
+              {liveBook.v25Phase ? (
+                <>
+                  {' '}
+                  in transition phase <span className="font-mono">{liveBook.v25Phase}</span>
+                </>
+              ) : null}
+              . Capital stands{' '}
+              <LiveNum>{`${liveBook.investedPct.toFixed(1)}%`}</LiveNum> invested /{' '}
+              <LiveNum>{`${(100 - liveBook.investedPct).toFixed(1)}%`}</LiveNum> cash shield.{' '}
+              {liveBook.exitedToday.length > 0 ? (
+                <>
+                  OMS closed{' '}
+                  <span className="font-mono">{liveBook.exitedToday[0].ticker}</span> via{' '}
+                  <span className="font-mono">
+                    {liveBook.exitedToday[0].exit_reason ?? 'Exit'}
+                  </span>{' '}
+                  for{' '}
+                  <LiveNum
+                    tone={(liveBook.exitedToday[0].realized_pnl ?? 0) >= 0 ? 'good' : 'bad'}
+                  >
+                    {fmtUsd((liveBook.exitedToday[0].realized_pnl ?? 0) * capitalScale, true)}
+                  </LiveNum>
+                  .
+                </>
+              ) : liveBook.enteredToday.length > 0 ? (
+                <>
+                  OMS filled a new{' '}
+                  <span className="font-mono">{liveBook.enteredToday[0].side}</span> entry in{' '}
+                  <span className="font-mono">{liveBook.enteredToday[0].ticker}</span> at{' '}
+                  <span className="font-mono">
+                    {fmtUsd(liveBook.enteredToday[0].entry_price)}
+                  </span>{' '}
+                  <span className="font-mono text-[10.5px] text-text-3">(fwd-adj)</span>.
+                </>
+              ) : liveBook.openTrade ? (
+                <>
+                  Holding open <span className="font-mono">{liveBook.openTrade.ticker}</span> from{' '}
+                  <span className="font-mono">{liveBook.openTrade.entry_date}</span> (MTM{' '}
+                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
+                    {fmtUsd(liveBook.unrealizedUsd, true)}
+                  </LiveNum>
+                  {liveBook.openMtmPct != null
+                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
+                    : ''}
+                  ); OMS holds awaiting exit condition.
+                </>
+              ) : liveBook.positionOpen ? (
+                <>
+                  Position open (MTM{' '}
+                  <LiveNum tone={liveBook.unrealizedUsd >= 0 ? 'good' : 'bad'}>
+                    {fmtUsd(liveBook.unrealizedUsd, true)}
+                  </LiveNum>
+                  {liveBook.openMtmPct != null
+                    ? ` · ${liveBook.openMtmPct >= 0 ? '+' : ''}${liveBook.openMtmPct.toFixed(2)}%`
+                    : ''}
+                  ); OMS holds awaiting exit condition.
+                </>
               ) : (
-                <div className="space-y-2">
-                  {/* Top: Equity panel */}
-                  <div className="h-[210px] w-full">
-                    <ResponsiveContainer width="100%" height={210}>
-                      <ComposedChart
-                        data={timelineChartData}
-                        syncId="ch7-cockpit"
-                        margin={{ top: 10, right: 16, left: 16, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                        {timelineRegimeBands.map((b) => (
-                          <ReferenceArea
-                            key={b.key}
-                            x1={b.x1}
-                            x2={b.x2}
-                            fill={REGIME_PALETTE[b.regime].color}
-                            fillOpacity={0.14}
-                          />
-                        ))}
-                        <XAxis
-                          dataKey="date"
-                          tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                          minTickGap={48}
-                        />
-                        <YAxis
-                          domain={['auto', 'auto']}
-                          tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                          tickFormatter={(v: number) => v.toFixed(2)}
-                          label={{
-                            value: 'Equity (start = 1.0)',
-                            angle: -90,
-                            position: 'insideLeft',
-                            offset: -4,
-                            style: {
-                              fontSize: 10,
-                              fill: 'var(--text-2)',
-                              textAnchor: 'middle',
-                              fontFamily: 'var(--f-mono)',
-                            },
-                          }}
-                        />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--hairline-strong)',
-                            fontSize: 11,
-                            fontFamily: 'var(--f-mono)',
-                          }}
-                          formatter={(val: number, name: string) => [
-                            Number.isFinite(val) ? val.toFixed(4) : '—',
-                            name === 'equityElapsed' ? 'Equity (Causal)' : 'Equity (Unreplayed)',
-                          ]}
-                        />
-                        {currentFrame && (
-                          <ReferenceLine
-                            x={currentFrame.bar.date}
-                            stroke="var(--text)"
-                            strokeWidth={1.5}
-                          />
-                        )}
-                        <Line
-                          type="monotone"
-                          dataKey="equityPending"
-                          name="equityPending"
-                          stroke="var(--text-2)"
-                          strokeOpacity={0.35}
-                          strokeDasharray="3 3"
-                          strokeWidth={1.25}
-                          dot={false}
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="equityElapsed"
-                          name="equityElapsed"
-                          stroke={SERIES_PALETTE.strategy}
-                          strokeWidth={2}
-                          dot={false}
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  {/* Bottom: Underwater Drawdown panel */}
-                  <div className="h-[125px] w-full">
-                    <ResponsiveContainer width="100%" height={125}>
-                      <AreaChart
-                        data={timelineChartData}
-                        syncId="ch7-cockpit"
-                        margin={{ top: 6, right: 16, left: 16, bottom: 24 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
-                        <XAxis
-                          dataKey="date"
-                          tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                          minTickGap={48}
-                          label={{
-                            value: 'Session Date (YYYY-MM-DD)',
-                            position: 'insideBottom',
-                            offset: -15,
-                            style: {
-                              fontSize: 10,
-                              fill: 'var(--text-2)',
-                              fontFamily: 'var(--f-mono)',
-                            },
-                          }}
-                        />
-                        <YAxis
-                          domain={['auto', 0]}
-                          tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
-                          tickFormatter={(v: number) => `${v.toFixed(1)}%`}
-                          label={{
-                            value: 'Drawdown (%)',
-                            angle: -90,
-                            position: 'insideLeft',
-                            offset: -4,
-                            style: {
-                              fontSize: 10,
-                              fill: 'var(--text-2)',
-                              textAnchor: 'middle',
-                              fontFamily: 'var(--f-mono)',
-                            },
-                          }}
-                        />
-                        <ReferenceLine y={0} stroke="var(--text-2)" />
-                        {currentFrame && (
-                          <ReferenceLine
-                            x={currentFrame.bar.date}
-                            stroke="var(--text)"
-                            strokeWidth={1.5}
-                          />
-                        )}
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--hairline-strong)',
-                            fontSize: 11,
-                            fontFamily: 'var(--f-mono)',
-                          }}
-                          formatter={(val: number) => [`${val.toFixed(2)}%`, 'Drawdown']}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="drawdownElapsed"
-                          name="Drawdown"
-                          stroke="var(--alert)"
-                          fill="var(--alert)"
-                          fillOpacity={0.18}
-                          strokeWidth={1.5}
-                          isAnimationActive={false}
-                          connectNulls={false}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
+                <>Position is flat; OMS sits in cash awaiting a qualified entry setup.</>
               )}
+              {liveBook.eventNote ? (
+                <>
+                  {' '}
+                  <span className="font-mono text-[11px] text-text-2">
+                    [{liveBook.eventNote}]
+                  </span>
+                </>
+              ) : null}
+            </p>
+          </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] font-mono text-text-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  {([0, 1, 2, 3] as const).map((r) => (
-                    <span key={r} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="inline-block h-2.5 w-2.5 border border-hairline-strong"
-                        style={{ backgroundColor: `${REGIME_PALETTE[r].color}40` }}
-                        aria-hidden="true"
-                      />
-                      {REGIME_PALETTE[r].code} {REGIME_PALETTE[r].name}
-                    </span>
-                  ))}
+          {/* 4-Stage Decision Pipeline */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-hairline border-y border-hairline">
+            {decisionPipeline.map((item) => (
+              <div key={item.stage} className="bg-surface p-3.5 space-y-1">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  {item.stage}
                 </div>
-                <span className="tabular-nums">
-                  n = {frames.length.toLocaleString()} sessions · Interval not available (single
-                  path_id=0 in-sample replay)
+                <div className="pt-0.5">
+                  <StatusWord tone={item.tone} className="text-xs">
+                    {item.status}
+                  </StatusWord>
+                </div>
+                <p className="text-[11px] text-text-2 leading-snug">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Exhibit 3: 6-Metric Live Book Strip + 5 Visual Running Guardrail Meters */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Equity</div>
+              <div className="mt-1 text-sm font-medium text-text">
+                {formatCompactUsd(liveBook.equityUsd)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Cash Shield</div>
+              <div className="mt-1 text-sm font-medium text-text">
+                {formatCompactUsd(liveBook.cashUsd)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Invested</div>
+              <div className="mt-1 text-sm font-medium text-text">
+                {formatCompactUsd(liveBook.investedUsd)}{' '}
+                <span className="text-[10.5px] text-text-2">
+                  ({liveBook.investedPct.toFixed(0)}%)
                 </span>
               </div>
             </div>
-          </EditorialExhibit>
-
-          {/* 3-col Strictly Causal Bot Telemetry HUD */}
-          <EditorialExhibit
-            className="lg:col-span-3"
-            title="Bot telemetry"
-            actions={<StatusWord tone="muted">Causal</StatusWord>}
-            footnote={
-              <>
-                Reads only bars and exits dated ≤{' '}
-                <span className="font-mono text-text">{currentFrame?.bar.date ?? '—'}</span>.
-              </>
-            }
-          >
-            <dl className="divide-y divide-hairline text-xs" aria-live="off">
-              <HudRow label="Date" value={currentFrame?.bar.date ?? '—'} />
-              <HudRow
-                label="Close (Pre-Split)"
-                value={fmtUsd(currentFrame?.bar.close)}
-                sub="USD, pre-2020-split share basis"
-              />
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="font-mono text-[11px] text-text-2">Regime</dt>
-                <dd>
-                  <RegimeInline regime={currentFrame?.bar.regime ?? null} />
-                </dd>
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Realized $</div>
+              <div
+                className={`mt-1 text-sm font-medium ${
+                  liveBook.realizedUsd >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {fmtUsd(liveBook.realizedUsd, true)}
               </div>
-              <HudRow
-                label="Equity (start = 1.0)"
-                value={
-                  currentFrame?.bar.equity != null && Number.isFinite(currentFrame.bar.equity)
-                    ? currentFrame.bar.equity.toFixed(4)
-                    : '—'
-                }
-              />
-              <HudRow
-                label="Drawdown"
-                value={
-                  currentFrame?.drawdownPct != null
-                    ? fmtPct(currentFrame.drawdownPct, 2, false)
-                    : '—'
-                }
-                valueClass={(currentFrame?.drawdownPct ?? 0) < -1 ? 'text-alert' : 'text-text'}
-              />
-              <HudRow
-                label="Trades Closed"
-                value={`${currentFrame?.tradesClosed ?? 0} / ${totalClosedTrades}`}
-              />
-              <HudRow
-                label="Position"
-                value={
-                  currentFrame?.openTradeId
-                    ? `Open (${currentFrame.openTradeId.slice(0, 10)})`
-                    : 'Flat'
-                }
-                valueClass={currentFrame?.openTradeId ? 'text-mint' : 'text-text-2'}
-              />
-              <HudRow
-                label="CUSUM S⁺ / S⁻"
-                value={
-                  currentFrame?.cusum
-                    ? `${currentFrame.cusum.sPos.toFixed(2)} / ${currentFrame.cusum.sNeg.toFixed(2)}`
-                    : '0.00 / 0.00'
-                }
-                sub={
-                  currentFrame?.cusum?.alarm
-                    ? `Alarm triggered (${currentFrame.cusum.alarm})`
-                    : 'Threshold h = 5.0'
-                }
-              />
-              <HudRow
-                label="SPRT Λ & State"
-                value={
-                  currentFrame
-                    ? currentFrame.sprtLlr != null
-                      ? `${currentFrame.sprtLlr.toFixed(2)} · ${currentFrame.sprtState}`
-                      : 'Unavailable'
-                    : '—'
-                }
-                valueClass={
-                  currentFrame?.sprtState === 'degraded'
-                    ? 'text-alert'
-                    : currentFrame?.sprtState === 'healthy'
-                      ? 'text-mint'
-                      : 'text-text'
-                }
-              />
-            </dl>
-          </EditorialExhibit>
+            </div>
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Unrealized $</div>
+              <div
+                className={`mt-1 text-sm font-medium ${
+                  liveBook.unrealizedUsd > 0
+                    ? 'text-mint'
+                    : liveBook.unrealizedUsd < 0
+                      ? 'text-alert'
+                      : 'text-text-2'
+                }`}
+              >
+                {fmtUsd(liveBook.unrealizedUsd, true)}
+              </div>
+            </div>
+            <div className="bg-surface px-3 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Position</div>
+              <div
+                className={`mt-1 text-sm font-medium ${
+                  liveBook.positionOpen || liveBook.openTrade ? 'text-mint' : 'text-text-2'
+                }`}
+              >
+                {liveBook.openTrade
+                  ? `Long · ${liveBook.openTrade.ticker}`
+                  : liveBook.positionOpen
+                    ? `Long · ${bundle.summary.ticker}`
+                    : 'Flat'}
+                {liveBook.openMtmPct != null && (liveBook.positionOpen || liveBook.openTrade) ? (
+                  <>
+                    {' '}
+                    <span className="text-[10.5px] text-text-2">
+                      ({liveBook.openMtmPct >= 0 ? '+' : ''}
+                      {liveBook.openMtmPct.toFixed(2)}%)
+                    </span>
+                  </>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {/* 5 Visual Running Guardrail Progress Meters (thin rectangular hairline tracks) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 border-b border-hairline pb-4">
+            {guardrailMeters.map((m) => {
+              const barColor =
+                m.tone === 'bad'
+                  ? 'bg-alert'
+                  : m.tone === 'warn'
+                    ? 'bg-warn'
+                    : m.tone === 'good'
+                      ? 'bg-mint'
+                      : 'bg-text-3';
+              return (
+                <div key={m.id} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-[11px]">
+                    <span className="text-text-2 truncate">{m.label}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-bg-2 overflow-hidden" aria-hidden="true">
+                    <div
+                      className={`h-full transition-all duration-150 ${barColor}`}
+                      style={{ width: `${Math.round(m.ratio * 100)}%` }}
+                    />
+                  </div>
+                  <div className="font-mono text-[10.5px] tabular-nums text-text">
+                    {m.currentText}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
+
+        {/* Exhibit 4: Capital & Cash Shield Stacked Area + Underwater Drawdown Replay */}
+        <EditorialExhibit
+          title="Capital & cash shield replay with underwater drawdown"
+          subtitle={`Stacked invested capital vs. idle cash shield scaled to ${formatCompactUsd(scenario.capitalUsd)} through ${currentFrame?.bar.date ?? '—'}; entry fills marked on curve.`}
+          actions={
+            <ToggleTextButton
+              active={showTimelineTable}
+              onClick={() => setShowTimelineTable((prev) => !prev)}
+            >
+              {showTimelineTable ? 'View as chart' : 'View as table'}
+            </ToggleTextButton>
+          }
+        >
+          <div className="space-y-3">
+            {frames.length === 0 ? (
+              <p className="py-12 text-center text-xs text-text-2">
+                No time-series bars available for playback.
+              </p>
+            ) : showTimelineTable ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">Bar</th>
+                      <th className="py-2 pr-3 font-normal">Date</th>
+                      <th className="py-2 pr-3 font-normal">Regime</th>
+                      <th className="py-2 pr-3 font-normal">Close (fwd-adj)</th>
+                      <th className="py-2 pr-3 font-normal">Equity ($)</th>
+                      <th className="py-2 pr-3 font-normal">Drawdown</th>
+                      <th className="py-2 font-normal">Closed Trades</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline font-mono tabular-nums">
+                    {timelineTableSample.map((f) => {
+                      const active = f.bar.idx === safeFrameIdx;
+                      const reg = f.bar.regime != null ? REGIME_PALETTE[f.bar.regime] : null;
+                      return (
+                        <tr
+                          key={f.bar.idx}
+                          className={active ? 'bg-bg-2 font-semibold' : undefined}
+                        >
+                          <td className="py-2 pr-3 text-text-2">{f.bar.idx + 1}</td>
+                          <td className="py-2 pr-3 text-text">{f.bar.date}</td>
+                          <td className="py-2 pr-3 text-text-2">
+                            {reg ? `${reg.code} · ${reg.name}` : '—'}
+                          </td>
+                          <td className="py-2 pr-3 text-text-2">{fmtUsd(f.bar.close)}</td>
+                          <td className="py-2 pr-3 text-text">
+                            {f.bar.equity != null && Number.isFinite(f.bar.equity)
+                              ? fmtUsd(f.bar.equity * scenario.capitalUsd)
+                              : '—'}
+                          </td>
+                          <td className="py-2 pr-3 text-alert">
+                            {f.drawdownPct != null ? fmtPct(f.drawdownPct, 2, false) : '—'}
+                          </td>
+                          <td className="py-2 text-text-2">{f.tradesClosed}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {/* Top: Capital & Cash Shield Stacked Area + Entry Dots */}
+                <div className="h-[230px] w-full">
+                  <ResponsiveContainer width="100%" height={230}>
+                    <ComposedChart
+                      data={timelineChartData}
+                      syncId="ch7-cockpit"
+                      margin={{ top: 10, right: 16, left: 22, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                      {timelineRegimeBands.map((b) => (
+                        <ReferenceArea
+                          key={b.key}
+                          x1={b.x1}
+                          x2={b.x2}
+                          fill={REGIME_PALETTE[b.regime].color}
+                          fillOpacity={0.12}
+                        />
+                      ))}
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        minTickGap={48}
+                      />
+                      <YAxis
+                        domain={['auto', 'auto']}
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        tickFormatter={(v: number) => formatCompactUsd(v)}
+                        label={{
+                          value: 'Portfolio Capital ($)',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: -6,
+                          style: {
+                            fontSize: 10,
+                            fill: 'var(--text-2)',
+                            textAnchor: 'middle',
+                            fontFamily: 'var(--f-mono)',
+                          },
+                        }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--hairline-strong)',
+                          fontSize: 11,
+                          fontFamily: 'var(--f-mono)',
+                        }}
+                        formatter={(val: number, name: string) => {
+                          if (!Number.isFinite(val)) return ['—', name];
+                          if (name === 'cashElapsed') return [fmtUsd(val), 'Cash Shield'];
+                          if (name === 'investedElapsed') return [fmtUsd(val), 'Invested Capital'];
+                          if (name === 'equityElapsed') return [fmtUsd(val), 'Total Equity'];
+                          if (name === 'entryDot') return [fmtUsd(val), 'Trade Entry'];
+                          return [fmtUsd(val), 'Unreplayed Equity'];
+                        }}
+                      />
+                      {currentFrame && (
+                        <ReferenceLine
+                          x={currentFrame.bar.date}
+                          stroke="var(--text)"
+                          strokeWidth={1.5}
+                        />
+                      )}
+                      <Area
+                        type="monotone"
+                        dataKey="investedElapsed"
+                        name="investedElapsed"
+                        stackId="book"
+                        stroke="#0072B2"
+                        fill="#0072B2"
+                        fillOpacity={0.35}
+                        strokeWidth={0}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="cashElapsed"
+                        name="cashElapsed"
+                        stackId="book"
+                        stroke="transparent"
+                        fill="#56B4E9"
+                        fillOpacity={0.14}
+                        strokeWidth={0}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="equityPending"
+                        name="equityPending"
+                        stroke="var(--text-2)"
+                        strokeOpacity={0.35}
+                        strokeDasharray="3 3"
+                        strokeWidth={1.25}
+                        dot={false}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="equityElapsed"
+                        name="equityElapsed"
+                        stroke={SERIES_PALETTE.strategy}
+                        strokeWidth={2}
+                        dot={false}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="entryDot"
+                        name="entryDot"
+                        stroke="none"
+                        isAnimationActive={false}
+                        connectNulls={false}
+                        dot={{ r: 3, fill: '#1e7e4f', stroke: 'var(--surface)', strokeWidth: 1 }}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Bottom: Underwater Drawdown panel */}
+                <div className="h-[125px] w-full">
+                  <ResponsiveContainer width="100%" height={125}>
+                    <AreaChart
+                      data={timelineChartData}
+                      syncId="ch7-cockpit"
+                      margin={{ top: 6, right: 16, left: 22, bottom: 24 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        minTickGap={48}
+                        label={{
+                          value: 'Session Date (YYYY-MM-DD)',
+                          position: 'insideBottom',
+                          offset: -15,
+                          style: {
+                            fontSize: 10,
+                            fill: 'var(--text-2)',
+                            fontFamily: 'var(--f-mono)',
+                          },
+                        }}
+                      />
+                      <YAxis
+                        domain={['auto', 0]}
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        tickFormatter={(v: number) => `${v.toFixed(1)}%`}
+                        label={{
+                          value: 'Drawdown (%)',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: -6,
+                          style: {
+                            fontSize: 10,
+                            fill: 'var(--text-2)',
+                            textAnchor: 'middle',
+                            fontFamily: 'var(--f-mono)',
+                          },
+                        }}
+                      />
+                      <ReferenceLine y={0} stroke="var(--text-2)" />
+                      {currentFrame && (
+                        <ReferenceLine
+                          x={currentFrame.bar.date}
+                          stroke="var(--text)"
+                          strokeWidth={1.5}
+                        />
+                      )}
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--hairline-strong)',
+                          fontSize: 11,
+                          fontFamily: 'var(--f-mono)',
+                        }}
+                        formatter={(val: number) => [`${val.toFixed(2)}%`, 'Drawdown']}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="drawdownElapsed"
+                        name="Drawdown"
+                        stroke="var(--alert)"
+                        fill="var(--alert)"
+                        fillOpacity={0.18}
+                        strokeWidth={1.5}
+                        isAnimationActive={false}
+                        connectNulls={false}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5 text-[11px] font-mono text-text-2">
+              <div className="flex flex-wrap items-center gap-3">
+                {([0, 1, 2, 3] as const).map((r) => (
+                  <span key={r} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-2.5 border border-hairline-strong"
+                      style={{ backgroundColor: `${REGIME_PALETTE[r].color}40` }}
+                      aria-hidden="true"
+                    />
+                    {REGIME_PALETTE[r].code} {REGIME_PALETTE[r].name}
+                  </span>
+                ))}
+              </div>
+              <span className="tabular-nums">
+                n = {frames.length.toLocaleString()} sessions ·{' '}
+                {usingHoldout ? 'Quarantined Holdout Replay' : 'Single path_id=0 in-sample replay'}
+              </span>
+            </div>
+          </div>
+        </EditorialExhibit>
       </section>
 
-      {/* 6/6 Monitors: CUSUM & Bernoulli SPRT */}
+      {/* Bridging Prose → Exhibit 5: Drift Detector Suite */}
+      <div className="er-prose">
+        <p>
+          Knowing when to stop a live strategy is harder than knowing when to start it. A four-part
+          drift suite watches for edge decay from complementary angles: Mean &amp; Variance{' '}
+          <GlossaryTerm termKey="cusum" /> catch subtle persistent shifts in trade returns or
+          volatility, Win-Rate &amp; Payoff <GlossaryTerm termKey="sprt" /> accumulate formal
+          likelihood evidence against the backtest baseline, rolling 63d/126d Sharpe tracks medium-term
+          momentum, and <GlossaryTerm termKey="psi" /> flags when the underlying market regime mix
+          itself has shifted away from discovery conditions.
+        </p>
+      </div>
+
+      {/* Drift Suite Row 1: Mean/Variance CUSUM + Win-Rate/Payoff SPRT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <EditorialExhibit
           className="lg:col-span-6"
-          title="Unit-size two-sided CUSUM (k = 0.5, h = 5.0)"
-          subtitle="In-sample replay — NOT live broker fills · standardized against backtest μ₀ / σ₀."
+          title={
+            cusumMode === 'variance'
+              ? 'Variance CUSUM monitor (k = 0.5, h = 4.5)'
+              : 'Mean CUSUM monitor (k = 0.5, h = 5.0)'
+          }
+          subtitle="Tracks cumulative standardized upside/downside surprises in per-trade return mean or variance."
           actions={
-            <ToggleTextButton
-              active={showCusumTable}
-              onClick={() => setShowCusumTable((prev) => !prev)}
-            >
-              {showCusumTable ? 'View as chart' : 'View as table'}
-            </ToggleTextButton>
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleTextButton
+                active={cusumMode === 'mean'}
+                onClick={() => setCusumMode('mean')}
+              >
+                Mean
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={cusumMode === 'variance'}
+                onClick={() => setCusumMode('variance')}
+              >
+                Variance ({driftSuite.varianceAlarmCount})
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={cusumMode === 'table'}
+                onClick={() => setCusumMode('table')}
+              >
+                Table
+              </ToggleTextButton>
+            </div>
           }
           footnote={
             <span className="font-mono tabular-nums">
-              n = {cusum.length} closed trades · k = 0.5, h = 5.0 (~465 trades false-alarm ARL under
-              normal returns; side resets on alarm). Interval not available (sequential control
-              chart).
+              n = {cusumMode === 'variance' ? driftSuite.varianceCusum.length : cusum.length} closed
+              trades · {cusumMode === 'variance' ? 'v_i = (z_i² − 1)/√2, h = 4.5' : 'k = 0.5, h = 5.0 (~465-trade ARL₀)'}; side resets on alarm.
             </span>
           }
         >
-          {cusum.length === 0 ? (
+          {(cusumMode === 'variance' ? driftSuite.varianceCusum : cusum).length === 0 ? (
             <p className="py-10 text-center text-xs text-text-2">
               CUSUM requires passport return mean/std and closed trades.
             </p>
-          ) : showCusumTable ? (
-            <div className="max-h-[260px] overflow-auto">
+          ) : cusumMode === 'table' ? (
+            <div className="max-h-[250px] overflow-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="sticky top-0 bg-bg">
                   <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
                     <th className="py-2 pr-3 font-normal">#</th>
                     <th className="py-2 pr-3 font-normal">Exit Date</th>
-                    <th className="py-2 pr-3 font-normal">z (x)</th>
-                    <th className="py-2 pr-3 font-normal">S⁺</th>
-                    <th className="py-2 pr-3 font-normal">S⁻</th>
+                    <th className="py-2 pr-3 font-normal">Mean S⁺ / S⁻</th>
+                    <th className="py-2 pr-3 font-normal">Var S⁺ / S⁻</th>
                     <th className="py-2 font-normal">Alarm</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline font-mono tabular-nums">
-                  {cusum.map((pt) => (
-                    <tr
-                      key={pt.i}
-                      className={pt.i === activeCusumTradeIdx ? 'bg-bg-2 font-semibold' : undefined}
-                    >
-                      <td className="py-1.5 pr-3 text-text-2">{pt.i}</td>
-                      <td className="py-1.5 pr-3 text-text">{pt.date}</td>
-                      <td className="py-1.5 pr-3 text-text-2">{pt.x.toFixed(2)}</td>
-                      <td className="py-1.5 pr-3 text-text">{pt.sPos.toFixed(2)}</td>
-                      <td className="py-1.5 pr-3 text-text">{pt.sNeg.toFixed(2)}</td>
-                      <td className="py-1.5 text-alert">{pt.alarm ?? '—'}</td>
-                    </tr>
-                  ))}
+                  {cusum.map((pt, idx) => {
+                    const vPt = driftSuite.varianceCusum[idx];
+                    return (
+                      <tr
+                        key={pt.i}
+                        className={pt.i === activeCusumTradeIdx ? 'bg-bg-2 font-semibold' : undefined}
+                      >
+                        <td className="py-1.5 pr-3 text-text-2">{pt.i}</td>
+                        <td className="py-1.5 pr-3 text-text">{pt.date}</td>
+                        <td className="py-1.5 pr-3 text-text">
+                          {pt.sPos.toFixed(2)} / {pt.sNeg.toFixed(2)}
+                        </td>
+                        <td className="py-1.5 pr-3 text-text-2">
+                          {vPt ? `${vPt.sPos.toFixed(2)} / ${vPt.sNeg.toFixed(2)}` : '—'}
+                        </td>
+                        <td className="py-1.5 text-alert">
+                          {pt.alarm ?? (vPt?.alarm ? `var:${vPt.alarm}` : '—')}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           ) : (
-            <div className="h-[250px] w-full">
-              <ResponsiveContainer width="100%" height={250}>
-                <ComposedChart data={cusum} margin={{ top: 14, right: 16, left: 14, bottom: 26 }}>
+            <div className="h-[245px] w-full">
+              <ResponsiveContainer width="100%" height={245}>
+                <ComposedChart
+                  data={cusumMode === 'variance' ? driftSuite.varianceCusum : cusum}
+                  margin={{ top: 14, right: 16, left: 14, bottom: 26 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
                   <XAxis
                     dataKey="i"
@@ -967,15 +1989,15 @@ export function Chapter7Bot({
                       value: 'Closed Trade # (Ordered by Exit Date)',
                       position: 'insideBottom',
                       offset: -16,
-                      style: {
-                        fontSize: 10,
-                        fill: 'var(--text-2)',
-                        fontFamily: 'var(--f-mono)',
-                      },
+                      style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
                     }}
                   />
                   <YAxis
-                    domain={[0, (dataMax: number) => Math.max(5.5, Math.ceil(dataMax + 0.5))]}
+                    domain={[
+                      0,
+                      (dataMax: number) =>
+                        Math.max(cusumMode === 'variance' ? 5.0 : 5.5, Math.ceil(dataMax + 0.5)),
+                    ]}
                     tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
                     label={{
                       value: 'CUSUM (σ units)',
@@ -991,25 +2013,13 @@ export function Chapter7Bot({
                     }}
                   />
                   <ReferenceLine
-                    y={5.0}
+                    y={cusumMode === 'variance' ? 4.5 : 5.0}
                     stroke="var(--alert)"
                     strokeDasharray="4 3"
                     label={{
-                      value: 'Alarm h = 5.0',
+                      value: `Alarm h = ${cusumMode === 'variance' ? '4.5' : '5.0'}`,
                       position: 'insideTopRight',
                       fill: 'var(--alert)',
-                      fontSize: 10,
-                      fontFamily: 'var(--f-mono)',
-                    }}
-                  />
-                  <ReferenceLine
-                    y={0.5}
-                    stroke="var(--text-2)"
-                    strokeDasharray="2 3"
-                    label={{
-                      value: 'k = 0.5',
-                      position: 'insideBottomRight',
-                      fill: 'var(--text-2)',
                       fontSize: 10,
                       fontFamily: 'var(--f-mono)',
                     }}
@@ -1040,7 +2050,11 @@ export function Chapter7Bot({
                     stroke={SERIES_PALETTE.strategy}
                     strokeWidth={2}
                     isAnimationActive={false}
-                    dot={(dotProps: { cx?: number; cy?: number; payload?: CusumPoint }) => {
+                    dot={(dotProps: {
+                      cx?: number;
+                      cy?: number;
+                      payload?: CusumPoint | VarianceCusumPoint;
+                    }) => {
                       const { cx, cy, payload } = dotProps;
                       if (cx == null || cy == null || payload?.alarm !== 'up') {
                         return <g key={`sp-${payload?.i ?? 0}`} />;
@@ -1050,7 +2064,7 @@ export function Chapter7Bot({
                           key={`sp-alarm-${payload.i}`}
                           cx={cx}
                           cy={cy}
-                          r={5}
+                          r={4.5}
                           fill="var(--alert)"
                           stroke="var(--surface)"
                           strokeWidth={1.5}
@@ -1066,7 +2080,11 @@ export function Chapter7Bot({
                     strokeWidth={2}
                     strokeDasharray="5 3"
                     isAnimationActive={false}
-                    dot={(dotProps: { cx?: number; cy?: number; payload?: CusumPoint }) => {
+                    dot={(dotProps: {
+                      cx?: number;
+                      cy?: number;
+                      payload?: CusumPoint | VarianceCusumPoint;
+                    }) => {
                       const { cx, cy, payload } = dotProps;
                       if (cx == null || cy == null || payload?.alarm !== 'down') {
                         return <g key={`sn-${payload?.i ?? 0}`} />;
@@ -1076,7 +2094,7 @@ export function Chapter7Bot({
                           key={`sn-alarm-${payload.i}`}
                           cx={cx}
                           cy={cy}
-                          r={5}
+                          r={4.5}
                           fill="var(--alert)"
                           stroke="var(--surface)"
                           strokeWidth={1.5}
@@ -1092,28 +2110,50 @@ export function Chapter7Bot({
 
         <EditorialExhibit
           className="lg:col-span-6"
-          title="Win-rate Bernoulli SPRT sequential test"
-          subtitle="In-sample replay — NOT live broker fills · H₀ = backtest win rate vs H₁ = breakeven 1/(1+b)."
+          title={
+            sprtMode === 'payoff'
+              ? 'Payoff-ratio Gaussian SPRT sequential test'
+              : 'Win-rate Bernoulli SPRT sequential test'
+          }
+          subtitle={
+            sprtMode === 'payoff'
+              ? 'Tests winning trade payoff ratio y_i = r_i / avg_loss against a 25% degradation alternative.'
+              : 'H₀ = backtest win rate vs. H₁ = breakeven win rate 1 / (1 + payoff_ratio).'
+          }
           actions={
-            <ToggleTextButton
-              active={showSprtTable}
-              onClick={() => setShowSprtTable((prev) => !prev)}
-            >
-              {showSprtTable ? 'View as chart' : 'View as table'}
-            </ToggleTextButton>
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleTextButton
+                active={sprtMode === 'winrate'}
+                onClick={() => setSprtMode('winrate')}
+              >
+                Win Rate
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={sprtMode === 'payoff'}
+                onClick={() => setSprtMode('payoff')}
+              >
+                Payoff Ratio
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={sprtMode === 'table'}
+                onClick={() => setSprtMode('table')}
+              >
+                Table
+              </ToggleTextButton>
+            </div>
           }
           footnote={
             <span className="font-mono tabular-nums">
-              n = {sprt?.points.length ?? 0} closed trades · In-sample replay — NOT live broker
-              fills. Sequential error bounds α = 0.05 (A = +{sprt?.upperA.toFixed(3) ?? '2.890'}),
-              β = 0.10 (B = {sprt?.lowerB.toFixed(3) ?? '-2.251'}); ~
-              {sprt?.expectedNHealthy ?? '—'} expected trades to confirm H₀ (confidence interval
-              not applicable for pointwise LLR).
+              {sprtMode === 'payoff'
+                ? driftSuite.payoffSprt
+                  ? `n = ${driftSuite.payoffSprt.points.length} winning trades · μ₀=${driftSuite.payoffSprt.mu0.toFixed(2)} vs μ₁=${driftSuite.payoffSprt.mu1.toFixed(2)} (A=+${driftSuite.payoffSprt.upperA.toFixed(3)}, B=${driftSuite.payoffSprt.lowerB.toFixed(3)}).`
+                  : 'Payoff SPRT unavailable — requires positive backtest_avg_loss_pct and winning fills.'
+                : `n = ${sprt?.points.length ?? 0} closed trades · α=0.05 (A=+${sprt?.upperA.toFixed(3) ?? '2.890'}), β=0.10 (B=${sprt?.lowerB.toFixed(3) ?? '-2.251'}); E[N|H₀]≈${sprt?.expectedNHealthy ?? '—'} trades.`}
             </span>
           }
         >
           <div className="space-y-3">
-            {sprt && sprtConfig && (
+            {sprtMode !== 'payoff' && sprt && sprtConfig && (
               <div className="flex flex-wrap gap-x-4 gap-y-1 border-y border-hairline py-2 font-mono text-[11px] tabular-nums text-text-2">
                 <span>
                   p₀=<span className="font-medium text-text">{sprtConfig.p0.toFixed(3)}</span>
@@ -1121,7 +2161,6 @@ export function Chapter7Bot({
                 <span>
                   p₁=<span className="font-medium text-text">{sprtConfig.p1.toFixed(3)}</span>
                 </span>
-                <span>α=0.05 · β=0.10</span>
                 <span>
                   A=<span className="font-medium text-alert">+{sprt.upperA.toFixed(3)}</span>
                 </span>
@@ -1129,29 +2168,45 @@ export function Chapter7Bot({
                   B=<span className="font-medium text-mint">{sprt.lowerB.toFixed(3)}</span>
                 </span>
                 <span>
-                  E[N|H₀]≈<span className="font-medium text-text">{sprt.expectedNHealthy}</span>{' '}
-                  trades
+                  E[N|H₀]≈<span className="font-medium text-text">{sprt.expectedNHealthy}</span>
                 </span>
               </div>
             )}
 
-            {!sprt || sprt.points.length === 0 ? (
-              <p className="py-10 text-center text-xs text-text-2">
-                SPRT requires valid win rate and payoff ratio (0 &lt; p₁ &lt; p₀ &lt; 1).
-              </p>
-            ) : showSprtTable ? (
-              <div className="max-h-[220px] overflow-auto">
+            {sprtMode === 'payoff' && driftSuite.payoffSprt && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 border-y border-hairline py-2 font-mono text-[11px] tabular-nums text-text-2">
+                <span>
+                  μ₀=<span className="font-medium text-text">{driftSuite.payoffSprt.mu0.toFixed(2)}×</span>
+                </span>
+                <span>
+                  μ₁=<span className="font-medium text-text">{driftSuite.payoffSprt.mu1.toFixed(2)}×</span>
+                </span>
+                <span>
+                  σ=<span className="font-medium text-text">{driftSuite.payoffSprt.sigma.toFixed(2)}</span>
+                </span>
+                <span>
+                  Latest:{' '}
+                  <span className="font-medium text-text">
+                    {driftSuite.payoffSprt.points[driftSuite.payoffSprt.points.length - 1]?.state ??
+                      '—'}
+                  </span>
+                </span>
+              </div>
+            )}
+
+            {sprtMode === 'table' ? (
+              <div className="max-h-[210px] overflow-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="sticky top-0 bg-bg">
                     <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
                       <th className="py-2 pr-3 font-normal">#</th>
                       <th className="py-2 pr-3 font-normal">Exit Date</th>
-                      <th className="py-2 pr-3 font-normal">LLR (Λ)</th>
+                      <th className="py-2 pr-3 font-normal">Win LLR (Λ)</th>
                       <th className="py-2 font-normal">State</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline font-mono tabular-nums">
-                    {sprt.points.map((pt) => (
+                    {(sprt?.points ?? []).map((pt) => (
                       <tr
                         key={pt.i}
                         className={pt.i === activeSprtTradeIdx ? 'bg-bg-2 font-semibold' : undefined}
@@ -1165,11 +2220,15 @@ export function Chapter7Bot({
                   </tbody>
                 </table>
               </div>
-            ) : (
-              <div className="h-[220px] w-full">
-                <ResponsiveContainer width="100%" height={220}>
+            ) : (sprtMode === 'payoff' ? driftSuite.payoffSprt?.points : sprt?.points)?.length ? (
+              <div className="h-[210px] w-full">
+                <ResponsiveContainer width="100%" height={210}>
                   <LineChart
-                    data={sprt.points}
+                    data={
+                      sprtMode === 'payoff'
+                        ? (driftSuite.payoffSprt?.points ?? [])
+                        : (sprt?.points ?? [])
+                    }
                     margin={{ top: 14, right: 16, left: 14, bottom: 26 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
@@ -1177,14 +2236,13 @@ export function Chapter7Bot({
                       dataKey="i"
                       tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
                       label={{
-                        value: 'Closed Trade # (Ordered by Exit Date)',
+                        value:
+                          sprtMode === 'payoff'
+                            ? 'Winning Trade #'
+                            : 'Closed Trade # (Ordered by Exit Date)',
                         position: 'insideBottom',
                         offset: -16,
-                        style: {
-                          fontSize: 10,
-                          fill: 'var(--text-2)',
-                          fontFamily: 'var(--f-mono)',
-                        },
+                        style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
                       }}
                     />
                     <YAxis
@@ -1204,11 +2262,15 @@ export function Chapter7Bot({
                       }}
                     />
                     <ReferenceLine
-                      y={sprt.upperA}
+                      y={
+                        sprtMode === 'payoff'
+                          ? (driftSuite.payoffSprt?.upperA ?? 2.89)
+                          : (sprt?.upperA ?? 2.89)
+                      }
                       stroke="var(--alert)"
                       strokeDasharray="4 3"
                       label={{
-                        value: `Degraded A = +${sprt.upperA.toFixed(3)}`,
+                        value: 'Degraded A',
                         position: 'insideTopRight',
                         fill: 'var(--alert)',
                         fontSize: 10,
@@ -1217,18 +2279,22 @@ export function Chapter7Bot({
                     />
                     <ReferenceLine y={0} stroke="var(--text-2)" strokeDasharray="2 2" />
                     <ReferenceLine
-                      y={sprt.lowerB}
+                      y={
+                        sprtMode === 'payoff'
+                          ? (driftSuite.payoffSprt?.lowerB ?? -2.25)
+                          : (sprt?.lowerB ?? -2.25)
+                      }
                       stroke="var(--mint)"
                       strokeDasharray="4 3"
                       label={{
-                        value: `Healthy B = ${sprt.lowerB.toFixed(3)}`,
+                        value: 'Healthy B',
                         position: 'insideBottomRight',
                         fill: 'var(--mint)',
                         fontSize: 10,
                         fontFamily: 'var(--f-mono)',
                       }}
                     />
-                    {activeSprtTradeIdx > 0 && (
+                    {sprtMode === 'winrate' && activeSprtTradeIdx > 0 && (
                       <ReferenceLine
                         x={activeSprtTradeIdx}
                         stroke="var(--text)"
@@ -1242,7 +2308,10 @@ export function Chapter7Bot({
                         fontSize: 11,
                         fontFamily: 'var(--f-mono)',
                       }}
-                      formatter={(val: number) => [val.toFixed(3), 'SPRT Λ']}
+                      formatter={(val: number) => [
+                        val.toFixed(3),
+                        sprtMode === 'payoff' ? 'Payoff SPRT Λ' : 'Win-Rate SPRT Λ',
+                      ]}
                     />
                     <Line
                       type="monotone"
@@ -1256,32 +2325,775 @@ export function Chapter7Bot({
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+            ) : (
+              <p className="py-10 text-center text-xs text-text-2">
+                {sprtMode === 'payoff'
+                  ? 'Payoff SPRT unavailable — requires positive backtest_avg_loss_pct and winning trades.'
+                  : 'SPRT requires valid win rate and payoff ratio (0 < p₁ < p₀ < 1).'}
+              </p>
             )}
           </div>
         </EditorialExhibit>
       </div>
 
-      {/* Circuit-Breaker Architecture (Clean Hairline Tables) */}
+      {/* Drift Suite Row 2: Rolling 63d/126d Sharpe & Mean Z-Score + Regime-Occupancy PSI */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title={
+            rollingMode === 'zscore'
+              ? 'Rolling 63d / 126d mean-return Z-score'
+              : 'Rolling 63d / 126d annualized Sharpe'
+          }
+          subtitle="Tracks medium-term performance stability against the full-sample daily mean."
+          actions={
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleTextButton
+                active={rollingMode === 'sharpe'}
+                onClick={() => setRollingMode('sharpe')}
+              >
+                Sharpe
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={rollingMode === 'zscore'}
+                onClick={() => setRollingMode('zscore')}
+              >
+                Mean Z-Score
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={rollingMode === 'table'}
+                onClick={() => setRollingMode('table')}
+              >
+                Table
+              </ToggleTextButton>
+            </div>
+          }
+          footnote={
+            <span className="font-mono tabular-nums">
+              Latest 63d SR={driftSuite.latestSharpe63?.toFixed(2) ?? '—'} (z=
+              {driftSuite.latestZScore63?.toFixed(2) ?? '—'}) · 126d SR=
+              {driftSuite.latestSharpe126?.toFixed(2) ?? '—'} (z=
+              {driftSuite.latestZScore126?.toFixed(2) ?? '—'}).
+            </span>
+          }
+        >
+          {rollingChartData.length === 0 ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              At least 63 daily return sessions are needed for rolling Sharpe / Z-score tracking.
+            </p>
+          ) : rollingMode === 'table' ? (
+            <div className="max-h-[240px] overflow-auto">
+              <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
+                <thead className="sticky top-0 bg-bg">
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 font-normal">Date</th>
+                    <th className="py-2 px-2 text-right font-normal">SR 63d</th>
+                    <th className="py-2 px-2 text-right font-normal">SR 126d</th>
+                    <th className="py-2 px-2 text-right font-normal">Z 63d</th>
+                    <th className="py-2 pl-2 text-right font-normal">Z 126d</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {rollingChartData.slice(-40).reverse().map((pt) => (
+                    <tr key={pt.date}>
+                      <td className="py-1.5 pr-3 text-text">{pt.date}</td>
+                      <td className="py-1.5 px-2 text-right text-text">
+                        {pt.sharpe63 != null ? pt.sharpe63.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-text-2">
+                        {pt.sharpe126 != null ? pt.sharpe126.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-text-2">
+                        {pt.zScore63 != null ? pt.zScore63.toFixed(2) : '—'}
+                      </td>
+                      <td className="py-1.5 pl-2 text-right text-text-2">
+                        {pt.zScore126 != null ? pt.zScore126.toFixed(2) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="h-[240px] w-full">
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart
+                  data={rollingChartData}
+                  margin={{ top: 14, right: 16, left: 14, bottom: 24 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    minTickGap={42}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    tickFormatter={(v: number) => v.toFixed(1)}
+                    label={{
+                      value: rollingMode === 'zscore' ? 'Mean Z-Score (σ)' : 'Annualized Sharpe',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -2,
+                      style: {
+                        fontSize: 10,
+                        fill: 'var(--text-2)',
+                        textAnchor: 'middle',
+                        fontFamily: 'var(--f-mono)',
+                      },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text-2)" />
+                  {rollingMode === 'zscore' && (
+                    <>
+                      <ReferenceLine y={2} stroke="var(--mint)" strokeDasharray="3 3" />
+                      <ReferenceLine y={-2} stroke="var(--alert)" strokeDasharray="3 3" />
+                    </>
+                  )}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                    formatter={(val: number, name: string) => [
+                      Number.isFinite(val) ? val.toFixed(2) : '—',
+                      name.includes('63') ? '63-day Window' : '126-day Window',
+                    ]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey={rollingMode === 'zscore' ? 'zScore63' : 'sharpe63'}
+                    name={rollingMode === 'zscore' ? 'zScore63' : 'sharpe63'}
+                    stroke={SERIES_PALETTE.strategy}
+                    strokeWidth={1.75}
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey={rollingMode === 'zscore' ? 'zScore126' : 'sharpe126'}
+                    name={rollingMode === 'zscore' ? 'zScore126' : 'sharpe126'}
+                    stroke="#009E73"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
+
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title="Regime-occupancy Population Stability Index (PSI)"
+          subtitle="Compares recent regime mix vs. full discovery baseline (<0.10 stable · 0.10–0.25 moderate · >0.25 severe)."
+          actions={
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleTextButton
+                active={psiWindow === '126'}
+                onClick={() => setPsiWindow('126')}
+              >
+                126d
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={psiWindow === '252'}
+                onClick={() => setPsiWindow('252')}
+              >
+                252d
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={psiWindow === 'table'}
+                onClick={() => setPsiWindow('table')}
+              >
+                Table
+              </ToggleTextButton>
+            </div>
+          }
+          footnote="PSI = Σ (q_k − p_k) · ln(q_k / p_k) with ε = 10⁻⁴ smoothing. Elevated PSI warns that current market weather no longer matches the training distribution."
+        >
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+              <div className="bg-surface px-3 py-2 flex items-baseline justify-between gap-2">
+                <span className="text-[10px] uppercase text-text-2">PSI (126d)</span>
+                <span className="text-xs font-medium text-text">
+                  {driftSuite.psi126.value != null ? driftSuite.psi126.value.toFixed(3) : '—'}{' '}
+                  <StatusWord tone={psiTone(driftSuite.psi126.status)}>
+                    {driftSuite.psi126.status}
+                  </StatusWord>
+                </span>
+              </div>
+              <div className="bg-surface px-3 py-2 flex items-baseline justify-between gap-2">
+                <span className="text-[10px] uppercase text-text-2">PSI (252d)</span>
+                <span className="text-xs font-medium text-text">
+                  {driftSuite.psi252.value != null ? driftSuite.psi252.value.toFixed(3) : '—'}{' '}
+                  <StatusWord tone={psiTone(driftSuite.psi252.status)}>
+                    {driftSuite.psi252.status}
+                  </StatusWord>
+                </span>
+              </div>
+            </div>
+
+            {psiChartData.length === 0 ? (
+              <p className="py-8 text-center text-xs text-text-2">
+                No regime series available to compute Population Stability Index.
+              </p>
+            ) : psiWindow === 'table' ? (
+              <div className="max-h-[200px] overflow-auto">
+                <table className="w-full text-left border-collapse text-xs font-mono tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">Regime / Cell</th>
+                      <th className="py-2 px-2 text-right font-normal">Baseline %</th>
+                      <th className="py-2 px-2 text-right font-normal">Recent %</th>
+                      <th className="py-2 pl-2 text-right font-normal">PSI Contrib</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {psiChartData.map((row) => (
+                      <tr key={row.key}>
+                        <td className="py-1.5 pr-3 text-text">{row.key}</td>
+                        <td className="py-1.5 px-2 text-right text-text-2">{row.basePct}%</td>
+                        <td className="py-1.5 px-2 text-right text-text">{row.recentPct}%</td>
+                        <td className="py-1.5 pl-2 text-right text-text-2">
+                          {row.contribution.toFixed(4)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="h-[200px] w-full">
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart
+                    data={psiChartData}
+                    margin={{ top: 10, right: 16, left: 10, bottom: 22 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                    <XAxis
+                      dataKey="key"
+                      tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                      tickFormatter={(v: number) => `${v}%`}
+                      label={{
+                        value: 'Occupancy (%)',
+                        angle: -90,
+                        position: 'insideLeft',
+                        offset: 2,
+                        style: {
+                          fontSize: 10,
+                          fill: 'var(--text-2)',
+                          textAnchor: 'middle',
+                          fontFamily: 'var(--f-mono)',
+                        },
+                      }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--hairline-strong)',
+                        fontSize: 11,
+                        fontFamily: 'var(--f-mono)',
+                      }}
+                      formatter={(val: number, name: string) => [
+                        `${val.toFixed(1)}%`,
+                        name === 'basePct' ? 'Discovery Baseline' : `Recent ${psiWindow}d`,
+                      ]}
+                    />
+                    <Bar
+                      dataKey="basePct"
+                      name="basePct"
+                      fill="#56B4E9"
+                      fillOpacity={0.75}
+                      isAnimationActive={false}
+                    />
+                    <Bar
+                      dataKey="recentPct"
+                      name="recentPct"
+                      fill="#D55E00"
+                      fillOpacity={0.85}
+                      isAnimationActive={false}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </div>
+        </EditorialExhibit>
+      </div>
+
+      {/* Interactive Auto-Brake Edge-Decay Simulator */}
       <EditorialExhibit
-        title="Permanent latches halt until cleared; reversible throttles recover automatically"
-        subtitle={`Thresholds illustrative — risk_rules ${riskRuleKeys.length === 0 ? '{}' : `(${riskRuleKeys.length})`} & monitoring_thresholds ${hasMonitoringThresholds ? 'set' : 'null'}.`}
+        title="Interactive auto-brake edge-decay simulator"
+        subtitle="Injects 0%–70% per-trade edge decay and compares unbraked equity against automatic CUSUM/SPRT halting."
         actions={
-          <LensLink
-            lensId="ch7.breakers"
-            label="AMBER · T2"
-            lensOn={lensOn}
-            onInspect={onInspectLens}
-          />
+          <StatusWord
+            tone={
+              edgeBrake.brakeZone === 'Brake Triggered'
+                ? 'bad'
+                : edgeBrake.brakeZone === 'Watch'
+                  ? 'warn'
+                  : 'good'
+            }
+          >
+            {edgeBrake.brakeZone}
+          </StatusWord>
         }
+        footnote="Counterfactual replay shifting every trade return down by decayPct × mean(|r_i|) and flattening new entries on the first downside CUSUM or SPRT alarm."
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-y border-hairline py-3">
+            <div className="flex-1 space-y-2 max-w-md">
+              <div className="flex items-baseline justify-between font-mono text-xs tabular-nums">
+                <label htmlFor="ch7-decay-slider" className="text-text font-medium">
+                  Simulated Edge Decay
+                </label>
+                <span className="text-text font-semibold">{decayPct}%</span>
+              </div>
+              <Slider
+                id="ch7-decay-slider"
+                aria-label="Simulated edge decay percent"
+                min={0}
+                max={70}
+                step={5}
+                value={[decayPct]}
+                onValueChange={(vals) => {
+                  const next = vals[0];
+                  if (typeof next === 'number' && Number.isFinite(next)) {
+                    setDecayPct(next);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Edge decay presets">
+              {DECAY_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setDecayPct(preset)}
+                  aria-pressed={decayPct === preset}
+                  className={`border px-2.5 py-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                    decayPct === preset
+                      ? 'border-text bg-text text-bg font-medium'
+                      : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
+                  }`}
+                >
+                  {preset}%
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-b border-hairline font-mono tabular-nums">
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Trip Trigger</div>
+              <div className="mt-1 text-xs font-medium text-text">
+                {edgeBrake.tripIndex != null
+                  ? `Trade #${edgeBrake.tripIndex} (${edgeBrake.tripDate ?? '—'})`
+                  : 'No halt triggered'}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Unbraked Return</div>
+              <div
+                className={`mt-1 text-xs font-medium ${
+                  edgeBrake.finalReturnUnbrakedPct >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {fmtPct(edgeBrake.finalReturnUnbrakedPct, 2)}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Auto-Braked Return</div>
+              <div
+                className={`mt-1 text-xs font-medium ${
+                  edgeBrake.finalReturnBrakedPct >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {fmtPct(edgeBrake.finalReturnBrakedPct, 2)}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Avoided Drawdown</div>
+              <div className="mt-1 text-xs font-medium text-mint">
+                {edgeBrake.avoidedDrawdownPct > 0
+                  ? `+${edgeBrake.avoidedDrawdownPct.toFixed(2)}% saved`
+                  : '0.00%'}
+              </div>
+            </div>
+          </div>
+
+          {edgeBrake.curve.length > 0 && (
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height={220}>
+                <LineChart
+                  data={edgeBrake.curve}
+                  margin={{ top: 12, right: 20, left: 16, bottom: 24 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    dataKey="i"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    label={{
+                      value: 'Trade # Under Simulated Edge Decay',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
+                    }}
+                  />
+                  <YAxis
+                    domain={['auto', 'auto']}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    tickFormatter={(v: number) => `${((v - 1) * 100).toFixed(1)}%`}
+                    label={{
+                      value: 'Cumulative Return (%)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: {
+                        fontSize: 10,
+                        fill: 'var(--text-2)',
+                        textAnchor: 'middle',
+                        fontFamily: 'var(--f-mono)',
+                      },
+                    }}
+                  />
+                  <ReferenceLine y={1} stroke="var(--text-2)" strokeDasharray="2 2" />
+                  {edgeBrake.tripIndex != null && (
+                    <ReferenceLine
+                      x={edgeBrake.tripIndex}
+                      stroke="var(--alert)"
+                      strokeDasharray="4 3"
+                      label={{
+                        value: `Brake #${edgeBrake.tripIndex}`,
+                        position: 'insideTopRight',
+                        fill: 'var(--alert)',
+                        fontSize: 10,
+                        fontFamily: 'var(--f-mono)',
+                      }}
+                    />
+                  )}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                    formatter={(val: number, name: string) => [
+                      fmtPct((val - 1) * 100, 2),
+                      name === 'brakedEquity' ? 'With Auto-Brake' : 'Unbraked',
+                    ]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="unbrakedEquity"
+                    name="unbrakedEquity"
+                    stroke="#D55E00"
+                    strokeWidth={1.75}
+                    strokeDasharray="5 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="brakedEquity"
+                    name="brakedEquity"
+                    stroke={SERIES_PALETTE.strategy}
+                    strokeWidth={2.25}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </EditorialExhibit>
+
+      {/* Bridging Prose → Exhibit 6: 3-Year Forward Fan & Terminal Histogram */}
+      <div className="er-prose">
+        <p>
+          Finally, assuming the strategy’s historical daily return structure persists without decay,
+          what range of 3-year wealth trajectories could an investor actually experience? Chaining
+          random-length blocks of real trading days via the Politis–Romano{' '}
+          <GlossaryTerm termKey="stationary_block_bootstrap" /> (756 sessions, 2,000 paths, average
+          block 15 days) preserves volatility clustering and maps the full distribution at your{' '}
+          <LiveNum>{formatCompactUsd(scenario.capitalUsd)}</LiveNum> scenario allocation.
+        </p>
+      </div>
+
+      {/* Exhibit 6: Projected 3-Year Forward Fan & Terminal 3-Year Return Histogram */}
+      <EditorialExhibit
+        title="Projected 3-year forward fan & terminal return distribution"
+        subtitle={`756 trading sessions · 2,000 Politis–Romano stationary block-bootstrap paths (seed = 413) scaled to ${formatCompactUsd(scenario.capitalUsd)}.`}
+        footnote="Bootstrap projections resample historical daily returns under stationarity; they quantify sampling dispersion and volatility clustering, not guaranteed future returns."
+      >
+        {bootstrap3Y.checkpoints.length === 0 || !qTerm ? (
+          <p className="py-10 text-center text-xs text-text-2">
+            Daily return series is required to project the 3-year forward bootstrap fan.
+          </p>
+        ) : (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">P(3Y &gt; 0)</div>
+                <div className="mt-1 text-sm font-medium text-text">
+                  {bootstrap3Y.pPositive != null
+                    ? `${(bootstrap3Y.pPositive * 100).toFixed(1)}%`
+                    : '—'}
+                </div>
+              </div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">P5 Downside (3Y)</div>
+                <div className="mt-1 text-sm font-medium text-alert">
+                  {fmtPct(qTerm.p5, 1)}
+                </div>
+                <div className="text-[10.5px] text-text-2">
+                  {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p5 / 100))}
+                </div>
+              </div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">P50 Median (3Y)</div>
+                <div
+                  className={`mt-1 text-sm font-medium ${
+                    qTerm.p50 >= 0 ? 'text-mint' : 'text-alert'
+                  }`}
+                >
+                  {fmtPct(qTerm.p50, 1)}
+                </div>
+                <div className="text-[10.5px] text-text-2">
+                  {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p50 / 100))}
+                </div>
+              </div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">P95 Upside (3Y)</div>
+                <div className="mt-1 text-sm font-medium text-mint">
+                  {fmtPct(qTerm.p95, 1)}
+                </div>
+                <div className="text-[10.5px] text-text-2">
+                  {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p95 / 100))}
+                </div>
+              </div>
+              <div className="bg-surface px-3 py-2.5">
+                <div className="text-[10px] uppercase text-text-2">Median 3Y Max DD</div>
+                <div className="mt-1 text-sm font-medium text-warn">
+                  {bootstrap3Y.maxDdQuantilesPct
+                    ? `−${bootstrap3Y.maxDdQuantilesPct.p50.toFixed(1)}%`
+                    : '—'}
+                </div>
+                <div className="text-[10.5px] text-text-2">
+                  P95 DD{' '}
+                  {bootstrap3Y.maxDdQuantilesPct
+                    ? `−${bootstrap3Y.maxDdQuantilesPct.p95.toFixed(1)}%`
+                    : '—'}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* 7-col 3Y Fan Chart */}
+              <div className="lg:col-span-7 space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                  3-Year Wealth Fan (P5–P95 &amp; P25–P75 Bands + P50 Median)
+                </div>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height={250}>
+                    <ComposedChart
+                      data={fan3YData}
+                      margin={{ top: 10, right: 16, left: 22, bottom: 24 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                      <XAxis
+                        dataKey="yearLabel"
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        minTickGap={24}
+                        label={{
+                          value: 'Forward Horizon (Years · 252 sessions/yr)',
+                          position: 'insideBottom',
+                          offset: -16,
+                          style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
+                        }}
+                      />
+                      <YAxis
+                        domain={['auto', 'auto']}
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        tickFormatter={(v: number) => formatCompactUsd(v)}
+                        label={{
+                          value: 'Projected Wealth ($)',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: -6,
+                          style: {
+                            fontSize: 10,
+                            fill: 'var(--text-2)',
+                            textAnchor: 'middle',
+                            fontFamily: 'var(--f-mono)',
+                          },
+                        }}
+                      />
+                      <ReferenceLine
+                        y={scenario.capitalUsd}
+                        stroke="var(--text-2)"
+                        strokeDasharray="3 3"
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--hairline-strong)',
+                          fontSize: 11,
+                          fontFamily: 'var(--f-mono)',
+                        }}
+                        formatter={(val: unknown, name: string) => {
+                          if (Array.isArray(val) && val.length === 2) {
+                            return [
+                              `${formatCompactUsd(Number(val[0]))} – ${formatCompactUsd(Number(val[1]))}`,
+                              name === 'band90' ? 'P5–P95 Band' : 'P25–P75 Band',
+                            ];
+                          }
+                          return [formatCompactUsd(Number(val)), 'P50 Median'];
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="band90"
+                        name="band90"
+                        stroke="none"
+                        fill={SERIES_PALETTE.strategy}
+                        fillOpacity={0.14}
+                        isAnimationActive={false}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="band50"
+                        name="band50"
+                        stroke="none"
+                        fill={SERIES_PALETTE.strategy}
+                        fillOpacity={0.28}
+                        isAnimationActive={false}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="p50Usd"
+                        name="p50Usd"
+                        stroke={SERIES_PALETTE.strategy}
+                        strokeWidth={2.25}
+                        dot={false}
+                        isAnimationActive={false}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* 5-col Terminal 3Y Return Histogram */}
+              <div className="lg:col-span-5 space-y-2">
+                <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                  <span>Terminal 3-Year Return Distribution</span>
+                  <span className="tabular-nums text-text-3">
+                    P5 {fmtPct(qTerm.p5, 1)} · P50 {fmtPct(qTerm.p50, 1)} · P95{' '}
+                    {fmtPct(qTerm.p95, 1)}
+                  </span>
+                </div>
+                <div className="h-[250px] w-full">
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart
+                      data={hist3YData}
+                      margin={{ top: 10, right: 12, left: 8, bottom: 24 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 9, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        interval="preserveStartEnd"
+                        label={{
+                          value: 'Terminal 3Y Return (%)',
+                          position: 'insideBottom',
+                          offset: -16,
+                          style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
+                        }}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                        label={{
+                          value: 'Paths',
+                          angle: -90,
+                          position: 'insideLeft',
+                          offset: 4,
+                          style: {
+                            fontSize: 10,
+                            fill: 'var(--text-2)',
+                            textAnchor: 'middle',
+                            fontFamily: 'var(--f-mono)',
+                          },
+                        }}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--hairline-strong)',
+                          fontSize: 11,
+                          fontFamily: 'var(--f-mono)',
+                        }}
+                        formatter={(val: number, _name: string, item) => {
+                          const b = item?.payload as { x0?: number; x1?: number } | undefined;
+                          const range =
+                            b && b.x0 != null && b.x1 != null
+                              ? `[${b.x0.toFixed(1)}%, ${b.x1.toFixed(1)}%]`
+                              : 'Bin';
+                          return [`${val} paths (${((val / bootstrap3Y.nPaths) * 100).toFixed(1)}%)`, range];
+                        }}
+                      />
+                      <Bar dataKey="count" isAnimationActive={false}>
+                        {hist3YData.map((entry, idx) => (
+                          <Cell
+                            key={`h3y-${idx}`}
+                            fill={entry.positive ? '#009E73' : '#D55E00'}
+                            fillOpacity={0.82}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </EditorialExhibit>
+
+      {/* Layer 3: Technical Appendix Drawer (Circuit-Breaker Taxonomy, SH-001..SH-008, Live-vs-Replay Caveat) */}
+      <AppendixDrawer
+        title="Technical Appendix — Circuit-Breaker Taxonomy, SH-001–SH-008 Contract Map & Replay Caveats"
+        summary="Permanent latches vs. reversible throttles, SelfHealingEventType audit, and Tier 2 MonitoringHarness note"
+        countLabel={`${PERMANENT_LATCH_RULES.length + REVERSIBLE_THROTTLE_RULES.length} rules · ${SH_CAPABILITIES.length} SH capabilities`}
+        evidenceMode={isEvidence}
       >
         <div className="space-y-6">
-          {/* Permanent Latch Table */}
-          <div className="space-y-2">
+          {/* Circuit-Breaker Architecture */}
+          <div className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-xs font-medium text-text">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text">
                 {V8_RELABELS.circuitBreakerLatch}
-              </h4>
-              <StatusWord tone="bad">Operator clear</StatusWord>
+              </div>
+              <div className="flex items-center gap-3">
+                <StatusWord tone="bad">Operator clear</StatusWord>
+                <LensLink
+                  lensId="ch7.breakers"
+                  label="AMBER · T2"
+                  lensOn={lensOn}
+                  onInspect={onInspectLens}
+                />
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
@@ -1295,31 +3107,28 @@ export function Chapter7Bot({
                 <tbody className="divide-y divide-hairline">
                   {PERMANENT_LATCH_RULES.map((rule) => (
                     <tr key={rule.name}>
-                      <td className="py-2.5 pr-4 font-medium text-text whitespace-nowrap">
+                      <td className="py-2 pr-4 font-medium text-text whitespace-nowrap">
                         {rule.name}
                       </td>
-                      <td className="py-2.5 pr-4 font-mono text-[11px] text-alert whitespace-nowrap">
+                      <td className="py-2 pr-4 font-mono text-[11px] text-alert whitespace-nowrap">
                         {rule.threshold}
                       </td>
-                      <td className="py-2.5 text-text-2 leading-relaxed">{rule.action}</td>
+                      <td className="py-2 text-text-2 leading-relaxed">{rule.action}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {viewMode === 'evidence' && (
-              <EditorialNote label="Latch recovery policy:" tone="alert">
-                SH-003 AUTO_RESUME is retired; latched bots require explicit operator recovery.
-              </EditorialNote>
-            )}
+            <EditorialNote label="Latch recovery policy:" tone="alert">
+              SH-003 AUTO_RESUME is retired; latched bots require explicit operator recovery.
+            </EditorialNote>
           </div>
 
-          {/* Reversible Throttle Table */}
-          <div className="space-y-2">
+          <div className="space-y-3 border-t border-hairline pt-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-xs font-medium text-text">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text">
                 Reversible throttle: size returns when the condition clears
-              </h4>
+              </div>
               <StatusWord tone="warn">Auto-restore</StatusWord>
             </div>
             <div className="overflow-x-auto">
@@ -1334,97 +3143,83 @@ export function Chapter7Bot({
                 <tbody className="divide-y divide-hairline">
                   {REVERSIBLE_THROTTLE_RULES.map((rule) => (
                     <tr key={rule.name}>
-                      <td className="py-2.5 pr-4 font-medium text-text whitespace-nowrap">
+                      <td className="py-2 pr-4 font-medium text-text whitespace-nowrap">
                         {rule.name}
                       </td>
-                      <td className="py-2.5 pr-4 font-mono text-[11px] text-text-2 whitespace-nowrap">
+                      <td className="py-2 pr-4 font-mono text-[11px] text-text-2 whitespace-nowrap">
                         {rule.threshold}
                       </td>
-                      <td className="py-2.5 text-text-2 leading-relaxed">{rule.action}</td>
+                      <td className="py-2 text-text-2 leading-relaxed">{rule.action}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            {viewMode === 'evidence' && (
-              <EditorialNote label="Passport rules:" tone="warn">
-                Passport carries risk_rules=
-                {riskRuleKeys.length === 0 ? '{}' : `{${riskRuleKeys.join(', ')}}`} and
-                monitoring_thresholds={hasMonitoringThresholds ? 'configured' : 'null'}; thresholds
-                above are illustrative runtime defaults.
-              </EditorialNote>
-            )}
+            <EditorialNote label="Passport rules:" tone="warn">
+              Passport carries risk_rules=
+              {riskRuleKeys.length === 0 ? '{}' : `{${riskRuleKeys.join(', ')}}`} and
+              monitoring_thresholds={hasMonitoringThresholds ? 'configured' : 'null'}; thresholds
+              above are illustrative runtime defaults.
+            </EditorialNote>
+          </div>
+
+          {/* Self-Healing Contract Map SH-001..SH-008 */}
+          <div className="space-y-3 border-t border-hairline pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text">
+                Self-Healing Capability Contract Map (SH-001 through SH-008)
+              </div>
+              <LensLink
+                lensId="ch7.sh_map"
+                label="AMBER · T2"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-4 font-normal">ID</th>
+                    <th className="py-2 pr-4 font-normal">Contract Event</th>
+                    <th className="py-2 pr-4 font-normal">Status</th>
+                    <th className="py-2 font-normal">Contract Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {SH_CAPABILITIES.map((cap) => {
+                    const status = shStatusMeta(cap.status);
+                    return (
+                      <tr key={cap.id}>
+                        <td className="py-2 pr-4 font-mono font-medium text-text whitespace-nowrap">
+                          {cap.id}
+                        </td>
+                        <td className="py-2 pr-4 font-mono text-text whitespace-nowrap">
+                          {cap.name ?? 'Source needed'}
+                        </td>
+                        <td className="py-2 pr-4 whitespace-nowrap">
+                          <StatusWord tone={status.tone}>{status.label}</StatusWord>
+                        </td>
+                        <td className="py-2 text-text-2 leading-relaxed">{cap.note}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Live-vs-Replay Caveat */}
+          <div className="border-t border-hairline pt-3">
+            <EditorialNote label="Live-vs-Replay Caveat (Tier 2 Roadmap):">
+              Closed-loop broker execution telemetry via <code className="font-mono text-text">MonitoringHarness</code>{' '}
+              arrives in Tier 2. Current cockpit replays, CUSUM/SPRT traces, and edge-decay
+              simulations operate strictly over deterministic backtest/holdout records and do not
+              reflect live broker fills or paper-account execution latency.
+            </EditorialNote>
           </div>
         </div>
-      </EditorialExhibit>
-
-      {/* Self-Healing Contract Map (SH-001 through SH-008) Hairline Table */}
-      <EditorialExhibit
-        title="Self-healing capability map (SH-001 through SH-008)"
-        subtitle="Verified against engine contract SelfHealingEventType; deleted, retired, and unregistered entries surfaced explicitly."
-        actions={
-          <LensLink
-            lensId="ch7.sh_map"
-            label="AMBER · T2"
-            lensOn={lensOn}
-            onInspect={onInspectLens}
-          />
-        }
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
-                <th className="py-2 pr-4 font-normal">ID</th>
-                <th className="py-2 pr-4 font-normal">Contract Event</th>
-                <th className="py-2 pr-4 font-normal">Status</th>
-                <th className="py-2 font-normal">Contract Note</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline">
-              {SH_CAPABILITIES.map((cap) => {
-                const status = shStatusMeta(cap.status);
-                return (
-                  <tr key={cap.id}>
-                    <td className="py-2.5 pr-4 font-mono font-medium text-text whitespace-nowrap">
-                      {cap.id}
-                    </td>
-                    <td className="py-2.5 pr-4 font-mono text-text whitespace-nowrap">
-                      {cap.name ?? 'Source needed'}
-                    </td>
-                    <td className="py-2.5 pr-4 whitespace-nowrap">
-                      <StatusWord tone={status.tone}>{status.label}</StatusWord>
-                    </td>
-                    <td className="py-2.5 text-text-2 leading-relaxed">{cap.note}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </EditorialExhibit>
-    </div>
-  );
-}
-
-function HudRow({
-  label,
-  value,
-  sub,
-  valueClass = 'text-text',
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-2 py-2">
-      <dt className="font-mono text-[11px] text-text-2 shrink-0">{label}</dt>
-      <dd className="text-right min-w-0">
-        <div className={`font-mono text-xs font-medium tabular-nums ${valueClass}`}>{value}</div>
-        {sub && <div className="text-[10px] text-text-2 mt-0.5">{sub}</div>}
-      </dd>
+      </AppendixDrawer>
     </div>
   );
 }

@@ -15,7 +15,10 @@ import { fetchAB413Bundle } from '@/lib/equityReportApi';
 import type { EquityReportBundle, ReportChapterId } from '@/types/equityReport';
 
 const FIXTURE_ROOT = join(process.cwd(), 'public', 'fixtures', 'ab413');
-type StrategyId = 'ref_trend_donchian_55_20' | 'ref_mr_connors_rsi2';
+type StrategyId =
+  | 'ref_trend_donchian_55_20'
+  | 'ref_mr_connors_rsi2'
+  | 'ref_mom_dual_sma_50_200';
 
 async function loadFixtureBundle(strategyId: StrategyId): Promise<EquityReportBundle> {
   const prevFetch = globalThis.fetch;
@@ -67,6 +70,7 @@ function stubCanvasAndResize() {
   }
   if (typeof HTMLCanvasElement !== 'undefined') {
     const stubCtx = {
+      setTransform: () => {},
       save: () => {},
       restore: () => {},
       scale: () => {},
@@ -85,6 +89,7 @@ function stubCanvasAndResize() {
       stroke: () => {},
       setLineDash: () => {},
       fillText: () => {},
+      strokeText: () => {},
       measureText: (t: string) => ({ width: t.length * 6 }),
       createLinearGradient: () => ({ addColorStop: () => {} }),
       fillStyle: '',
@@ -250,26 +255,36 @@ describe('Speed2NarrativePanel & live preview toggle (Item 2)', () => {
     });
     expect(screen.getByTestId('speed2-fixture-mode')).toBeInTheDocument();
 
-    // Ch. 6 capital + Half-Kelly triggers Reactive Explanation callout on interaction
+    // Ch. 6 capital + Half-Kelly updates chapter interactively without redundant fixture callout banner
     await user.click(screen.getByRole('button', { name: /6 · Size/i }));
     await user.click(screen.getByRole('button', { name: /\$25M/i }));
     await user.click(screen.getByRole('button', { name: 'Half-Kelly', pressed: false }));
     await waitFor(() => {
-      expect(screen.getByTestId('speed2-reactive-callout').textContent).toMatch(/25M|25,000,000/i);
+      expect(screen.getByTestId('ch6-applied-notional')).toHaveTextContent(/100%/);
     });
+    expect(screen.queryByTestId('speed2-reactive-callout')).not.toBeInTheDocument();
 
-    // Ch. 7 Bot Cockpit updates reactive callout on step/jump
+    // Ch. 7 Bot Cockpit defaults to Quarantined Holdout Replay (2025-09-17..2026-12-17) and can switch to Discovery Replay
     await user.click(screen.getByRole('button', { name: /7 · Bot/i }));
     await user.click(screen.getByRole('button', { name: /Jump to first bar/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('speed2-reactive-callout').textContent).toMatch(/2019-01-02/);
+      const botText = screen.getByTestId('chapter-7-bot').textContent ?? '';
+      expect(botText).toMatch(/Quarantined Holdout Replay/);
+      expect(botText).toMatch(/2025-09-17/);
+      expect(botText).toMatch(/2026-12-17/);
     });
+    await user.click(screen.getByRole('button', { name: 'Discovery Replay' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('chapter-7-bot').textContent).toMatch(/2019-01-02/);
+    });
+    expect(screen.queryByTestId('speed2-reactive-callout')).not.toBeInTheDocument();
 
-    // Ch. 8 DeltaPacket populates reactive callout
+    // Ch. 8 DeltaPacket renders cleanly without redundant fixture callout banner
     await user.click(screen.getByRole('button', { name: /8 · Handoff/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('speed2-reactive-callout').textContent).toMatch(/Aligned Sharpe|delta/i);
+      expect(screen.getByTestId('chapter-8-handoff').textContent).toMatch(/OOS Aligned Sharpe/i);
     });
+    expect(screen.queryByTestId('speed2-reactive-callout')).not.toBeInTheDocument();
 
     // Explicit header toggle: Live API -> actionable empty/auth state -> one-click switch back to fixtures
     await user.click(screen.getByRole('button', { name: 'Live API' }));

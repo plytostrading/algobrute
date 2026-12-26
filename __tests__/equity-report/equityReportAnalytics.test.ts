@@ -130,6 +130,7 @@ function loadBundle(strategyId: string): EquityReportBundle {
 describe('equityReportAnalytics (real AB-413 payloads)', () => {
   const donchian = loadBundle('ref_trend_donchian_55_20');
   const connors = loadBundle('ref_mr_connors_rsi2');
+  const dualSma = loadBundle('ref_mom_dual_sma_50_200');
 
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -197,11 +198,16 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
 
       const dRet = dailyReturns(donchian.chartData);
       const cRet = dailyReturns(connors.chartData);
+      const mRet = dailyReturns(dualSma.chartData);
       expect(dRet).toHaveLength(1685);
       expect(cRet).toHaveLength(1685);
-      expect(annualizedSharpe(dRet.map((r) => r.value))).toBeCloseTo(0.2685, 3);
-      expect(annualizedSharpe(cRet.map((r) => r.value))).toBeCloseTo(0.3673, 3);
-      expect(closedTradesByExit(donchian.trades)).toHaveLength(103);
+      expect(mRet).toHaveLength(1685);
+      expect(annualizedSharpe(dRet.map((r) => r.value))).toBeCloseTo(1.0031, 3);
+      expect(annualizedSharpe(cRet.map((r) => r.value))).toBeCloseTo(0.2572, 3);
+      expect(annualizedSharpe(mRet.map((r) => r.value))).toBeCloseTo(0.5813, 3);
+      expect(closedTradesByExit(donchian.trades)).toHaveLength(34);
+      expect(closedTradesByExit(connors.trades)).toHaveLength(91);
+      expect(closedTradesByExit(dualSma.trades)).toHaveLength(38);
     });
   });
 
@@ -221,21 +227,32 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
 
       const dMetrics = computeRegimeMetrics(donchian.trades, donchian.passport, dBars);
       expect(dMetrics).toHaveLength(4);
-      expect(dMetrics.map((m) => m.nTrades)).toEqual([72, 29, 0, 2]);
-      expect(dMetrics.map((m) => m.passportCount)).toEqual([72, 29, 0, 2]);
-      // Missing ELEVATED key must not produce NaN anywhere
-      const elevated = dMetrics[2];
+      expect(dMetrics.map((m) => m.nTrades)).toEqual([22, 9, 1, 2]);
+      expect(dMetrics.map((m) => m.passportCount)).toEqual([22, 9, 1, 2]);
+      // Donchian Tier 1 has < 30 trades per regime (all 4 buckets insufficient); ELEVATED has n=1 -> no CIs
+      expect(dMetrics.every((m) => m.insufficient)).toBe(true);
+      expect(dMetrics[2].name).toBe('ELEVATED');
+      expect(dMetrics[2].winRate).toBe(1);
+      expect(dMetrics[2].winRateCi).toBeNull();
+      expect(dMetrics[2].meanReturnCi).toBeNull();
+
+      // Missing ELEVATED key (0 trades) must not produce NaN anywhere
+      const noElevatedTrades = donchian.trades.filter((t) => t.entry_regime !== 2);
+      const noElevatedPassport: StrategyPassportSnapshot = {
+        ...donchian.passport!,
+        n_trades_per_regime: { CALM: 22, NORMAL: 9, CRISIS: 2 },
+      };
+      const noElevatedMetrics = computeRegimeMetrics(noElevatedTrades, noElevatedPassport, dBars);
+      const elevated = noElevatedMetrics[2];
       expect(elevated.name).toBe('ELEVATED');
+      expect(elevated.nTrades).toBe(0);
+      expect(elevated.passportCount).toBe(0);
       expect(elevated.winRate).toBeNull();
       expect(elevated.winRateCi).toBeNull();
       expect(elevated.meanReturnPct).toBeNull();
       expect(elevated.meanReturnCi).toBeNull();
       expect(elevated.insufficient).toBe(true);
       expect(Number.isNaN(elevated.tradesPer100Bars ?? 0)).toBe(false);
-
-      // CALM has 72 trades (>=30 -> sufficient), NORMAL 29 (<30 -> insufficient)
-      expect(dMetrics[0].insufficient).toBe(false);
-      expect(dMetrics[1].insufficient).toBe(true);
 
       // Suppress CIs when n < 2
       const singleTradeMetrics = computeRegimeMetrics(
@@ -247,11 +264,21 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       expect(singleRow.winRateCi).toBeNull();
       expect(singleRow.meanReturnCi).toBeNull();
 
-      // Connors regime distribution: 32 / 49 / 12 / 11
+      // Connors regime distribution: 33 / 36 / 12 / 10 (CALM & NORMAL >= 30 sufficient)
       const cBars = buildWeatherSeries(connors.chartData);
       const cMetrics = computeRegimeMetrics(connors.trades, connors.passport, cBars);
-      expect(cMetrics.map((m) => m.nTrades)).toEqual([32, 49, 12, 11]);
-      expect(cMetrics.map((m) => m.passportCount)).toEqual([32, 49, 12, 11]);
+      expect(cMetrics.map((m) => m.nTrades)).toEqual([33, 36, 12, 10]);
+      expect(cMetrics.map((m) => m.passportCount)).toEqual([33, 36, 12, 10]);
+      expect(cMetrics[0].insufficient).toBe(false);
+      expect(cMetrics[1].insufficient).toBe(false);
+      expect(cMetrics[2].insufficient).toBe(true);
+      expect(cMetrics[3].insufficient).toBe(true);
+
+      // Dual SMA regime distribution: 17 / 13 / 4 / 4
+      const mBars = buildWeatherSeries(dualSma.chartData);
+      const mMetrics = computeRegimeMetrics(dualSma.trades, dualSma.passport, mBars);
+      expect(mMetrics.map((m) => m.nTrades)).toEqual([17, 13, 4, 4]);
+      expect(mMetrics.map((m) => m.passportCount)).toEqual([17, 13, 4, 4]);
     });
 
     it('computes Markov regime transitions, dwell times, and 3-sigma shock label lag', () => {
@@ -291,17 +318,22 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
   // -------------------------------------------------------------------------
 
   describe('Ch. 4 · Sensitivity surface, anchored DSR curve, MC null & CPCV histogram', () => {
-    it('flags exit_band_atr as inert for Donchian only and interpolates sparse grids safely', () => {
+    it('verifies non-flat 3D surfaces on Donchian/Connors, flags inert exit_spread_pct on Dual SMA, and interpolates sparse grids safely', () => {
       const dDiag = diagnoseGrid(donchian.sensitivityGrid!);
-      expect(dDiag.inertParams).toEqual(['exit_band_atr']);
-      expect(dDiag.distinctCells).toBe(5);
-      expect(dDiag.center).toBeCloseTo(0.1814545, 6);
-      expect(dDiag.max - dDiag.min).toBeCloseTo(0.160984, 5);
+      expect(dDiag.inertParams).toEqual([]);
+      expect(dDiag.distinctCells).toBe(25);
+      expect(dDiag.center).toBeCloseTo(0.9607172, 6);
+      expect(dDiag.max - dDiag.min).toBeCloseTo(0.20532, 5);
 
       const cDiag = diagnoseGrid(connors.sensitivityGrid!);
       expect(cDiag.inertParams).toEqual([]);
-      expect(cDiag.distinctCells).toBe(16);
-      expect(cDiag.center).toBeCloseTo(0.3522626, 6);
+      expect(cDiag.distinctCells).toBe(19);
+      expect(cDiag.center).toBeCloseTo(0.2387543, 6);
+
+      const mDiag = diagnoseGrid(dualSma.sensitivityGrid!);
+      expect(mDiag.inertParams).toEqual(['exit_spread_pct']);
+      expect(mDiag.distinctCells).toBe(3);
+      expect(mDiag.center).toBeCloseTo(0.3686098, 6);
 
       // Exact corner & midpoint bilinear sampling
       const g = connors.sensitivityGrid!;
@@ -338,39 +370,47 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       expect(viridis(0.5)).toMatch(/^#[0-9a-f]{6}$/);
     });
 
-    it('reproduces MinTRL (13,633 & 2,816), DSR(1)=PSR, and DSR(37)=passport.dsr within 1e-6', () => {
+    it('reproduces MinTRL (658, 5,375 & 1,893), DSR(1)=PSR, and DSR(13)=passport.dsr within 1e-6', () => {
       expect(expectedMaxZ(1)).toBe(0);
-      expect(expectedMaxZ(37)).toBeGreaterThan(2.0);
+      expect(expectedMaxZ(13)).toBeGreaterThan(1.6);
 
       const dCurve = buildDsrCurve(donchian.passport!, donchian.receiptStrategy!.dsr_trials);
       expect(dCurve).not.toBeNull();
-      expect(dCurve!.minTrl).toBe(13633);
-      expect(dCurve!.impliedV).toBeCloseTo(1.013, 3);
-      expect(dCurve!.kappa).toBeCloseTo(1.266, 3);
+      expect(dCurve!.anchorN).toBe(13);
+      expect(dCurve!.minTrl).toBe(658);
+      expect(dCurve!.impliedV).toBeCloseTo(1.0, 3);
+      expect(dCurve!.kappa).toBeCloseTo(1.314, 3);
       expect(dCurve!.points[0].dsr).toBeCloseTo(donchian.passport!.psr, 6);
-      expect(dCurve!.points[1].dsr).toBeCloseTo(0.4683, 3);
-      expect(dCurve!.points[9].dsr).toBeCloseTo(0.0786, 3);
-      expect(Math.abs(dCurve!.points[36].dsr - donchian.passport!.dsr)).toBeLessThan(1e-6);
-      expect(dCurve!.firstNBelowHalf).toBe(2);
+      expect(dCurve!.points[1].dsr).toBeCloseTo(0.9746, 3);
+      expect(dCurve!.points[9].dsr).toBeCloseTo(0.7145, 3);
+      expect(Math.abs(dCurve!.points[12].dsr - donchian.passport!.dsr)).toBeLessThan(1e-6);
+      expect(dCurve!.firstNBelowHalf).toBe(26);
 
       const cCurve = buildDsrCurve(connors.passport!, connors.receiptStrategy!.dsr_trials);
       expect(cCurve).not.toBeNull();
-      expect(cCurve!.minTrl).toBe(2816);
-      expect(cCurve!.impliedV).toBeCloseTo(1.093, 3);
-      expect(cCurve!.kappa).toBeCloseTo(1.579, 3);
+      expect(cCurve!.anchorN).toBe(13);
+      expect(cCurve!.minTrl).toBe(5375);
+      expect(cCurve!.impliedV).toBeCloseTo(1.015, 3);
+      expect(cCurve!.kappa).toBeCloseTo(1.426, 3);
       expect(cCurve!.points[0].dsr).toBeCloseTo(connors.passport!.psr, 6);
-      expect(cCurve!.points[1].dsr).toBeCloseTo(0.6744, 3);
-      expect(cCurve!.points[2].dsr).toBeCloseTo(0.4707, 3);
-      expect(Math.abs(cCurve!.points[36].dsr - connors.passport!.dsr)).toBeLessThan(1e-6);
+      expect(cCurve!.points[1].dsr).toBeCloseTo(0.5714, 3);
+      expect(cCurve!.points[2].dsr).toBeCloseTo(0.384, 3);
+      expect(Math.abs(cCurve!.points[12].dsr - connors.passport!.dsr)).toBeLessThan(1e-6);
       expect(cCurve!.firstNBelowHalf).toBe(3);
+
+      const mCurve = buildDsrCurve(dualSma.passport!, dualSma.receiptStrategy!.dsr_trials);
+      expect(mCurve).not.toBeNull();
+      expect(mCurve!.minTrl).toBe(1893);
+      expect(mCurve!.firstNBelowHalf).toBe(5);
+      expect(Math.abs(mCurve!.points[12].dsr - dualSma.passport!.dsr)).toBeLessThan(1e-6);
 
       // Edge guards
       expect(buildDsrCurve(donchian.passport!, 1)).toBeNull();
       expect(buildDsrCurve(donchian.passport!, null)).toBeNull();
       expect(
-        buildDsrCurve({ ...donchian.passport!, sharpe_mean: -0.1 }, 37),
+        buildDsrCurve({ ...donchian.passport!, sharpe_mean: -0.1 }, 13),
       ).toBeNull();
-      expect(buildDsrCurve({ ...donchian.passport!, psr: 1.0 }, 37)).toBeNull();
+      expect(buildDsrCurve({ ...donchian.passport!, psr: 1.0 }, 13)).toBeNull();
     });
 
     it('detects unevaluated MC null defaults and builds anchored CPCV histograms', () => {
@@ -395,22 +435,30 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
   // -------------------------------------------------------------------------
 
   describe('Ch. 5 · Cost waterfall, setup funnel, exit reasons & ex-post what-if', () => {
-    it('reconciles exact gross-to-net cost waterfall to the cent for Donchian and Connors', () => {
+    it('reconciles exact gross-to-net cost waterfall to the cent for all 3 strategies', () => {
       const dWf = computeCostWaterfall(donchian.trades)!;
-      expect(dWf.nUsed).toBe(103);
-      expect(dWf.nTotal).toBe(103);
-      expect(dWf.grossUsd).toBeCloseTo(1814.57, 2);
-      expect(dWf.tier0Usd + dWf.tier1Usd + dWf.tier2Usd).toBeCloseTo(608.84, 2);
-      expect(dWf.netUsd).toBeCloseTo(1205.73, 2);
+      expect(dWf.nUsed).toBe(34);
+      expect(dWf.nTotal).toBe(34);
+      expect(dWf.grossUsd).toBeCloseTo(9183.24, 2);
+      expect(dWf.tier0Usd + dWf.tier1Usd + dWf.tier2Usd).toBeCloseTo(189.72, 2);
+      expect(dWf.netUsd).toBeCloseTo(8993.52, 2);
       expect(Math.abs(dWf.residualUsd)).toBeLessThan(0.01);
 
       const cWf = computeCostWaterfall(connors.trades)!;
-      expect(cWf.nUsed).toBe(104);
-      expect(cWf.nTotal).toBe(104);
-      expect(cWf.grossUsd).toBeCloseTo(3439.48, 2);
-      expect(cWf.tier0Usd + cWf.tier1Usd + cWf.tier2Usd).toBeCloseTo(429.56, 2);
-      expect(cWf.netUsd).toBeCloseTo(3009.92, 2);
+      expect(cWf.nUsed).toBe(91);
+      expect(cWf.nTotal).toBe(91);
+      expect(cWf.grossUsd).toBeCloseTo(2613.83, 2);
+      expect(cWf.tier0Usd + cWf.tier1Usd + cWf.tier2Usd).toBeCloseTo(398.52, 2);
+      expect(cWf.netUsd).toBeCloseTo(2215.31, 2);
       expect(Math.abs(cWf.residualUsd)).toBeLessThan(0.01);
+
+      const mWf = computeCostWaterfall(dualSma.trades)!;
+      expect(mWf.nUsed).toBe(38);
+      expect(mWf.nTotal).toBe(38);
+      expect(mWf.grossUsd).toBeCloseTo(7585.78, 2);
+      expect(mWf.tier0Usd + mWf.tier1Usd + mWf.tier2Usd).toBeCloseTo(127.99, 2);
+      expect(mWf.netUsd).toBeCloseTo(7457.79, 2);
+      expect(Math.abs(mWf.residualUsd)).toBeLessThan(0.01);
     });
 
     it('deduplicates setup funnel across CPCV folds without touching opportunity_id', () => {
@@ -422,14 +470,14 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
         donchian.trades.length,
       );
       expect(dFunnel).toEqual({
-        rawRows: 500,
-        totalAvailable: 681,
-        uniqueSetups: 132,
-        filled: 103,
-        expired: 29,
+        rawRows: 59,
+        totalAvailable: 59,
+        uniqueSetups: 33,
+        filled: 33,
+        expired: 0,
         other: 0,
-        stateConflicts: 1,
-        matchesTradeCount: true,
+        stateConflicts: 0,
+        matchesTradeCount: false,
       });
 
       const cFunnel = computeSetupFunnel(
@@ -440,14 +488,32 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
         connors.trades.length,
       );
       expect(cFunnel).toEqual({
-        rawRows: 500,
-        totalAvailable: 636,
-        uniqueSetups: 125,
-        filled: 104,
-        expired: 21,
+        rawRows: 178,
+        totalAvailable: 178,
+        uniqueSetups: 91,
+        filled: 91,
+        expired: 0,
         other: 0,
         stateConflicts: 0,
         matchesTradeCount: true,
+      });
+
+      const mFunnel = computeSetupFunnel(
+        dualSma.setupAttribution,
+        dualSma.setupAttributionTotal,
+        dualSma.passport!.cpcv_n_splits,
+        dualSma.passport!.cpcv_k_groups,
+        dualSma.trades.length,
+      );
+      expect(mFunnel).toEqual({
+        rawRows: 71,
+        totalAvailable: 71,
+        uniqueSetups: 37,
+        filled: 34,
+        expired: 3,
+        other: 0,
+        stateConflicts: 0,
+        matchesTradeCount: false,
       });
 
       // Prove opportunity_id is never used
@@ -456,16 +522,25 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
         opportunity_id: Number.NaN,
       }));
       expect(
-        computeSetupFunnel(corruptedOppId, 681, 6, 2, donchian.trades.length),
+        computeSetupFunnel(corruptedOppId, 59, 6, 2, donchian.trades.length),
       ).toEqual(dFunnel);
     });
 
-    it('summarizes exit reasons and labels ex-post stop/target bias accurately', () => {
+    it('summarizes real multi-reason exits and labels ex-post stop/target bias accurately', () => {
       const dExits = computeExitReasons(donchian.trades);
-      expect(dExits).toHaveLength(1);
-      expect(dExits[0].reason).toBe('HoldingHorizon');
-      expect(dExits[0].n).toBe(103);
-      expect(dExits[0].netUsd).toBeCloseTo(1205.73, 2);
+      expect(dExits).toHaveLength(4);
+      expect(dExits.map((e) => [e.reason, e.n])).toEqual([
+        ['HoldingHorizon', 22],
+        ['StopLoss', 7],
+        ['SignalExit', 4],
+        ['TakeProfit', 1],
+      ]);
+      expect(dExits[0].netUsd).toBeCloseTo(12978.12, 2);
+      expect(dExits.reduce((sum, e) => sum + e.netUsd, 0)).toBeCloseTo(8993.52, 2);
+
+      const mExits = computeExitReasons(dualSma.trades);
+      expect(mExits).toHaveLength(5);
+      expect(mExits.map((e) => e.reason)).toContain('SeamFlatten');
 
       const noneRes = previewStopTarget(donchian.trades, null, null);
       expect(noneRes.bias).toBe('none');
@@ -524,32 +599,40 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       });
 
       const dKelly = resolveSizing(donchian.passport!, { kind: 'kelly' })!;
-      expect(dKelly.riskFraction).toBeCloseTo(0.1038, 3);
-      expect(dKelly.requestedNotional).toBeCloseTo(8.34, 1);
+      expect(dKelly.riskFraction).toBeCloseTo(0.4017, 3);
+      expect(dKelly.requestedNotional).toBeCloseTo(7.16, 1);
       expect(dKelly.appliedNotional).toBe(1.0);
       expect(dKelly.capped).toBe(true);
 
       const dHalf = resolveSizing(donchian.passport!, { kind: 'half_kelly' })!;
-      expect(dHalf.requestedNotional).toBeCloseTo(4.17, 1);
+      expect(dHalf.requestedNotional).toBeCloseTo(3.58, 1);
       expect(dHalf.appliedNotional).toBe(1.0);
       expect(dHalf.capped).toBe(true);
 
       const cKelly = resolveSizing(connors.passport!, { kind: 'kelly' })!;
-      expect(cKelly.riskFraction).toBeCloseTo(0.1501, 3);
-      expect(cKelly.requestedNotional).toBeCloseTo(7.2, 1);
+      expect(cKelly.riskFraction).toBeCloseTo(0.0981, 3);
+      expect(cKelly.requestedNotional).toBeCloseTo(2.43, 1);
       expect(cKelly.appliedNotional).toBe(1.0);
       expect(cKelly.capped).toBe(true);
 
+      // Donchian Tier 1 edge 95% CI [+0.31%, +4.99%] excludes zero -> capacity established
       const dCap = computeCapacity(computeCostWaterfall(donchian.trades)!, donchian.trades, 0.1);
-      expect(dCap.established).toBe(false);
-      expect(dCap.edgeCiPct![0]).toBeLessThan(0);
-      expect(dCap.edgeCiPct![1]).toBeGreaterThan(0);
+      expect(dCap.established).toBe(true);
+      expect(dCap.edgeCiPct![0]).toBeGreaterThan(0);
+      expect(dCap.edgeCiPct![1]).toBeGreaterThan(dCap.edgeCiPct![0]);
       expect(dCap.maxDollarUsd).toBeCloseTo((4 / 9) * dCap.breakevenUsd!, 4);
 
-      expect(computeMeanCurveMaxDdPct(donchian.chartData)).toBeCloseTo(0.9816, 3);
-      expect(computeMeanCurveMaxDdPct(connors.chartData)).toBeCloseTo(2.4566, 3);
-      expect(computeMedianTradeNotionalUsd(donchian.trades)).toBeCloseTo(9828.64, 1);
-      expect(computeMedianTradeNotionalUsd(connors.trades)).toBeCloseTo(9758.49, 1);
+      // Connors Tier 1 edge 95% CI [-0.52%, +1.03%] includes zero -> capacity unestablished
+      const cCap = computeCapacity(computeCostWaterfall(connors.trades)!, connors.trades, 0.1);
+      expect(cCap.established).toBe(false);
+      expect(cCap.edgeCiPct![0]).toBeLessThan(0);
+      expect(cCap.edgeCiPct![1]).toBeGreaterThan(0);
+      expect(cCap.maxDollarUsd).toBeCloseTo((4 / 9) * cCap.breakevenUsd!, 4);
+
+      expect(computeMeanCurveMaxDdPct(donchian.chartData)).toBeCloseTo(2.1131, 3);
+      expect(computeMeanCurveMaxDdPct(connors.chartData)).toBeCloseTo(1.7268, 3);
+      expect(computeMedianTradeNotionalUsd(donchian.trades)).toBeCloseTo(9894.14, 1);
+      expect(computeMedianTradeNotionalUsd(connors.trades)).toBeCloseTo(9757.08, 1);
     });
   });
 
@@ -563,7 +646,7 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
         mean: donchian.passport!.backtest_avg_return,
         std: donchian.passport!.backtest_return_std,
       });
-      expect(dCusum).toHaveLength(103);
+      expect(dCusum).toHaveLength(34);
       expect(dCusum[0].i).toBe(1);
 
       // Synthetic upward alarm resets sPos on next step
@@ -582,8 +665,8 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       expect(cSprt).not.toBeNull();
       expect(cSprt!.upperA).toBeCloseTo(2.8904, 3);
       expect(cSprt!.lowerB).toBeCloseTo(-2.2513, 3);
-      expect(cSprt!.points).toHaveLength(104);
-      expect(cSprt!.points[cSprt!.points.length - 1].llr).toBeCloseTo(-1.1165, 2);
+      expect(cSprt!.points).toHaveLength(91);
+      expect(cSprt!.points[cSprt!.points.length - 1].llr).toBeCloseTo(-0.2837, 2);
       expect(cSprt!.points[cSprt!.points.length - 1].state).toBe('continue');
 
       // Invalid p1 >= p0 rejected
@@ -599,8 +682,9 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       expect(frames[0].tradesClosed).toBe(0);
       expect(frames[0].cusum).toBeNull();
       expect(frames[0].sprtLlr).toBe(0);
-      expect(frames[frames.length - 1].tradesClosed).toBe(103);
-      expect(frames[frames.length - 1].sprtLlr).toBeCloseTo(-0.5082, 2);
+      expect(frames[frames.length - 1].tradesClosed).toBe(34);
+      expect(frames[frames.length - 1].sprtLlr).toBeCloseTo(-3.2561, 2);
+      expect(frames[frames.length - 1].sprtState).toBe('healthy');
       // Verify monotonic closed trade count (strictly causal)
       for (let i = 1; i < frames.length; i++) {
         expect(frames[i].tradesClosed).toBeGreaterThanOrEqual(frames[i - 1].tradesClosed);
@@ -686,9 +770,33 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       ]);
       expect(packet.metric_deltas[1].delta_ci95).toBeNull();
 
-      // Gate flips: exactly ev_sensitivity flips pass -> fail
+      // Gate flips: 5 evidence checks pass on Donchian Tier 1 and fail on Connors Tier 1
       const flipped = packet.gate_flips.filter((g) => g.direction !== 'unchanged');
       expect(flipped).toEqual([
+        {
+          gate_name: 'ev_psr',
+          baseline_passed: true,
+          candidate_passed: false,
+          direction: 'flipped_fail',
+        },
+        {
+          gate_name: 'ev_dsr',
+          baseline_passed: true,
+          candidate_passed: false,
+          direction: 'flipped_fail',
+        },
+        {
+          gate_name: 'ev_ci',
+          baseline_passed: true,
+          candidate_passed: false,
+          direction: 'flipped_fail',
+        },
+        {
+          gate_name: 'ev_mintrl',
+          baseline_passed: true,
+          candidate_passed: false,
+          direction: 'flipped_fail',
+        },
         {
           gate_name: 'ev_sensitivity',
           baseline_passed: true,
@@ -812,17 +920,28 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       expect(p3).toContain('pre-2020-split');
 
       const dGrid = diagnoseGrid(donchian.sensitivityGrid!);
-      const dDsr = buildDsrCurve(donchian.passport!, 37);
+      const dDsr = buildDsrCurve(donchian.passport!, donchian.receiptStrategy!.dsr_trials);
       const p4 = renderChapter4Narrative(donchian, dGrid, dDsr);
       expect(p4).toContain('Bailey & López de Prado (2014)');
-      expect(p4).toContain('exit_band_atr');
+      expect(p4).toContain('variation on both axes without a fragile parameter flag');
       expect(p4).toContain('Not evaluated');
       expect(p4).toContain(V8_RELABELS.pairwiseComparison);
 
+      const mGrid = diagnoseGrid(dualSma.sensitivityGrid!);
+      const mDsr = buildDsrCurve(dualSma.passport!, dualSma.receiptStrategy!.dsr_trials);
+      const p4DualSma = renderChapter4Narrative(dualSma, mGrid, mDsr);
+      expect(p4DualSma).toContain('exit_spread_pct');
+
       const dWf = computeCostWaterfall(donchian.trades)!;
-      const dFunnel = computeSetupFunnel(donchian.setupAttribution, 681, 6, 2, 103);
+      const dFunnel = computeSetupFunnel(
+        donchian.setupAttribution,
+        donchian.setupAttributionTotal,
+        6,
+        2,
+        donchian.trades.length,
+      );
       const p5 = renderChapter5Narrative(donchian, dWf, dFunnel);
-      expect(p5).toContain('$1,814.57');
+      expect(p5).toContain('$9,183.24');
       expect(p5).toContain('Linear Ex-Post Preview — requires re-backtest');
 
       const dCap = computeCapacity(dWf, donchian.trades, 0.1);
@@ -830,8 +949,15 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       const dSizing = resolveSizing(donchian.passport!, { kind: 'kelly' });
       const p6 = renderChapter6Narrative(donchian, dPt, dCap, dSizing);
       expect(renderCapitalWhatIfNarrative).toBe(renderChapter6Narrative);
-      expect(p6).toContain('Capacity not established');
+      expect(p6).toContain('Point-estimate capacity');
       expect(p6).toContain('Measured');
+
+      const cWf = computeCostWaterfall(connors.trades)!;
+      const cCap = computeCapacity(cWf, connors.trades, 0.1);
+      const cPt = scaleCapital(cWf, computeTotalTradeNotionalUsd(connors.trades), 100_000, 0.1);
+      const cSizing = resolveSizing(connors.passport!, { kind: 'kelly' });
+      const p6Connors = renderChapter6Narrative(connors, cPt, cCap, cSizing);
+      expect(p6Connors).toContain('Capacity not established');
 
       const dCusum = computeCusum(donchian.trades, {
         mean: donchian.passport!.backtest_avg_return,
@@ -873,16 +999,29 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
 
       const single = await fetchAB413Bundle('ref_trend_donchian_55_20');
       expect(single.matrix12?.total_cells).toBe(12);
-      expect(single.setupAttributionTotal).toBe(681);
+      expect(single.matrix12?.insufficient_sample_count).toBe(11);
+      expect(single.setupAttributionTotal).toBe(59);
+      expect(single.holdoutReplay?.bars).toHaveLength(316);
+      expect(single.holdoutReplay?.trades).toHaveLength(8);
 
       const all = await fetchAllAB413Bundles();
-      expect(all).toHaveLength(2);
+      expect(all).toHaveLength(3);
       expect(all.map((b) => b.summary.strategy_id)).toEqual([
         'ref_trend_donchian_55_20',
         'ref_mr_connors_rsi2',
+        'ref_mom_dual_sma_50_200',
       ]);
-      expect(all[1].setupAttributionTotal).toBe(636);
-      expect(all[1].matrix12?.insufficient_sample_count).toBe(12);
+      expect(all[1].setupAttributionTotal).toBe(178);
+      expect(all[1].matrix12?.insufficient_sample_count).toBe(10);
+      expect(all[2].summary.strategy_name).toBe(
+        'Reference Momentum Dual SMA 50/200 (Long-Only)',
+      );
+      expect(all[2].trades).toHaveLength(38);
+      expect(all[2].setupAttributionTotal).toBe(71);
+      expect(all[2].matrix12?.total_cells).toBe(12);
+      expect(all[2].matrix12?.insufficient_sample_count).toBe(12);
+      expect(all[2].holdoutReplay?.bars).toHaveLength(316);
+      expect(all[2].holdoutReplay?.trades).toHaveLength(7);
     });
 
     it('fetches 12cell-matrix and setupAttributionTotal in fetchLiveEquityReportBundle', async () => {
@@ -902,8 +1041,8 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
             return new Response(
               JSON.stringify({
                 job_id: donchian.summary.job_id,
-                total_available: 681,
-                returned_count: 500,
+                total_available: 59,
+                returned_count: 59,
                 entries: donchian.setupAttribution,
               }),
               {
@@ -931,8 +1070,8 @@ describe('equityReportAnalytics (real AB-413 payloads)', () => {
       );
       expect(liveBundle.dataSource).toBe('live');
       expect(liveBundle.matrix12?.total_cells).toBe(12);
-      expect(liveBundle.setupAttributionTotal).toBe(681);
-      expect(liveBundle.setupAttribution).toHaveLength(500);
+      expect(liveBundle.setupAttributionTotal).toBe(59);
+      expect(liveBundle.setupAttribution).toHaveLength(59);
     });
   });
 });

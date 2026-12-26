@@ -41,6 +41,7 @@ export interface Surface3DCanvasProps {
   seBracket?: number | null;
   headlineSharpe?: number | null;
   force3D?: boolean;
+  zAxisLabel?: string;
 }
 
 interface ProjectedDot {
@@ -91,6 +92,7 @@ export function Surface3DCanvas({
   seBracket = null,
   headlineSharpe = null,
   force3D = false,
+  zAxisLabel = 'CPCV Sharpe',
 }: Surface3DCanvasProps) {
   const paramX = grid.param_names[0] ?? 'param_x';
   const paramY = grid.param_names[1] ?? 'param_y';
@@ -407,7 +409,7 @@ export function Surface3DCanvas({
     ctx.textBaseline = 'bottom';
     ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
     ctx.fillStyle = textColor;
-    ctx.fillText('CPCV Sharpe', zAxisTop.sx + (zAxisTop.sx < cx ? -6 : 6), zAxisTop.sy - 6);
+    ctx.fillText(zAxisLabel, zAxisTop.sx + (zAxisTop.sx < cx ? -6 : 6), zAxisTop.sy - 6);
     ctx.restore();
 
     // Build 8x8 bilinear subdivided quads per cell
@@ -627,6 +629,7 @@ export function Surface3DCanvas({
     pitch,
     showTable,
     yaw,
+    zAxisLabel,
     zoom,
   ]);
 
@@ -951,7 +954,7 @@ export function Surface3DCanvas({
                       ),
                   ]}
                   label={{
-                    value: 'CPCV Sharpe (annualized)',
+                    value: zAxisLabel === 'CPCV Sharpe' ? 'CPCV Sharpe (annualized)' : zAxisLabel,
                     angle: -90,
                     position: 'insideLeft',
                     offset: -4,
@@ -984,7 +987,7 @@ export function Surface3DCanvas({
                       ?.trades;
                     return [
                       `${typeof value === 'number' ? value.toFixed(3) : '—'} (${trades ?? '—'} trades)`,
-                      'CPCV Sharpe',
+                      zAxisLabel,
                     ];
                   }}
                   labelFormatter={(label) => `${activeAxisName} = ${String(label)}`}
@@ -1016,7 +1019,7 @@ export function Surface3DCanvas({
               data-testid="surface-3d-canvas"
               tabIndex={0}
               role="application"
-              aria-label={`3D CPCV Sharpe sensitivity surface for ${paramX} and ${paramY}. Drag or use arrow keys to rotate, plus or minus to zoom, R to reset.`}
+              aria-label={`3D ${zAxisLabel} sensitivity surface for ${paramX} and ${paramY}. Drag or use arrow keys to rotate, plus or minus to zoom, R to reset.`}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -1034,7 +1037,7 @@ export function Surface3DCanvas({
                   {formatAxisTick(inspectedDot.yVal)}
                 </div>
                 <div className="font-medium">
-                  Sharpe {fmtNum(inspectedDot.sharpe, 3)} ·{' '}
+                  {zAxisLabel} {fmtNum(inspectedDot.sharpe, 3)} ·{' '}
                   {inspectedDot.trades != null ? `${inspectedDot.trades} trades` : '—'}
                 </div>
               </div>
@@ -1067,7 +1070,7 @@ export function Surface3DCanvas({
                 {paramY}={formatAxisTick(inspectedDot.yVal)}
               </span>
               <span className="font-medium">
-                CPCV Sharpe = {fmtNum(inspectedDot.sharpe, 3)}
+                {zAxisLabel} = {fmtNum(inspectedDot.sharpe, 3)}
               </span>
               <span className="text-text-2">Trades = {inspectedDot.trades ?? '—'}</span>
               {inspectedDot.isCenter && <StatusWord tone="muted">Center</StatusWord>}
@@ -1083,7 +1086,7 @@ export function Surface3DCanvas({
       {/* Viridis Color Bar Legend + ±1 SE Noise Bracket */}
       <div className="pt-1 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-2 tabular-nums">
-          <span>Viridis scale (CPCV Sharpe)</span>
+          <span>Viridis scale ({zAxisLabel})</span>
           <span>
             Range {diagnostics.min.toFixed(3)} to {diagnostics.max.toFixed(3)} (span Δ{' '}
             {surfaceSpan.toFixed(3)})

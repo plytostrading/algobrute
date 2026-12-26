@@ -9,7 +9,12 @@
  *   - Never double-counts `entry_fees_usd + exit_fees_usd` on top of Tier 0–2.
  */
 
-import type { CPCVChartData, Regime } from '@/types/api';
+import type {
+  CPCVChartData,
+  EquityCurvePoint,
+  MarketPricePoint,
+  Regime,
+} from '@/types/api';
 import type {
   BotImpactSummary,
   DeltaPacket,
@@ -18,6 +23,7 @@ import type {
   GateCheckRow,
   GateFlip,
   MetricDelta,
+  ReportChapterId,
   SensitivityGridData,
   SetupAttributionEntry,
   StrategyPassportSnapshot,
@@ -2205,7 +2211,7 @@ export function buildFixturePeerPacket(
 
 /**
  * RFC 4180 CSV cell encoder with spreadsheet formula-injection neutralization
- * (prefixes string cells starting with `=`, `+`, `-`, or `@` with a single quote `'`).
+ * (prefixes string cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with `'`).
  */
 export function escapeCsvCell(
   value: string | number | boolean | null | undefined,
@@ -2218,7 +2224,7 @@ export function escapeCsvCell(
     return value ? 'true' : 'false';
   }
   let text = value;
-  if (/^[=+\-@]/.test(text)) {
+  if (/^[=+\-@\t\r]/.test(text)) {
     text = `'${text}`;
   }
   if (/[",\r\n]/.test(text)) {
@@ -2416,3 +2422,2892 @@ export function serializeHandoff(
     content: md,
   };
 }
+
+// ===========================================================================
+// v10 Core Analytics Expansion (Risk Scorecard, Distributions, Crashes,
+// Forward Climate Mix, Rolling Drift & PSI, Edge Decay Brake, Stationary
+// Block Bootstrap 3Y, Violins, Shock Breakpoint, Cushion Grid, Frontier,
+// Trade CSV, Glossary, Watercolor Avatars)
+// ===========================================================================
+
+const INV_SQRT_2PI = 1 / Math.sqrt(2 * Math.PI);
+
+export type CurvePointInput = MarketPricePoint | EquityCurvePoint | DatedValue;
+
+function extractCurveLevel(pt: CurvePointInput): number {
+  if ('close' in pt) return pt.close;
+  if ('equity' in pt) return pt.equity;
+  return pt.value;
+}
+
+function extractNumericReturns(input: readonly DatedValue[] | readonly number[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const item = input[i];
+    const v = typeof item === 'number' ? item : item.value;
+    if (Number.isFinite(v)) out.push(v);
+  }
+  return out;
+}
+
+function buildEquityStatsFromReturns(rets: readonly number[]): {
+  totalReturnPct: number | null;
+  cagrPct: number | null;
+  maxDdPct: number | null;
+  maxRecoveryDays: number | null;
+  longestUnderwaterDays: number;
+} {
+  if (rets.length === 0) {
+    return {
+      totalReturnPct: null,
+      cagrPct: null,
+      maxDdPct: null,
+      maxRecoveryDays: null,
+      longestUnderwaterDays: 0,
+    };
+  }
+
+  let eq = 1.0;
+  let peak = 1.0;
+  let maxDd = 0;
+  let currentUnderwater = 0;
+  let maxCompletedRecovery = 0;
+  let hasCompletedRecovery = false;
+  let longestUnderwaterDays = 0;
+
+  for (let i = 0; i < rets.length; i++) {
+    const r = rets[i];
+    if (!Number.isFinite(r)) continue;
+    eq = Math.max(1e-12, eq * (1 + r));
+    if (eq >= peak - 1e-12) {
+      if (currentUnderwater > 0) {
+        hasCompletedRecovery = true;
+        if (currentUnderwater > maxCompletedRecovery) {
+          maxCompletedRecovery = currentUnderwater;
+        }
+      }
+      peak = Math.max(peak, eq);
+      currentUnderwater = 0;
+    } else {
+      currentUnderwater += 1;
+      if (currentUnderwater > longestUnderwaterDays) {
+        longestUnderwaterDays = currentUnderwater;
+      }
+      const dd = (peak - eq) / peak;
+      if (dd > maxDd) maxDd = dd;
+    }
+  }
+
+  const totalReturnPct = (eq - 1) * 100;
+  const cagrPct = eq > 0 ? (Math.pow(eq, 252 / rets.length) - 1) * 100 : null;
+  const maxDdPct = maxDd * 100;
+  const maxRecoveryDays =
+    maxDd === 0 ? 0 : hasCompletedRecovery ? maxCompletedRecovery : null;
+
+  return {
+    totalReturnPct,
+    cagrPct,
+    maxDdPct,
+    maxRecoveryDays,
+    longestUnderwaterDays,
+  };
+}
+
+function silvermanKde(
+  sortedFinite: readonly number[],
+  opts?: { kdePoints?: number; bandwidth?: number },
+): { kde: { x: number; y: number }[]; bandwidth: number } {
+  const n = sortedFinite.length;
+  if (n < 2) return { kde: [], bandwidth: 0 };
+
+  const minVal = sortedFinite[0];
+  const maxVal = sortedFinite[n - 1];
+  const range = maxVal - minVal;
+  if (range <= 0) return { kde: [], bandwidth: 0 };
+
+  const std = sampleStd(sortedFinite) ?? 0;
+  const q25 = quantileSorted(sortedFinite, 0.25);
+  const q75 = quantileSorted(sortedFinite, 0.75);
+  const iqr = q75 - q25;
+  const robustScale = iqr > 0 ? Math.min(std, iqr / 1.34) : std;
+  const h =
+    opts?.bandwidth != null && Number.isFinite(opts.bandwidth) && opts.bandwidth > 0
+      ? opts.bandwidth
+      : robustScale > 0
+        ? 0.9 * robustScale * Math.pow(n, -0.2)
+        : range / 10;
+
+  if (!Number.isFinite(h) || h <= 0) return { kde: [], bandwidth: 0 };
+
+  const count = Math.max(16, Math.min(256, Math.round(opts?.kdePoints ?? 80)));
+  const lo = minVal - 0.5 * h;
+  const hi = maxVal + 0.5 * h;
+  const step = (hi - lo) / (count - 1);
+  const scale = INV_SQRT_2PI / (n * h);
+
+  const kde: { x: number; y: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = lo + i * step;
+    let sum = 0;
+    for (let j = 0; j < n; j++) {
+      const z = (x - sortedFinite[j]) / h;
+      sum += Math.exp(-0.5 * z * z);
+    }
+    kde.push({ x, y: sum * scale });
+  }
+  return { kde, bandwidth: h };
+}
+
+// ---------------------------------------------------------------------------
+// 1. Full Risk Scorecard
+// ---------------------------------------------------------------------------
+
+export interface FullRiskScorecard {
+  sharpe: number | null;
+  sortino: number | null;
+  calmar: number | null;
+  omega: number | null;
+  profitFactor: number | null;
+  expectancyPct: number | null;
+  payoffRatio: number | null;
+  winRate: number | null;
+  /** Annualized OLS alpha vs. underlying market curve (decimal, e.g. 0.02 = +2%/yr). */
+  alpha: number | null;
+  /** Annualized OLS alpha in percentage points (alpha * 100). */
+  alphaPct: number | null;
+  beta: number | null;
+  rSquared: number | null;
+  maxLossStreak: number;
+  cagrPct: number | null;
+  maxDdPct: number | null;
+  maxRecoveryDays: number | null;
+  longestUnderwaterDays: number;
+  annVolPct: number | null;
+  totalReturnPct: number | null;
+  avgWinPct: number | null;
+  avgLossPct: number | null;
+  nDays: number;
+  nTrades: number;
+  nAlignedMarketDays: number;
+}
+
+export function computeFullRiskScorecard(
+  dailyRets: readonly DatedValue[],
+  marketCurve: readonly CurvePointInput[] | null | undefined,
+  trades: readonly EquityTradeRecord[],
+): FullRiskScorecard {
+  const validDaily = dailyRets.filter((d) => Number.isFinite(d.value));
+  const retVals = validDaily.map((d) => d.value);
+  const nDays = retVals.length;
+
+  const meanDaily = sampleMean(retVals);
+  const stdDaily = sampleStd(retVals);
+  const sharpe = annualizedSharpe(retVals);
+  const annVolPct = stdDaily != null && stdDaily > 0 ? stdDaily * SQRT_252 * 100 : null;
+
+  // Sortino (threshold = 0, semi-deviation over all n observations)
+  let sortino: number | null = null;
+  if (nDays >= 2 && meanDaily != null) {
+    let downSq = 0;
+    for (let i = 0; i < nDays; i++) {
+      if (retVals[i] < 0) downSq += retVals[i] * retVals[i];
+    }
+    const downDev = Math.sqrt(downSq / nDays);
+    if (downDev > 0) {
+      sortino = (meanDaily / downDev) * SQRT_252;
+    }
+  }
+
+  // Omega (threshold = 0)
+  let omega: number | null = null;
+  if (nDays >= 1) {
+    let gains = 0;
+    let losses = 0;
+    for (let i = 0; i < nDays; i++) {
+      if (retVals[i] > 0) gains += retVals[i];
+      else if (retVals[i] < 0) losses += -retVals[i];
+    }
+    if (losses > 0) omega = gains / losses;
+  }
+
+  const eqStats = buildEquityStatsFromReturns(retVals);
+  const calmar =
+    eqStats.cagrPct != null && eqStats.maxDdPct != null && eqStats.maxDdPct > 0
+      ? eqStats.cagrPct / eqStats.maxDdPct
+      : null;
+
+  // Trade-level metrics
+  const closed = closedTradesByExit([...trades]);
+  const nTrades = closed.length;
+  let wins = 0;
+  let grossWinUsd = 0;
+  let grossLossUsd = 0;
+  let curLossStreak = 0;
+  let maxLossStreak = 0;
+  const winPcts: number[] = [];
+  const lossPcts: number[] = [];
+  const allPcts: number[] = [];
+
+  for (const t of closed) {
+    const pnl = t.realized_pnl ?? 0;
+    if (pnl > 0) {
+      wins += 1;
+      grossWinUsd += pnl;
+      curLossStreak = 0;
+    } else if (pnl < 0) {
+      grossLossUsd += Math.abs(pnl);
+      curLossStreak += 1;
+      if (curLossStreak > maxLossStreak) maxLossStreak = curLossStreak;
+    } else {
+      curLossStreak = 0;
+    }
+
+    if (t.realized_pnl_pct != null && Number.isFinite(t.realized_pnl_pct)) {
+      allPcts.push(t.realized_pnl_pct);
+      if (t.realized_pnl_pct > 0) winPcts.push(t.realized_pnl_pct);
+      else if (t.realized_pnl_pct < 0) lossPcts.push(t.realized_pnl_pct);
+    }
+  }
+
+  const winRate = nTrades > 0 ? wins / nTrades : null;
+  const profitFactor = nTrades > 0 && grossLossUsd > 0 ? grossWinUsd / grossLossUsd : null;
+  const avgWinPct = sampleMean(winPcts);
+  const avgLossPct = sampleMean(lossPcts);
+  const payoffRatio =
+    avgWinPct != null && avgLossPct != null && Math.abs(avgLossPct) > 0
+      ? avgWinPct / Math.abs(avgLossPct)
+      : null;
+  const expectancyPct = sampleMean(allPcts);
+
+  // OLS Alpha / Beta / R^2 vs. underlying market curve
+  let alpha: number | null = null;
+  let alphaPct: number | null = null;
+  let beta: number | null = null;
+  let rSquared: number | null = null;
+  let nAlignedMarketDays = 0;
+
+  if (marketCurve && marketCurve.length >= 2 && validDaily.length >= 2) {
+    const mktRetByDate = new Map<string, number>();
+    for (let i = 1; i < marketCurve.length; i++) {
+      const prev = extractCurveLevel(marketCurve[i - 1]);
+      const curr = extractCurveLevel(marketCurve[i]);
+      if (Number.isFinite(prev) && Number.isFinite(curr) && prev > 0) {
+        mktRetByDate.set(marketCurve[i].date, curr / prev - 1);
+      }
+    }
+
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const d of validDaily) {
+      const mr = mktRetByDate.get(d.date);
+      if (mr != null && Number.isFinite(mr)) {
+        xs.push(mr);
+        ys.push(d.value);
+      }
+    }
+    nAlignedMarketDays = xs.length;
+
+    if (nAlignedMarketDays >= 3) {
+      const mx = sampleMean(xs)!;
+      const my = sampleMean(ys)!;
+      let sxx = 0;
+      let syy = 0;
+      let sxy = 0;
+      for (let i = 0; i < nAlignedMarketDays; i++) {
+        const dx = xs[i] - mx;
+        const dy = ys[i] - my;
+        sxx += dx * dx;
+        syy += dy * dy;
+        sxy += dx * dy;
+      }
+      if (sxx > 1e-18) {
+        beta = sxy / sxx;
+        const alphaDaily = my - beta * mx;
+        alpha = alphaDaily * 252;
+        alphaPct = alpha * 100;
+        rSquared = syy > 1e-18 ? Math.min(1, Math.max(0, (sxy * sxy) / (sxx * syy))) : null;
+      }
+    }
+  }
+
+  return {
+    sharpe,
+    sortino,
+    calmar,
+    omega,
+    profitFactor,
+    expectancyPct,
+    payoffRatio,
+    winRate,
+    alpha,
+    alphaPct,
+    beta,
+    rSquared,
+    maxLossStreak,
+    cagrPct: eqStats.cagrPct,
+    maxDdPct: eqStats.maxDdPct,
+    maxRecoveryDays: eqStats.maxRecoveryDays,
+    longestUnderwaterDays: eqStats.longestUnderwaterDays,
+    annVolPct,
+    totalReturnPct: eqStats.totalReturnPct,
+    avgWinPct,
+    avgLossPct,
+    nDays,
+    nTrades,
+    nAlignedMarketDays,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 2. Return Histogram, Freedman–Diaconis / Sturges & Silverman KDE
+// ---------------------------------------------------------------------------
+
+export interface ReturnHistogramBin {
+  x0: number;
+  x1: number;
+  mid: number;
+  count: number;
+  density: number;
+  winCount: number;
+  lossCount: number;
+}
+
+export interface ReturnHistogramAndKdeResult {
+  bins: ReturnHistogramBin[];
+  kde: { x: number; y: number }[];
+  bandwidth: number;
+  binWidth: number;
+  ruleUsed: 'freedman_diaconis' | 'sturges' | 'single_value' | 'empty';
+  n: number;
+  mean: number | null;
+  std: number | null;
+  winsCount: number;
+  lossesCount: number;
+  winsMean: number | null;
+  lossesMean: number | null;
+  winsBins: { x0: number; x1: number; count: number }[];
+  lossesBins: { x0: number; x1: number; count: number }[];
+}
+
+export function computeReturnHistogramAndKde(
+  values: readonly number[],
+  opts?: { kdePoints?: number; minBins?: number; maxBins?: number; bandwidth?: number },
+): ReturnHistogramAndKdeResult {
+  const finite = values.filter((v) => Number.isFinite(v));
+  const n = finite.length;
+  if (n === 0) {
+    return {
+      bins: [],
+      kde: [],
+      bandwidth: 0,
+      binWidth: 0,
+      ruleUsed: 'empty',
+      n: 0,
+      mean: null,
+      std: null,
+      winsCount: 0,
+      lossesCount: 0,
+      winsMean: null,
+      lossesMean: null,
+      winsBins: [],
+      lossesBins: [],
+    };
+  }
+
+  const sorted = [...finite].sort((a, b) => a - b);
+  const minVal = sorted[0];
+  const maxVal = sorted[n - 1];
+  const range = maxVal - minVal;
+  const mean = sampleMean(sorted);
+  const std = sampleStd(sorted);
+
+  const wins = sorted.filter((v) => v > 0);
+  const losses = sorted.filter((v) => v <= 0);
+  const winsMean = sampleMean(wins);
+  const lossesMean = sampleMean(losses);
+
+  if (range <= 0) {
+    const bin: ReturnHistogramBin = {
+      x0: minVal - 0.5,
+      x1: maxVal + 0.5,
+      mid: minVal,
+      count: n,
+      density: n,
+      winCount: wins.length,
+      lossCount: losses.length,
+    };
+    return {
+      bins: [bin],
+      kde: [],
+      bandwidth: 0,
+      binWidth: 1,
+      ruleUsed: 'single_value',
+      n,
+      mean,
+      std: 0,
+      winsCount: wins.length,
+      lossesCount: losses.length,
+      winsMean,
+      lossesMean,
+      winsBins: wins.length > 0 ? [{ x0: bin.x0, x1: bin.x1, count: wins.length }] : [],
+      lossesBins: losses.length > 0 ? [{ x0: bin.x0, x1: bin.x1, count: losses.length }] : [],
+    };
+  }
+
+  const minBins = Math.max(1, Math.round(opts?.minBins ?? 5));
+  const maxBins = Math.max(minBins, Math.round(opts?.maxBins ?? 40));
+
+  const q25 = quantileSorted(sorted, 0.25);
+  const q75 = quantileSorted(sorted, 0.75);
+  const iqr = q75 - q25;
+  const fdWidth = iqr > 0 ? 2 * iqr * Math.pow(n, -1 / 3) : 0;
+
+  let ruleUsed: 'freedman_diaconis' | 'sturges';
+  let rawBins: number;
+  if (fdWidth > 0 && Number.isFinite(fdWidth)) {
+    ruleUsed = 'freedman_diaconis';
+    rawBins = Math.ceil(range / fdWidth);
+  } else {
+    ruleUsed = 'sturges';
+    rawBins = Math.ceil(Math.log2(n) + 1);
+  }
+
+  const numBins = Math.max(minBins, Math.min(maxBins, rawBins));
+  const binWidth = range / numBins;
+
+  const bins: ReturnHistogramBin[] = Array.from({ length: numBins }, (_, i) => {
+    const x0 = minVal + i * binWidth;
+    const x1 = i === numBins - 1 ? maxVal : minVal + (i + 1) * binWidth;
+    return {
+      x0,
+      x1,
+      mid: (x0 + x1) / 2,
+      count: 0,
+      density: 0,
+      winCount: 0,
+      lossCount: 0,
+    };
+  });
+
+  for (const v of sorted) {
+    const idx = Math.min(numBins - 1, Math.max(0, Math.floor((v - minVal) / binWidth)));
+    bins[idx].count += 1;
+    if (v > 0) bins[idx].winCount += 1;
+    else bins[idx].lossCount += 1;
+  }
+
+  for (const b of bins) {
+    b.density = b.count / (n * binWidth);
+  }
+
+  const { kde, bandwidth } = silvermanKde(sorted, {
+    kdePoints: opts?.kdePoints,
+    bandwidth: opts?.bandwidth,
+  });
+
+  return {
+    bins,
+    kde,
+    bandwidth,
+    binWidth,
+    ruleUsed,
+    n,
+    mean,
+    std,
+    winsCount: wins.length,
+    lossesCount: losses.length,
+    winsMean,
+    lossesMean,
+    winsBins: bins.map((b) => ({ x0: b.x0, x1: b.x1, count: b.winCount })),
+    lossesBins: bins.map((b) => ({ x0: b.x0, x1: b.x1, count: b.lossCount })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3. Normal Q-Q Plot (Acklam Rational Approx)
+// ---------------------------------------------------------------------------
+
+export interface NormalQQPoint {
+  prob: number;
+  theoretical: number;
+  sampleStandardized: number;
+  sampleRaw: number;
+}
+
+export interface NormalQQResult {
+  points: NormalQQPoint[];
+  slope: number | null;
+  intercept: number | null;
+  rawSlope: number | null;
+  rawIntercept: number | null;
+  rSquared: number | null;
+  n: number;
+}
+
+export function computeNormalQQ(values: readonly number[]): NormalQQResult {
+  const finite = values.filter((v) => Number.isFinite(v));
+  const n = finite.length;
+  if (n < 2) {
+    return {
+      points: [],
+      slope: null,
+      intercept: null,
+      rawSlope: null,
+      rawIntercept: null,
+      rSquared: null,
+      n,
+    };
+  }
+
+  const sorted = [...finite].sort((a, b) => a - b);
+  const mean = sampleMean(sorted)!;
+  const std = sampleStd(sorted);
+  if (std == null || std <= 0) {
+    return {
+      points: [],
+      slope: null,
+      intercept: null,
+      rawSlope: null,
+      rawIntercept: null,
+      rSquared: null,
+      n,
+    };
+  }
+
+  const points: NormalQQPoint[] = [];
+  const stdSorted: number[] = [];
+  for (let i = 0; i < n; i++) {
+    // Blom plotting positions: symmetric p_i + p_{n-1-i} = 1
+    const prob = (i + 1 - 0.375) / (n + 0.25);
+    const theoretical = normInv(prob);
+    const sampleStandardized = (sorted[i] - mean) / std;
+    stdSorted.push(sampleStandardized);
+    if (theoretical != null) {
+      points.push({
+        prob,
+        theoretical,
+        sampleStandardized,
+        sampleRaw: sorted[i],
+      });
+    }
+  }
+
+  const z25 = normInv(0.25)!;
+  const z75 = normInv(0.75)!;
+  const y25 = quantileSorted(stdSorted, 0.25);
+  const y75 = quantileSorted(stdSorted, 0.75);
+  const slope = (y75 - y25) / (z75 - z25);
+  const intercept = y25 - slope * z25;
+  const rawSlope = slope * std;
+  const rawIntercept = mean + intercept * std;
+
+  // Pearson R^2 between theoretical and standardized sample quantiles
+  const mx = sampleMean(points.map((p) => p.theoretical))!;
+  const my = sampleMean(points.map((p) => p.sampleStandardized))!;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (const p of points) {
+    const dx = p.theoretical - mx;
+    const dy = p.sampleStandardized - my;
+    sxx += dx * dx;
+    syy += dy * dy;
+    sxy += dx * dy;
+  }
+  const rSquared =
+    sxx > 1e-18 && syy > 1e-18
+      ? Math.min(1, Math.max(0, (sxy * sxy) / (sxx * syy)))
+      : null;
+
+  return {
+    points,
+    slope,
+    intercept,
+    rawSlope,
+    rawIntercept,
+    rSquared,
+    n,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 4. Tail Ribbon (VaR / CVaR, Higher Moments, MFE / MAE)
+// ---------------------------------------------------------------------------
+
+export interface TailRibbonStats {
+  var95Pct: number | null;
+  var99Pct: number | null;
+  cvar95Pct: number | null;
+  cvar99Pct: number | null;
+  skewness: number | null;
+  excessKurtosis: number | null;
+  iqrPct: number | null;
+  tailRatio: number | null;
+  p95WinnerPct: number | null;
+  avgMfePct: number | null;
+  avgMaePct: number | null;
+  nDays: number;
+  nTrades: number;
+  nMfe: number;
+  nMae: number;
+}
+
+export function computeTailRibbon(
+  dailyRets: readonly DatedValue[] | readonly number[],
+  trades: readonly EquityTradeRecord[],
+): TailRibbonStats {
+  const rets = extractNumericReturns(dailyRets);
+  const nDays = rets.length;
+  const sorted = [...rets].sort((a, b) => a - b);
+
+  let var95Pct: number | null = null;
+  let var99Pct: number | null = null;
+  let cvar95Pct: number | null = null;
+  let cvar99Pct: number | null = null;
+  let iqrPct: number | null = null;
+  let tailRatio: number | null = null;
+
+  if (nDays >= 2) {
+    const q01 = quantileSorted(sorted, 0.01);
+    const q05 = quantileSorted(sorted, 0.05);
+    const q25 = quantileSorted(sorted, 0.25);
+    const q75 = quantileSorted(sorted, 0.75);
+    const q95 = quantileSorted(sorted, 0.95);
+
+    var95Pct = q05 * 100;
+    var99Pct = q01 * 100;
+
+    const tail95 = sorted.filter((v) => v <= q05);
+    const tail99 = sorted.filter((v) => v <= q01);
+    cvar95Pct = tail95.length > 0 ? sampleMean(tail95)! * 100 : var95Pct;
+    cvar99Pct = tail99.length > 0 ? sampleMean(tail99)! * 100 : var99Pct;
+
+    iqrPct = (q75 - q25) * 100;
+    tailRatio = Math.abs(q05) > 1e-12 ? Math.abs(q95) / Math.abs(q05) : null;
+  }
+
+  let skewness: number | null = null;
+  let excessKurtosis: number | null = null;
+  const mean = sampleMean(rets);
+  const std = sampleStd(rets);
+  if (mean != null && std != null && std > 0) {
+    if (nDays >= 3) {
+      let m3 = 0;
+      for (let i = 0; i < nDays; i++) {
+        const z = (rets[i] - mean) / std;
+        m3 += z * z * z;
+      }
+      skewness = (nDays / ((nDays - 1) * (nDays - 2))) * m3;
+    }
+    if (nDays >= 4) {
+      let m4 = 0;
+      for (let i = 0; i < nDays; i++) {
+        const z = (rets[i] - mean) / std;
+        m4 += z * z * z * z;
+      }
+      const term1 =
+        ((nDays * (nDays + 1)) / ((nDays - 1) * (nDays - 2) * (nDays - 3))) * m4;
+      const term2 =
+        (3 * (nDays - 1) * (nDays - 1)) / ((nDays - 2) * (nDays - 3));
+      excessKurtosis = term1 - term2;
+    }
+  }
+
+  const closed = closedTradesByExit([...trades]);
+  const winningPcts = closed
+    .map((t) => t.realized_pnl_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+  const p95WinnerPct =
+    winningPcts.length > 0 ? quantileSorted(winningPcts, 0.95) : null;
+
+  const mfes = closed
+    .map((t) => t.mfe_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  const maes = closed
+    .map((t) => t.mae_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+
+  return {
+    var95Pct,
+    var99Pct,
+    cvar95Pct,
+    cvar99Pct,
+    skewness,
+    excessKurtosis,
+    iqrPct,
+    tailRatio,
+    p95WinnerPct,
+    avgMfePct: sampleMean(mfes),
+    avgMaePct: sampleMean(maes),
+    nDays,
+    nTrades: closed.length,
+    nMfe: mfes.length,
+    nMae: maes.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5. Historical Crash Episode Slices (2020 COVID, 2022 Rate Bear, 2025 Tariff)
+// ---------------------------------------------------------------------------
+
+export interface CrashEpisodeSpec {
+  id: 'covid_2020' | 'rate_bear_2022' | 'tariff_2025';
+  label: string;
+  startDate: string;
+  endDate: string;
+}
+
+export const CRASH_EPISODES: readonly CrashEpisodeSpec[] = [
+  {
+    id: 'covid_2020',
+    label: '2020 COVID Crash',
+    startDate: '2020-02-19',
+    endDate: '2020-03-23',
+  },
+  {
+    id: 'rate_bear_2022',
+    label: '2022 Rate Bear',
+    startDate: '2022-01-03',
+    endDate: '2022-10-14',
+  },
+  {
+    id: 'tariff_2025',
+    label: '2025 Tariff Shock',
+    startDate: '2025-02-19',
+    endDate: '2025-04-21',
+  },
+] as const;
+
+export interface CrashEpisodeSlice {
+  id: CrashEpisodeSpec['id'];
+  label: string;
+  startDate: string;
+  endDate: string;
+  inCoverage: boolean;
+  nSessions: number;
+  strategyCurve: DatedValue[];
+  benchmarkCurve: DatedValue[];
+  episodeReturnPct: number | null;
+  benchmarkReturnPct: number | null;
+  excessReturnPct: number | null;
+  episodeMaxDdPct: number | null;
+  benchmarkMaxDdPct: number | null;
+  recoveryDays: number | null;
+  tradesActive: number;
+  pctSessionsFlatInCash: number | null;
+  note: string;
+}
+
+function computeCurveWindowDdAndRecovery(curve: readonly DatedValue[]): {
+  maxDdPct: number | null;
+  recoveryDays: number | null;
+} {
+  if (curve.length < 2) return { maxDdPct: null, recoveryDays: null };
+
+  let peak = curve[0].value;
+  let peakIdx = 0;
+  let maxDd = 0;
+  let worstPeakIdx = 0;
+  let worstPeakVal = peak;
+  let worstTroughIdx = 0;
+
+  for (let i = 1; i < curve.length; i++) {
+    const v = curve[i].value;
+    if (v > peak) {
+      peak = v;
+      peakIdx = i;
+    } else if (peak > 0) {
+      const dd = (peak - v) / peak;
+      if (dd > maxDd) {
+        maxDd = dd;
+        worstPeakIdx = peakIdx;
+        worstPeakVal = peak;
+        worstTroughIdx = i;
+      }
+    }
+  }
+
+  if (maxDd === 0) {
+    return { maxDdPct: 0, recoveryDays: 0 };
+  }
+
+  let recoveryDays: number | null = null;
+  for (let i = worstTroughIdx + 1; i < curve.length; i++) {
+    if (curve[i].value >= worstPeakVal - 1e-12) {
+      recoveryDays = i - worstPeakIdx;
+      break;
+    }
+  }
+
+  return { maxDdPct: maxDd * 100, recoveryDays };
+}
+
+export function computeCrashEpisodeSlices(
+  meanCurve: readonly EquityCurvePoint[] | null | undefined,
+  marketCurve: readonly MarketPricePoint[] | null | undefined,
+  trades: readonly EquityTradeRecord[],
+): CrashEpisodeSlice[] {
+  const stratPts = (meanCurve ?? []).filter(
+    (p) => Number.isFinite(p.equity) && p.equity > 0,
+  );
+  const mktPts = (marketCurve ?? []).filter(
+    (p) => Number.isFinite(p.close) && p.close > 0,
+  );
+
+  const note =
+    'Episode paths are sliced from the CPCV OOS daily series (re-indexed to 1.0 at episode start); % sessions flat in cash is inferred from active trade [entry_date, exit_date] spans when daily exposure arrays are absent.';
+
+  return CRASH_EPISODES.map((ep) => {
+    const sSlice = stratPts.filter(
+      (p) => p.date >= ep.startDate && p.date <= ep.endDate,
+    );
+    const mSlice = mktPts.filter(
+      (p) => p.date >= ep.startDate && p.date <= ep.endDate,
+    );
+
+    const strategyCurve: DatedValue[] =
+      sSlice.length > 0
+        ? sSlice.map((p) => ({ date: p.date, value: p.equity / sSlice[0].equity }))
+        : [];
+    const benchmarkCurve: DatedValue[] =
+      mSlice.length > 0
+        ? mSlice.map((p) => ({ date: p.date, value: p.close / mSlice[0].close }))
+        : [];
+
+    const episodeReturnPct =
+      strategyCurve.length >= 2
+        ? (strategyCurve[strategyCurve.length - 1].value - 1) * 100
+        : null;
+    const benchmarkReturnPct =
+      benchmarkCurve.length >= 2
+        ? (benchmarkCurve[benchmarkCurve.length - 1].value - 1) * 100
+        : null;
+    const excessReturnPct =
+      episodeReturnPct != null && benchmarkReturnPct != null
+        ? episodeReturnPct - benchmarkReturnPct
+        : null;
+
+    const stratDd = computeCurveWindowDdAndRecovery(strategyCurve);
+    const benchDd = computeCurveWindowDdAndRecovery(benchmarkCurve);
+
+    const overlappingTrades = trades.filter(
+      (t) =>
+        t.entry_date <= ep.endDate &&
+        (t.exit_date == null || t.exit_date >= ep.startDate),
+    );
+
+    const sessionDates =
+      strategyCurve.length > 0
+        ? strategyCurve.map((p) => p.date)
+        : benchmarkCurve.map((p) => p.date);
+    const nSessions = sessionDates.length;
+
+    let pctSessionsFlatInCash: number | null = null;
+    if (nSessions > 0) {
+      let flatCount = 0;
+      for (const date of sessionDates) {
+        const active = overlappingTrades.some(
+          (t) =>
+            t.entry_date <= date && (t.exit_date == null || t.exit_date >= date),
+        );
+        if (!active) flatCount += 1;
+      }
+      pctSessionsFlatInCash = (flatCount / nSessions) * 100;
+    }
+
+    return {
+      id: ep.id,
+      label: ep.label,
+      startDate: ep.startDate,
+      endDate: ep.endDate,
+      inCoverage: strategyCurve.length >= 2 || benchmarkCurve.length >= 2,
+      nSessions,
+      strategyCurve,
+      benchmarkCurve,
+      episodeReturnPct,
+      benchmarkReturnPct,
+      excessReturnPct,
+      episodeMaxDdPct: stratDd.maxDdPct,
+      benchmarkMaxDdPct: benchDd.maxDdPct,
+      recoveryDays: stratDd.recoveryDays,
+      tradesActive: overlappingTrades.length,
+      pctSessionsFlatInCash,
+      note,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 6. Forward Climate Mix (Conditional Cells + 4 Forward Mixes + Break-Even)
+// ---------------------------------------------------------------------------
+
+export interface ClimateDayObservation {
+  date: string;
+  regime: RegimeId | string | null;
+  stress?: string | null;
+}
+
+export type ClimateInput =
+  | readonly WeatherBar[]
+  | readonly ClimateDayObservation[]
+  | CPCVChartData
+  | null
+  | undefined;
+
+interface NormalizedClimateDay {
+  date: string;
+  key: string;
+  label: string;
+  isElevatedOrCrisis: boolean;
+  isCrisis: boolean;
+}
+
+function normalizeClimateSeries(v25Climate: ClimateInput): NormalizedClimateDay[] {
+  if (!v25Climate) return [];
+  const raw: readonly (WeatherBar | ClimateDayObservation)[] = Array.isArray(v25Climate)
+    ? v25Climate
+    : buildWeatherSeries(v25Climate as CPCVChartData);
+
+  const out: NormalizedClimateDay[] = [];
+  for (const row of raw) {
+    if (row.regime == null) continue;
+    if (typeof row.regime === 'number' && isRegimeId(row.regime)) {
+      const name = REGIME_PALETTE[row.regime].name;
+      out.push({
+        date: row.date,
+        key: name,
+        label: name,
+        isElevatedOrCrisis: row.regime === 2 || row.regime === 3,
+        isCrisis: row.regime === 3,
+      });
+    } else if (typeof row.regime === 'string' && row.regime.trim().length > 0) {
+      const key = row.regime.trim();
+      const stress = 'stress' in row ? (row.stress ?? '') : '';
+      const combined = `${key} ${stress}`;
+      const isCrisis = /crisis/i.test(combined);
+      const isElevatedOrCrisis = isCrisis || /elevated|stress|high_vol/i.test(combined);
+      out.push({
+        date: row.date,
+        key,
+        label: key,
+        isElevatedOrCrisis,
+        isCrisis,
+      });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export type ClimateCellVerdict = 'Win' | 'Struggle' | 'Fail' | 'Insufficient n<30';
+
+export interface ClimateCellSummary {
+  key: string;
+  label: string;
+  isElevatedOrCrisis: boolean;
+  isCrisis: boolean;
+  nDays: number;
+  occupancyPct: number;
+  annReturnPct: number | null;
+  annVolPct: number | null;
+  sharpe: number | null;
+  nTrades: number;
+  winRate: number | null;
+  winRateCi: Interval | null;
+  meanTradeReturnPct: number | null;
+  meanTradeReturnCi: Interval | null;
+  verdict: ClimateCellVerdict;
+}
+
+export interface ForwardClimateMixRow {
+  id: 'historical_discovery' | 'trailing_63d' | 'markov_1y' | 'adverse_bear_stress';
+  label: string;
+  weights: Record<string, number>;
+  expectedAnnReturnPct: number | null;
+  expectedAnnVolPct: number | null;
+  expectedSharpe: number | null;
+  description: string;
+}
+
+export interface ForwardClimateMixResult {
+  cells: ClimateCellSummary[];
+  stateKeys: string[];
+  transitionMatrix: number[][];
+  mixes: ForwardClimateMixRow[];
+  /** Crisis occupancy share in [0, 1] where expected annual return crosses zero, or null. */
+  breakEvenCrisisShare: number | null;
+  nAlignedDays: number;
+  currentStateKey: string | null;
+}
+
+const CANONICAL_REGIME_ORDER = ['CALM', 'NORMAL', 'ELEVATED', 'CRISIS'];
+
+export function computeForwardClimateMix(
+  dailyRets: readonly DatedValue[],
+  v25Climate: ClimateInput,
+  trades: readonly EquityTradeRecord[],
+): ForwardClimateMixResult {
+  const climateDays = normalizeClimateSeries(v25Climate);
+  const retByDate = new Map<string, number>();
+  for (const d of dailyRets) {
+    if (Number.isFinite(d.value)) retByDate.set(d.date, d.value);
+  }
+
+  const aligned = climateDays.filter((c) => retByDate.has(c.date));
+  const nAlignedDays = aligned.length;
+  if (nAlignedDays === 0) {
+    return {
+      cells: [],
+      stateKeys: [],
+      transitionMatrix: [],
+      mixes: [],
+      breakEvenCrisisShare: null,
+      nAlignedDays: 0,
+      currentStateKey: null,
+    };
+  }
+
+  const climateByDate = new Map<string, NormalizedClimateDay>();
+  const keyMeta = new Map<
+    string,
+    { label: string; isElevatedOrCrisis: boolean; isCrisis: boolean }
+  >();
+  for (const c of climateDays) {
+    climateByDate.set(c.date, c);
+    if (!keyMeta.has(c.key)) {
+      keyMeta.set(c.key, {
+        label: c.label,
+        isElevatedOrCrisis: c.isElevatedOrCrisis,
+        isCrisis: c.isCrisis,
+      });
+    }
+  }
+
+  const presentKeys = Array.from(new Set(aligned.map((a) => a.key)));
+  const allCanonical = presentKeys.every((k) => CANONICAL_REGIME_ORDER.includes(k));
+  const stateKeys = allCanonical
+    ? CANONICAL_REGIME_ORDER.filter((k) => presentKeys.includes(k))
+    : presentKeys.sort((a, b) => a.localeCompare(b));
+
+  const stateIndex = new Map<string, number>(stateKeys.map((k, idx) => [k, idx]));
+  const K = stateKeys.length;
+
+  const dailyByKey = new Map<string, number[]>(stateKeys.map((k) => [k, []]));
+  for (const a of aligned) {
+    dailyByKey.get(a.key)!.push(retByDate.get(a.date)!);
+  }
+
+  const closed = closedTradesByExit([...trades]);
+  const tradesByKey = new Map<string, EquityTradeRecord[]>(stateKeys.map((k) => [k, []]));
+  for (const t of closed) {
+    const byDate = climateByDate.get(t.entry_date)?.key;
+    const fallbackKey =
+      isRegimeId(t.entry_regime) ? REGIME_PALETTE[t.entry_regime].name : null;
+    const key =
+      byDate && tradesByKey.has(byDate)
+        ? byDate
+        : fallbackKey && tradesByKey.has(fallbackKey)
+          ? fallbackKey
+          : null;
+    if (key) tradesByKey.get(key)!.push(t);
+  }
+
+  const cells: ClimateCellSummary[] = stateKeys.map((key) => {
+    const meta = keyMeta.get(key)!;
+    const rets = dailyByKey.get(key)!;
+    const cellTrades = tradesByKey.get(key)!;
+    const nDays = rets.length;
+    const occupancyPct = (nDays / nAlignedDays) * 100;
+
+    const meanDaily = sampleMean(rets);
+    const stdDaily = sampleStd(rets);
+    const annReturnPct = meanDaily != null ? meanDaily * 252 * 100 : null;
+    const annVolPct = stdDaily != null ? stdDaily * SQRT_252 * 100 : null;
+    const sharpe = annualizedSharpe(rets);
+
+    const nTrades = cellTrades.length;
+    const wins = cellTrades.filter((t) => (t.realized_pnl ?? 0) > 0).length;
+    const winRate = nTrades > 0 ? wins / nTrades : null;
+    const winRateCi = nTrades >= 2 ? wilsonInterval(wins, nTrades) : null;
+
+    const pcts = cellTrades
+      .map((t) => t.realized_pnl_pct)
+      .filter((v): v is number => v != null && Number.isFinite(v));
+    const meanTradeReturnPct = sampleMean(pcts);
+    const stdTradeReturnPct = sampleStd(pcts);
+    const meanTradeReturnCi: Interval | null =
+      meanTradeReturnPct != null && stdTradeReturnPct != null && pcts.length >= 2
+        ? [
+            meanTradeReturnPct -
+              (tCrit95TwoSided(pcts.length - 1) * stdTradeReturnPct) /
+                Math.sqrt(pcts.length),
+            meanTradeReturnPct +
+              (tCrit95TwoSided(pcts.length - 1) * stdTradeReturnPct) /
+                Math.sqrt(pcts.length),
+          ]
+        : null;
+
+    let verdict: ClimateCellVerdict;
+    if (nTrades < 30) {
+      verdict = 'Insufficient n<30';
+    } else if (
+      (meanTradeReturnCi != null && meanTradeReturnCi[0] > 0) ||
+      ((annReturnPct ?? 0) > 0 && winRateCi != null && winRateCi[0] > 0.5)
+    ) {
+      verdict = 'Win';
+    } else if (
+      (meanTradeReturnCi != null && meanTradeReturnCi[1] < 0) ||
+      ((annReturnPct ?? 0) < 0 && (meanTradeReturnPct ?? 0) < 0)
+    ) {
+      verdict = 'Fail';
+    } else {
+      verdict = 'Struggle';
+    }
+
+    return {
+      key,
+      label: meta.label,
+      isElevatedOrCrisis: meta.isElevatedOrCrisis,
+      isCrisis: meta.isCrisis,
+      nDays,
+      occupancyPct,
+      annReturnPct,
+      annVolPct,
+      sharpe,
+      nTrades,
+      winRate,
+      winRateCi,
+      meanTradeReturnPct,
+      meanTradeReturnCi,
+      verdict,
+    };
+  });
+
+  // Empirical K x K Markov transition matrix P (every row strictly sums to 1)
+  const counts: number[][] = Array.from({ length: K }, () => new Array<number>(K).fill(0));
+  for (let i = 1; i < nAlignedDays; i++) {
+    const prevIdx = stateIndex.get(aligned[i - 1].key)!;
+    const currIdx = stateIndex.get(aligned[i].key)!;
+    counts[prevIdx][currIdx] += 1;
+  }
+  const transitionMatrix: number[][] = counts.map((row, rowIdx) => {
+    const rowSum = row.reduce((a, b) => a + b, 0);
+    if (rowSum <= 0) {
+      return row.map((_, colIdx) => (colIdx === rowIdx ? 1 : 0));
+    }
+    return row.map((c) => c / rowSum);
+  });
+
+  // Helper to evaluate a weight vector over cells via law of total variance
+  const evaluateMix = (
+    id: ForwardClimateMixRow['id'],
+    label: string,
+    description: string,
+    weightArr: number[],
+  ): ForwardClimateMixRow => {
+    const sumW = weightArr.reduce((a, b) => a + b, 0);
+    const norm = sumW > 0 ? weightArr.map((w) => w / sumW) : weightArr.map(() => 1 / K);
+    const weights: Record<string, number> = {};
+    let expRet = 0;
+    let hasRet = false;
+
+    for (let i = 0; i < K; i++) {
+      weights[stateKeys[i]] = norm[i];
+      const mu = cells[i].annReturnPct;
+      if (mu != null && Number.isFinite(mu)) {
+        expRet += norm[i] * mu;
+        hasRet = true;
+      }
+    }
+
+    let expVar = 0;
+    let hasVar = false;
+    for (let i = 0; i < K; i++) {
+      const mu = cells[i].annReturnPct ?? expRet;
+      const vol = cells[i].annVolPct;
+      if (vol != null && Number.isFinite(vol)) {
+        const diff = mu - expRet;
+        expVar += norm[i] * (vol * vol + diff * diff);
+        hasVar = true;
+      }
+    }
+
+    const expectedAnnReturnPct = hasRet ? expRet : null;
+    const expectedAnnVolPct = hasVar && expVar > 0 ? Math.sqrt(expVar) : null;
+    const expectedSharpe =
+      expectedAnnReturnPct != null && expectedAnnVolPct != null && expectedAnnVolPct > 0
+        ? expectedAnnReturnPct / expectedAnnVolPct
+        : null;
+
+    return {
+      id,
+      label,
+      weights,
+      expectedAnnReturnPct,
+      expectedAnnVolPct,
+      expectedSharpe,
+      description,
+    };
+  };
+
+  // 1. Historical Discovery Mix
+  const histWeights = cells.map((c) => c.nDays / nAlignedDays);
+
+  // 2. Trailing 63d Current Mix
+  const trailingSlice = aligned.slice(Math.max(0, nAlignedDays - 63));
+  const trailingCounts = new Array<number>(K).fill(0);
+  for (const item of trailingSlice) {
+    trailingCounts[stateIndex.get(item.key)!] += 1;
+  }
+  const trailingWeights = trailingCounts.map((c) => c / trailingSlice.length);
+
+  // 3. 1-Year Markov Forward Mix: (1/252) * sum_{h=1..252} e_{S0}^T P^h
+  const currentStateKey = aligned[nAlignedDays - 1].key;
+  const s0Idx = stateIndex.get(currentStateKey)!;
+  let dist = new Array<number>(K).fill(0);
+  dist[s0Idx] = 1;
+  const markovAccum = new Array<number>(K).fill(0);
+  const HORIZON = 252;
+  for (let h = 1; h <= HORIZON; h++) {
+    const next = new Array<number>(K).fill(0);
+    for (let i = 0; i < K; i++) {
+      const di = dist[i];
+      if (di === 0) continue;
+      for (let j = 0; j < K; j++) {
+        next[j] += di * transitionMatrix[i][j];
+      }
+    }
+    dist = next;
+    for (let j = 0; j < K; j++) {
+      markovAccum[j] += dist[j];
+    }
+  }
+  const markovWeights = markovAccum.map((s) => s / HORIZON);
+
+  // 4. Adverse Bear-Stress Mix (2x elevated/crisis weight, renormalized)
+  const stressRaw = cells.map((c, idx) =>
+    c.isElevatedOrCrisis ? histWeights[idx] * 2 : histWeights[idx],
+  );
+  const stressSum = stressRaw.reduce((a, b) => a + b, 0);
+  const stressWeights = stressSum > 0 ? stressRaw.map((w) => w / stressSum) : histWeights;
+
+  const mixes: ForwardClimateMixRow[] = [
+    evaluateMix(
+      'historical_discovery',
+      'Historical Discovery Mix',
+      'Full-sample discovery climate occupancy weights.',
+      histWeights,
+    ),
+    evaluateMix(
+      'trailing_63d',
+      'Trailing 63d Current Mix',
+      `Recent ${trailingSlice.length}-session occupancy weights ending ${aligned[nAlignedDays - 1].date}.`,
+      trailingWeights,
+    ),
+    evaluateMix(
+      'markov_1y',
+      '1-Year Markov Forward Mix',
+      `252-session Cesaro expectation starting from current state ${currentStateKey}.`,
+      markovWeights,
+    ),
+    evaluateMix(
+      'adverse_bear_stress',
+      'Adverse Bear-Stress Mix',
+      '2x weight on Elevated and Crisis states, renormalized to 100%.',
+      stressWeights,
+    ),
+  ];
+
+  // Break-even crisis share pi_crisis* where pi * mu_crisis + (1 - pi) * mu_non = 0
+  let crisisWeight = 0;
+  let crisisRetSum = 0;
+  let nonCrisisWeight = 0;
+  let nonCrisisRetSum = 0;
+  for (const c of cells) {
+    if (c.annReturnPct == null) continue;
+    if (c.isCrisis) {
+      crisisWeight += c.nDays;
+      crisisRetSum += c.nDays * c.annReturnPct;
+    } else {
+      nonCrisisWeight += c.nDays;
+      nonCrisisRetSum += c.nDays * c.annReturnPct;
+    }
+  }
+  let breakEvenCrisisShare: number | null = null;
+  if (crisisWeight > 0 && nonCrisisWeight > 0) {
+    const muCrisis = crisisRetSum / crisisWeight;
+    const muNon = nonCrisisRetSum / nonCrisisWeight;
+    const denom = muNon - muCrisis;
+    if (Math.abs(denom) > 1e-12) {
+      const piStar = muNon / denom;
+      if (piStar >= 0 && piStar <= 1) {
+        breakEvenCrisisShare = piStar;
+      }
+    }
+  }
+
+  return {
+    cells,
+    stateKeys,
+    transitionMatrix,
+    mixes,
+    breakEvenCrisisShare,
+    nAlignedDays,
+    currentStateKey,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 7. Rolling Drift, Regime PSI, Variance CUSUM, Payoff SPRT & Modeled Cost Bps
+// ---------------------------------------------------------------------------
+
+export interface RollingDriftPoint {
+  date: string;
+  sharpe63: number | null;
+  zScore63: number | null;
+  sharpe126: number | null;
+  zScore126: number | null;
+}
+
+export type PsiStatus = 'stable' | 'moderate' | 'severe' | 'unavailable';
+
+export interface PsiSummary {
+  value: number | null;
+  status: PsiStatus;
+  nWindow: number;
+  breakdown: { key: string; baseShare: number; windowShare: number; contribution: number }[];
+}
+
+export interface VarianceCusumPoint {
+  i: number;
+  date: string;
+  z: number;
+  v: number;
+  sPos: number;
+  sNeg: number;
+  alarm: 'up' | 'down' | null;
+}
+
+export interface PayoffSprtPoint {
+  i: number;
+  date: string;
+  y: number;
+  llr: number;
+  state: 'continue' | 'healthy' | 'degraded';
+}
+
+export interface PayoffSprtResult {
+  points: PayoffSprtPoint[];
+  upperA: number;
+  lowerB: number;
+  mu0: number;
+  mu1: number;
+  sigma: number;
+  avgLossPct: number;
+}
+
+export interface TradeCostBpsPoint {
+  i: number;
+  date: string;
+  tradeId: string;
+  costBps: number;
+  rolling10Bps: number;
+}
+
+export interface RollingDriftAndPsiResult {
+  rollingSeries: RollingDriftPoint[];
+  latestSharpe63: number | null;
+  latestSharpe126: number | null;
+  latestZScore63: number | null;
+  latestZScore126: number | null;
+  psi126: PsiSummary;
+  psi252: PsiSummary;
+  varianceCusum: VarianceCusumPoint[];
+  varianceAlarmCount: number;
+  payoffSprt: PayoffSprtResult | null;
+  costBpsSeries: TradeCostBpsPoint[];
+  meanCostBps: number | null;
+}
+
+function computeRegimePsi(
+  allClimate: readonly NormalizedClimateDay[],
+  windowLen: number,
+): PsiSummary {
+  if (allClimate.length < 2) {
+    return { value: null, status: 'unavailable', nWindow: 0, breakdown: [] };
+  }
+  const keys = Array.from(new Set(allClimate.map((c) => c.key))).sort();
+  if (keys.length === 0) {
+    return { value: null, status: 'unavailable', nWindow: 0, breakdown: [] };
+  }
+
+  const tail = allClimate.slice(Math.max(0, allClimate.length - windowLen));
+  const baseCounts = new Map<string, number>(keys.map((k) => [k, 0]));
+  const winCounts = new Map<string, number>(keys.map((k) => [k, 0]));
+  for (const c of allClimate) baseCounts.set(c.key, (baseCounts.get(c.key) ?? 0) + 1);
+  for (const c of tail) winCounts.set(c.key, (winCounts.get(c.key) ?? 0) + 1);
+
+  const EPS = 1e-4;
+  const rawBase = keys.map((k) => Math.max(EPS, (baseCounts.get(k) ?? 0) / allClimate.length));
+  const rawWin = keys.map((k) => Math.max(EPS, (winCounts.get(k) ?? 0) / tail.length));
+  const sumBase = rawBase.reduce((a, b) => a + b, 0);
+  const sumWin = rawWin.reduce((a, b) => a + b, 0);
+
+  let psi = 0;
+  const breakdown: PsiSummary['breakdown'] = [];
+  for (let i = 0; i < keys.length; i++) {
+    const p = rawBase[i] / sumBase;
+    const q = rawWin[i] / sumWin;
+    const contrib = (q - p) * Math.log(q / p);
+    psi += contrib;
+    breakdown.push({
+      key: keys[i],
+      baseShare: (baseCounts.get(keys[i]) ?? 0) / allClimate.length,
+      windowShare: (winCounts.get(keys[i]) ?? 0) / tail.length,
+      contribution: contrib,
+    });
+  }
+
+  const status: PsiStatus =
+    psi < 0.1 ? 'stable' : psi <= 0.25 ? 'moderate' : 'severe';
+
+  return { value: psi, status, nWindow: tail.length, breakdown };
+}
+
+export function computeRollingDriftAndPsi(
+  dailyRets: readonly DatedValue[],
+  v25Climate: ClimateInput,
+  trades: readonly EquityTradeRecord[],
+  passport: StrategyPassportSnapshot | null,
+): RollingDriftAndPsiResult {
+  const validDaily = dailyRets.filter((d) => Number.isFinite(d.value));
+  const vals = validDaily.map((d) => d.value);
+  const baseMean = sampleMean(vals);
+  const baseStd = sampleStd(vals);
+
+  const rollingSeries: RollingDriftPoint[] = [];
+  for (let i = 0; i < validDaily.length; i++) {
+    let sharpe63: number | null = null;
+    let zScore63: number | null = null;
+    if (i >= 62) {
+      const win63 = vals.slice(i - 62, i + 1);
+      sharpe63 = annualizedSharpe(win63);
+      if (baseMean != null && baseStd != null && baseStd > 0) {
+        const m63 = sampleMean(win63)!;
+        zScore63 = (m63 - baseMean) / (baseStd / Math.sqrt(63));
+      }
+    }
+
+    let sharpe126: number | null = null;
+    let zScore126: number | null = null;
+    if (i >= 125) {
+      const win126 = vals.slice(i - 125, i + 1);
+      sharpe126 = annualizedSharpe(win126);
+      if (baseMean != null && baseStd != null && baseStd > 0) {
+        const m126 = sampleMean(win126)!;
+        zScore126 = (m126 - baseMean) / (baseStd / Math.sqrt(126));
+      }
+    }
+
+    rollingSeries.push({
+      date: validDaily[i].date,
+      sharpe63,
+      zScore63,
+      sharpe126,
+      zScore126,
+    });
+  }
+
+  const lastRoll = rollingSeries[rollingSeries.length - 1] ?? null;
+
+  // Regime-occupancy PSI
+  const climateDays = normalizeClimateSeries(v25Climate);
+  const psi126 = computeRegimePsi(climateDays, 126);
+  const psi252 = computeRegimePsi(climateDays, 252);
+
+  // Variance CUSUM: v_i = (z_i^2 - 1) / sqrt(2), two-sided k = 0.5, h = 4.5
+  const closed = closedTradesByExit([...trades]);
+  const pctReturns = closed
+    .map((t) => t.realized_pnl_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  const refMean =
+    passport != null && Number.isFinite(passport.backtest_avg_return)
+      ? passport.backtest_avg_return
+      : sampleMean(pctReturns);
+  const refStd =
+    passport != null &&
+    Number.isFinite(passport.backtest_return_std) &&
+    passport.backtest_return_std > 0
+      ? passport.backtest_return_std
+      : sampleStd(pctReturns);
+
+  const varianceCusum: VarianceCusumPoint[] = [];
+  let varianceAlarmCount = 0;
+  if (refMean != null && refStd != null && refStd > 0) {
+    const k = 0.5;
+    const h = 4.5;
+    let sPos = 0;
+    let sNeg = 0;
+    let seq = 0;
+    for (const t of closed) {
+      if (t.realized_pnl_pct == null || !Number.isFinite(t.realized_pnl_pct)) continue;
+      seq += 1;
+      const z = (t.realized_pnl_pct - refMean) / refStd;
+      const v = (z * z - 1) / SQRT_2;
+      sPos = Math.max(0, sPos + v - k);
+      sNeg = Math.max(0, sNeg - v - k);
+      const outPos = sPos;
+      const outNeg = sNeg;
+      let alarm: 'up' | 'down' | null = null;
+      if (sPos > h) {
+        alarm = 'up';
+        varianceAlarmCount += 1;
+        sPos = 0;
+      } else if (sNeg > h) {
+        alarm = 'down';
+        varianceAlarmCount += 1;
+        sNeg = 0;
+      }
+      varianceCusum.push({
+        i: seq,
+        date: t.exit_date!,
+        z,
+        v,
+        sPos: outPos,
+        sNeg: outNeg,
+        alarm,
+      });
+    }
+  }
+
+  // Payoff SPRT: y_i = r_i / backtest_avg_loss_pct on winning trades, null-safe if baseline absent
+  let payoffSprt: PayoffSprtResult | null = null;
+  if (
+    passport != null &&
+    Number.isFinite(passport.backtest_avg_loss_pct) &&
+    passport.backtest_avg_loss_pct > 0 &&
+    Number.isFinite(passport.backtest_payoff_ratio) &&
+    passport.backtest_payoff_ratio > 0
+  ) {
+    const avgLossPct = passport.backtest_avg_loss_pct;
+    const winningTrades = closed.filter(
+      (t) => t.realized_pnl_pct != null && Number.isFinite(t.realized_pnl_pct) && t.realized_pnl_pct > 0,
+    );
+    const ys = winningTrades.map((t) => t.realized_pnl_pct! / avgLossPct);
+    const sigma =
+      Number.isFinite(passport.backtest_payoff_std) && passport.backtest_payoff_std > 0
+        ? passport.backtest_payoff_std
+        : (sampleStd(ys) ?? 0);
+
+    if (winningTrades.length > 0 && sigma > 0) {
+      const mu0 = passport.backtest_payoff_ratio;
+      const mu1 = mu0 * 0.75; // 25% payoff degradation alternative
+      const alpha = 0.05;
+      const beta = 0.1;
+      const upperA = Math.log((1 - beta) / alpha);
+      const lowerB = Math.log(beta / (1 - alpha));
+      const invVar = 1 / (sigma * sigma);
+      const mid = 0.5 * (mu0 + mu1);
+      const slope = (mu1 - mu0) * invVar; // negative: low y_i pushes LLR positive toward 'degraded'
+
+      let llr = 0;
+      let state: 'continue' | 'healthy' | 'degraded' = 'continue';
+      const points: PayoffSprtPoint[] = [];
+
+      for (let idx = 0; idx < winningTrades.length; idx++) {
+        const y = ys[idx];
+        llr += slope * (y - mid);
+        if (state === 'continue') {
+          if (llr >= upperA) state = 'degraded';
+          else if (llr <= lowerB) state = 'healthy';
+        }
+        points.push({
+          i: idx + 1,
+          date: winningTrades[idx].exit_date!,
+          y,
+          llr,
+          state,
+        });
+      }
+
+      payoffSprt = {
+        points,
+        upperA,
+        lowerB,
+        mu0,
+        mu1,
+        sigma,
+        avgLossPct,
+      };
+    }
+  }
+
+  // Time-varying modeled cost bps per trade: (entry_fees_usd + exit_fees_usd) / notional * 1e4
+  const costBpsSeries: TradeCostBpsPoint[] = [];
+  const rawCosts: number[] = [];
+  for (const t of closed) {
+    const notional = Math.abs(t.entry_price * t.quantity);
+    if (!Number.isFinite(notional) || notional <= 0) continue;
+
+    let feesUsd: number | null = null;
+    if (
+      t.entry_fees_usd != null &&
+      Number.isFinite(t.entry_fees_usd) &&
+      t.exit_fees_usd != null &&
+      Number.isFinite(t.exit_fees_usd)
+    ) {
+      feesUsd = t.entry_fees_usd + t.exit_fees_usd;
+    } else if (
+      t.tier0_regulatory_usd != null &&
+      Number.isFinite(t.tier0_regulatory_usd) &&
+      t.tier1_spread_usd != null &&
+      Number.isFinite(t.tier1_spread_usd) &&
+      t.tier2_impact_usd != null &&
+      Number.isFinite(t.tier2_impact_usd)
+    ) {
+      feesUsd = t.tier0_regulatory_usd + t.tier1_spread_usd + t.tier2_impact_usd;
+    }
+
+    if (feesUsd == null) continue;
+    const costBps = (feesUsd / notional) * 1e4;
+    rawCosts.push(costBps);
+    const windowSlice = rawCosts.slice(Math.max(0, rawCosts.length - 10));
+    costBpsSeries.push({
+      i: rawCosts.length,
+      date: t.exit_date!,
+      tradeId: t.trade_id,
+      costBps,
+      rolling10Bps: sampleMean(windowSlice)!,
+    });
+  }
+
+  return {
+    rollingSeries,
+    latestSharpe63: lastRoll?.sharpe63 ?? null,
+    latestSharpe126: lastRoll?.sharpe126 ?? null,
+    latestZScore63: lastRoll?.zScore63 ?? null,
+    latestZScore126: lastRoll?.zScore126 ?? null,
+    psi126,
+    psi252,
+    varianceCusum,
+    varianceAlarmCount,
+    payoffSprt,
+    costBpsSeries,
+    meanCostBps: sampleMean(rawCosts),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 8. Interactive Edge-Decay & Brake Simulator (0..70%)
+// ---------------------------------------------------------------------------
+
+export type EdgeBrakeZone = 'Normal' | 'Watch' | 'Brake Triggered';
+
+export interface EdgeDecayCurvePoint {
+  i: number;
+  date: string;
+  unbrakedEquity: number;
+  brakedEquity: number;
+  cusumNeg: number;
+  sprtLlr: number | null;
+}
+
+export interface EdgeDecayBrakeResult {
+  decayPct: number;
+  shiftPerTradePct: number;
+  nTrades: number;
+  cusumTripIndex: number | null;
+  sprtTripIndex: number | null;
+  tripIndex: number | null;
+  tripDate: string | null;
+  brakeZone: EdgeBrakeZone;
+  finalEquityUnbraked: number;
+  finalEquityBraked: number;
+  finalReturnUnbrakedPct: number;
+  finalReturnBrakedPct: number;
+  maxDdUnbrakedPct: number;
+  maxDdBrakedPct: number;
+  avoidedDrawdownPct: number;
+  curve: EdgeDecayCurvePoint[];
+}
+
+export function simulateEdgeDecayBrake(
+  trades: readonly EquityTradeRecord[],
+  passport: StrategyPassportSnapshot | null,
+  decayPct: number,
+): EdgeDecayBrakeResult {
+  const clampedDecay = Number.isFinite(decayPct)
+    ? Math.max(0, Math.min(70, decayPct))
+    : 0;
+  const closed = closedTradesByExit([...trades]);
+  if (closed.length === 0) {
+    return {
+      decayPct: clampedDecay,
+      shiftPerTradePct: 0,
+      nTrades: 0,
+      cusumTripIndex: null,
+      sprtTripIndex: null,
+      tripIndex: null,
+      tripDate: null,
+      brakeZone: 'Normal',
+      finalEquityUnbraked: 1,
+      finalEquityBraked: 1,
+      finalReturnUnbrakedPct: 0,
+      finalReturnBrakedPct: 0,
+      maxDdUnbrakedPct: 0,
+      maxDdBrakedPct: 0,
+      avoidedDrawdownPct: 0,
+      curve: [],
+    };
+  }
+
+  const pcts = closed
+    .map((t) => t.realized_pnl_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  const refMean =
+    passport != null && Number.isFinite(passport.backtest_avg_return)
+      ? passport.backtest_avg_return
+      : (sampleMean(pcts) ?? 0);
+  const refStd =
+    passport != null &&
+    Number.isFinite(passport.backtest_return_std) &&
+    passport.backtest_return_std > 0
+      ? passport.backtest_return_std
+      : (sampleStd(pcts) ?? 1);
+
+  const meanAbs = sampleMean(pcts.map((v) => Math.abs(v))) ?? Math.max(refStd, 1);
+  const shiftPerTradePct = (clampedDecay / 100) * (meanAbs > 0 ? meanAbs : 1);
+
+  const shiftedTrades: EquityTradeRecord[] = closed.map((t) => {
+    const r = t.realized_pnl_pct ?? 0;
+    const shiftedR = r - shiftPerTradePct;
+    const notional = Math.abs(t.quantity * t.entry_price);
+    const shiftedPnl =
+      Number.isFinite(notional) && notional > 0
+        ? (shiftedR / 100) * notional
+        : (t.realized_pnl ?? 0) - shiftPerTradePct;
+    return {
+      ...t,
+      realized_pnl_pct: shiftedR,
+      realized_pnl: shiftedPnl,
+    };
+  });
+
+  const cusum = computeCusum(shiftedTrades, { mean: refMean, std: refStd }, 0.5, 5.0);
+  const cusumTripPt = cusum.find((c) => c.alarm === 'down') ?? null;
+  const cusumTripIndex = cusumTripPt?.i ?? null;
+
+  const p0 =
+    passport != null && passport.backtest_win_rate > 0 && passport.backtest_win_rate < 1
+      ? passport.backtest_win_rate
+      : null;
+  const p1 =
+    passport != null && passport.backtest_payoff_ratio > 0
+      ? 1 / (1 + passport.backtest_payoff_ratio)
+      : null;
+  const sprt =
+    p0 != null && p1 != null && p1 < p0
+      ? computeSprt(shiftedTrades, { p0, p1, alpha: 0.05, beta: 0.1 })
+      : null;
+  const sprtTripPt = sprt?.points.find((pt) => pt.state === 'degraded') ?? null;
+  const sprtTripIndex = sprtTripPt?.i ?? null;
+
+  let tripIndex: number | null = null;
+  if (cusumTripIndex != null && sprtTripIndex != null) {
+    tripIndex = Math.min(cusumTripIndex, sprtTripIndex);
+  } else {
+    tripIndex = cusumTripIndex ?? sprtTripIndex;
+  }
+
+  const maxCusumNeg = cusum.reduce((m, c) => Math.max(m, c.sNeg), 0);
+  const maxSprtLlr =
+    sprt != null ? sprt.points.reduce((m, pt) => Math.max(m, pt.llr), Number.NEGATIVE_INFINITY) : null;
+
+  let brakeZone: EdgeBrakeZone = 'Normal';
+  if (tripIndex != null) {
+    brakeZone = 'Brake Triggered';
+  } else if (
+    maxCusumNeg >= 3.0 ||
+    (sprt != null && maxSprtLlr != null && maxSprtLlr >= 0.6 * sprt.upperA)
+  ) {
+    brakeZone = 'Watch';
+  }
+
+  const medianNotional = computeMedianTradeNotionalUsd(closed);
+  const posFraction =
+    medianNotional != null && medianNotional > 0
+      ? Math.max(0.05, Math.min(1.0, medianNotional / BASE_CAPITAL_USD))
+      : BASE_NOTIONAL_FRACTION;
+
+  let eqUnbraked = 1.0;
+  let eqBraked = 1.0;
+  let peakUnbraked = 1.0;
+  let peakBraked = 1.0;
+  let maxDdUnbraked = 0;
+  let maxDdBraked = 0;
+  const curve: EdgeDecayCurvePoint[] = [];
+
+  for (let idx = 0; idx < shiftedTrades.length; idx++) {
+    const tradeNum = idx + 1;
+    const t = shiftedTrades[idx];
+    const stepRet = ((t.realized_pnl_pct ?? 0) / 100) * posFraction;
+    eqUnbraked = Math.max(1e-6, eqUnbraked * (1 + stepRet));
+    if (eqUnbraked > peakUnbraked) peakUnbraked = eqUnbraked;
+    const ddU = (peakUnbraked - eqUnbraked) / peakUnbraked;
+    if (ddU > maxDdUnbraked) maxDdUnbraked = ddU;
+
+    if (tripIndex == null || tradeNum <= tripIndex) {
+      eqBraked = eqUnbraked;
+    }
+    if (eqBraked > peakBraked) peakBraked = eqBraked;
+    const ddB = (peakBraked - eqBraked) / peakBraked;
+    if (ddB > maxDdBraked) maxDdBraked = ddB;
+
+    curve.push({
+      i: tradeNum,
+      date: t.exit_date!,
+      unbrakedEquity: eqUnbraked,
+      brakedEquity: eqBraked,
+      cusumNeg: cusum[idx]?.sNeg ?? 0,
+      sprtLlr: sprt?.points[idx]?.llr ?? null,
+    });
+  }
+
+  const maxDdUnbrakedPct = maxDdUnbraked * 100;
+  const maxDdBrakedPct = maxDdBraked * 100;
+
+  return {
+    decayPct: clampedDecay,
+    shiftPerTradePct,
+    nTrades: closed.length,
+    cusumTripIndex,
+    sprtTripIndex,
+    tripIndex,
+    tripDate: tripIndex != null ? (shiftedTrades[tripIndex - 1]?.exit_date ?? null) : null,
+    brakeZone,
+    finalEquityUnbraked: eqUnbraked,
+    finalEquityBraked: eqBraked,
+    finalReturnUnbrakedPct: (eqUnbraked - 1) * 100,
+    finalReturnBrakedPct: (eqBraked - 1) * 100,
+    maxDdUnbrakedPct,
+    maxDdBrakedPct,
+    avoidedDrawdownPct: Math.max(0, maxDdUnbrakedPct - maxDdBrakedPct),
+    curve,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 9. Politis–Romano (1994) Stationary Block Bootstrap 3Y Fan
+// ---------------------------------------------------------------------------
+
+export interface BootstrapQuantiles {
+  p5: number;
+  p10: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p90: number;
+  p95: number;
+}
+
+export interface BootstrapFanCheckpoint extends BootstrapQuantiles {
+  step: number;
+  yearFrac: number;
+}
+
+export interface StationaryBlockBootstrapResult {
+  horizon: number;
+  avgBlock: number;
+  nPaths: number;
+  seed: number;
+  checkpoints: BootstrapFanCheckpoint[];
+  terminalHistogram: { x0: number; x1: number; mid: number; count: number }[];
+  pPositive: number | null;
+  terminalQuantilesPct: BootstrapQuantiles | null;
+  maxDdQuantilesPct: BootstrapQuantiles | null;
+}
+
+function summarizeQuantilesSorted(sorted: readonly number[]): BootstrapQuantiles {
+  return {
+    p5: quantileSorted(sorted, 0.05),
+    p10: quantileSorted(sorted, 0.1),
+    p25: quantileSorted(sorted, 0.25),
+    p50: quantileSorted(sorted, 0.5),
+    p75: quantileSorted(sorted, 0.75),
+    p90: quantileSorted(sorted, 0.9),
+    p95: quantileSorted(sorted, 0.95),
+  };
+}
+
+export function computeStationaryBlockBootstrap3Y(
+  dailyRets: readonly DatedValue[] | readonly number[],
+  opts?: {
+    avgBlock?: number;
+    horizon?: number;
+    nPaths?: number;
+    seed?: number;
+    checkpoints?: number[];
+  },
+): StationaryBlockBootstrapResult {
+  const rets = extractNumericReturns(dailyRets);
+  const avgBlock = Math.max(1, opts?.avgBlock ?? 15);
+  const horizon = Math.max(1, Math.round(opts?.horizon ?? 756));
+  const nPaths = Math.max(1, Math.round(opts?.nPaths ?? 2000));
+  const seed = opts?.seed ?? 413;
+
+  if (rets.length < 2) {
+    return {
+      horizon,
+      avgBlock,
+      nPaths: 0,
+      seed,
+      checkpoints: [],
+      terminalHistogram: [],
+      pPositive: null,
+      terminalQuantilesPct: null,
+      maxDdQuantilesPct: null,
+    };
+  }
+
+  let cpSteps: number[];
+  if (opts?.checkpoints && opts.checkpoints.length > 0) {
+    cpSteps = Array.from(
+      new Set(
+        opts.checkpoints
+          .map((s) => Math.max(0, Math.min(horizon, Math.round(s))))
+          .concat([0, horizon]),
+      ),
+    ).sort((a, b) => a - b);
+  } else {
+    const nTicks = Math.min(24, horizon);
+    const set = new Set<number>([0, horizon]);
+    for (let k = 1; k < nTicks; k++) {
+      set.add(Math.round((k * horizon) / nTicks));
+    }
+    cpSteps = Array.from(set).sort((a, b) => a - b);
+  }
+
+  const cpIndexByStep = new Map<number, number>(cpSteps.map((s, idx) => [s, idx]));
+  const cpMatrix: Float64Array[] = cpSteps.map(() => new Float64Array(nPaths));
+  const terminalReturnsPct = new Float64Array(nPaths);
+  const maxDdsPct = new Float64Array(nPaths);
+
+  const T = rets.length;
+  const restartProb = Math.min(1, 1 / avgBlock);
+  const rng = mulberry32(seed);
+  const hasZeroCp = cpIndexByStep.has(0);
+  const zeroCpIdx = cpIndexByStep.get(0) ?? 0;
+
+  for (let b = 0; b < nPaths; b++) {
+    let eq = 1.0;
+    let peak = 1.0;
+    let maxDd = 0;
+    let idx = Math.floor(rng() * T);
+
+    if (hasZeroCp) cpMatrix[zeroCpIdx][b] = 1.0;
+
+    for (let t = 1; t <= horizon; t++) {
+      if (t > 1) {
+        if (rng() < restartProb) {
+          idx = Math.floor(rng() * T);
+        } else {
+          idx = (idx + 1) % T;
+        }
+      }
+      eq = Math.max(1e-6, eq * (1 + rets[idx]));
+      if (eq > peak) peak = eq;
+      const dd = (peak - eq) / peak;
+      if (dd > maxDd) maxDd = dd;
+
+      const cpIdx = cpIndexByStep.get(t);
+      if (cpIdx !== undefined) {
+        cpMatrix[cpIdx][b] = eq;
+      }
+    }
+
+    terminalReturnsPct[b] = (eq - 1) * 100;
+    maxDdsPct[b] = maxDd * 100;
+  }
+
+  const checkpoints: BootstrapFanCheckpoint[] = cpSteps.map((step, idx) => {
+    const sortedCol = Array.from(cpMatrix[idx]).sort((a, b) => a - b);
+    return {
+      step,
+      yearFrac: step / 252,
+      ...summarizeQuantilesSorted(sortedCol),
+    };
+  });
+
+  const sortedTerm = Array.from(terminalReturnsPct).sort((a, b) => a - b);
+  const sortedDd = Array.from(maxDdsPct).sort((a, b) => a - b);
+
+  let posCount = 0;
+  for (let i = 0; i < sortedTerm.length; i++) {
+    if (sortedTerm[i] > 0) posCount += 1;
+  }
+
+  const histRes = computeReturnHistogramAndKde(sortedTerm, { minBins: 8, maxBins: 24 });
+
+  return {
+    horizon,
+    avgBlock,
+    nPaths,
+    seed,
+    checkpoints,
+    terminalHistogram: histRes.bins.map((b) => ({
+      x0: b.x0,
+      x1: b.x1,
+      mid: b.mid,
+      count: b.count,
+    })),
+    pPositive: posCount / nPaths,
+    terminalQuantilesPct: summarizeQuantilesSorted(sortedTerm),
+    maxDdQuantilesPct: summarizeQuantilesSorted(sortedDd),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 10. Per-Regime Violin Stats (Silverman KDE + Quantiles)
+// ---------------------------------------------------------------------------
+
+export interface RegimeViolinRow {
+  key: string;
+  label: string;
+  n: number;
+  insufficient: boolean;
+  min: number | null;
+  p10: number | null;
+  q1: number | null;
+  median: number | null;
+  q3: number | null;
+  p90: number | null;
+  max: number | null;
+  mean: number | null;
+  std: number | null;
+  kde: { x: number; y: number }[];
+}
+
+export function computeRegimeViolinStats(
+  trades: readonly EquityTradeRecord[],
+  v25Climate?: ClimateInput,
+): RegimeViolinRow[] {
+  const closed = closedTradesByExit([...trades]);
+  const climateDays = normalizeClimateSeries(v25Climate);
+  const climateByDate = new Map<string, string>(climateDays.map((c) => [c.date, c.key]));
+
+  const hasCustomClimate =
+    climateDays.length > 0 &&
+    climateDays.some((c) => !CANONICAL_REGIME_ORDER.includes(c.key));
+
+  const buckets = new Map<string, number[]>();
+  if (!hasCustomClimate) {
+    for (const k of CANONICAL_REGIME_ORDER) buckets.set(k, []);
+  }
+
+  for (const t of closed) {
+    if (t.realized_pnl_pct == null || !Number.isFinite(t.realized_pnl_pct)) continue;
+    const key = hasCustomClimate
+      ? (climateByDate.get(t.entry_date) ??
+        (isRegimeId(t.entry_regime) ? REGIME_PALETTE[t.entry_regime].name : 'UNKNOWN'))
+      : isRegimeId(t.entry_regime)
+        ? REGIME_PALETTE[t.entry_regime].name
+        : 'UNKNOWN';
+
+    const list = buckets.get(key);
+    if (list) list.push(t.realized_pnl_pct);
+    else buckets.set(key, [t.realized_pnl_pct]);
+  }
+
+  const orderedKeys = hasCustomClimate
+    ? Array.from(buckets.keys()).sort((a, b) => a.localeCompare(b))
+    : CANONICAL_REGIME_ORDER.concat(
+        Array.from(buckets.keys()).filter((k) => !CANONICAL_REGIME_ORDER.includes(k)),
+      );
+
+  return orderedKeys.map((key) => {
+    const vals = (buckets.get(key) ?? []).sort((a, b) => a - b);
+    const n = vals.length;
+    if (n === 0) {
+      return {
+        key,
+        label: key,
+        n: 0,
+        insufficient: true,
+        min: null,
+        p10: null,
+        q1: null,
+        median: null,
+        q3: null,
+        p90: null,
+        max: null,
+        mean: null,
+        std: null,
+        kde: [],
+      };
+    }
+
+    const { kde } = silvermanKde(vals, { kdePoints: 48 });
+    return {
+      key,
+      label: key,
+      n,
+      insufficient: n < 30,
+      min: vals[0],
+      p10: quantileSorted(vals, 0.1),
+      q1: quantileSorted(vals, 0.25),
+      median: quantileSorted(vals, 0.5),
+      q3: quantileSorted(vals, 0.75),
+      p90: quantileSorted(vals, 0.9),
+      max: vals[n - 1],
+      mean: sampleMean(vals),
+      std: sampleStd(vals),
+      kde,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 11. Shock Breaking-Point Sweep (1.0x .. 3.0x Cost & Adverse-Vol)
+// ---------------------------------------------------------------------------
+
+export interface ShockSweepPoint {
+  multiplier: number;
+  costOnlyNetUsd: number;
+  combinedNetUsd: number;
+  stressedSharpe: number | null;
+  stressedMaxDdPct: number | null;
+}
+
+export interface ShockBreakingPointResult {
+  sweep: ShockSweepPoint[];
+  baselineNetUsd: number;
+  baselineCostUsd: number;
+  costBreakevenMult: number | null;
+  combinedBreakevenMult: number | null;
+  alreadyUnprofitable: boolean;
+}
+
+export function computeShockBreakingPoint(
+  trades: readonly EquityTradeRecord[],
+  dailyRets?: readonly DatedValue[],
+): ShockBreakingPointResult {
+  const closed = closedTradesByExit([...trades]);
+  const wf = computeCostWaterfall(closed);
+
+  let baselineNetUsd = 0;
+  let baselineCostUsd = 0;
+  let grossWinUsd = 0;
+  let grossLossAbsUsd = 0;
+  let dividendUsd = 0;
+
+  for (const t of closed) {
+    const net = t.realized_pnl ?? 0;
+    const cost = tradeCostUsd(t) ?? 0;
+    const div = t.dividend_usd != null && Number.isFinite(t.dividend_usd) ? t.dividend_usd : 0;
+    const gross =
+      t.gross_pnl_usd != null && Number.isFinite(t.gross_pnl_usd)
+        ? t.gross_pnl_usd
+        : net + cost - div;
+    baselineNetUsd += net;
+    baselineCostUsd += cost;
+    dividendUsd += div;
+    if (gross > 0) grossWinUsd += gross;
+    else grossLossAbsUsd += Math.abs(gross);
+  }
+
+  if (wf != null) {
+    baselineNetUsd = wf.netUsd;
+    baselineCostUsd = wf.tier0Usd + wf.tier1Usd + wf.tier2Usd + wf.borrowUsd;
+    dividendUsd = wf.dividendUsd;
+  }
+
+  const costBreakevenMult =
+    baselineCostUsd > 0 ? 1 + baselineNetUsd / baselineCostUsd : null;
+  const combinedDenom = grossLossAbsUsd + baselineCostUsd;
+  const combinedBreakevenMult =
+    combinedDenom > 0 ? (grossWinUsd + dividendUsd) / combinedDenom : null;
+
+  const validDaily = (dailyRets ?? []).filter((d) => Number.isFinite(d.value)).map((d) => d.value);
+  const nDays = validDaily.length;
+
+  const sweep: ShockSweepPoint[] = [];
+  for (let step = 0; step <= 20; step++) {
+    const m = Number((1.0 + step * 0.1).toFixed(2));
+    const costOnlyNetUsd = baselineNetUsd - (m - 1) * baselineCostUsd;
+    const combinedNetUsd =
+      grossWinUsd + dividendUsd - m * (grossLossAbsUsd + baselineCostUsd);
+
+    let stressedSharpe: number | null = null;
+    let stressedMaxDdPct: number | null = null;
+    if (nDays >= 2) {
+      const dailyExtraCost =
+        baselineCostUsd > 0 ? ((m - 1) * baselineCostUsd) / BASE_CAPITAL_USD / nDays : 0;
+      const stressed = validDaily.map((r) => (r < 0 ? r * m : r) - dailyExtraCost);
+      stressedSharpe = annualizedSharpe(stressed);
+      stressedMaxDdPct = buildEquityStatsFromReturns(stressed).maxDdPct;
+    }
+
+    sweep.push({
+      multiplier: m,
+      costOnlyNetUsd,
+      combinedNetUsd,
+      stressedSharpe,
+      stressedMaxDdPct,
+    });
+  }
+
+  return {
+    sweep,
+    baselineNetUsd,
+    baselineCostUsd,
+    costBreakevenMult,
+    combinedBreakevenMult,
+    alreadyUnprofitable: baselineNetUsd <= 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 12. 5x5 Risk Cushion Grid (Ready for Surface3DCanvas)
+// ---------------------------------------------------------------------------
+
+export interface RiskCushionGridResult {
+  positionScales: readonly number[];
+  shockMults: readonly number[];
+  /** Indexed [shockIdx][scaleIdx] — non-negative max drawdown %. */
+  maxDdMatrix: number[][];
+  /** Indexed [shockIdx][scaleIdx] — compounded net return %. */
+  netReturnMatrix: number[][];
+  /** Indexed [shockIdx][scaleIdx] — annualized Sharpe. */
+  sharpeMatrix: (number | null)[][];
+  /** Directly compatible with Surface3DCanvas props. */
+  surfaceGrid: SensitivityGridData;
+}
+
+const CUSHION_SCALES: readonly number[] = [0.2, 0.4, 0.6, 0.8, 1.0];
+const CUSHION_SHOCKS: readonly number[] = [1.0, 1.5, 2.0, 2.5, 3.0];
+
+export function computeRiskCushionGrid(
+  dailyRets: readonly DatedValue[],
+  trades: readonly EquityTradeRecord[],
+): RiskCushionGridResult {
+  const validDaily = dailyRets.filter((d) => Number.isFinite(d.value)).map((d) => d.value);
+  const closed = closedTradesByExit([...trades]);
+  const wf = computeCostWaterfall(closed);
+  const totalCostUsd = wf ? wf.tier0Usd + wf.tier1Usd + wf.tier2Usd + wf.borrowUsd : 0;
+  const nDays = validDaily.length;
+
+  const maxDdMatrix: number[][] = [];
+  const netReturnMatrix: number[][] = [];
+  const sharpeMatrix: (number | null)[][] = [];
+  const tradeCountMatrix: number[][] = [];
+
+  for (let y = 0; y < CUSHION_SHOCKS.length; y++) {
+    const shock = CUSHION_SHOCKS[y];
+    const ddRow: number[] = [];
+    const retRow: number[] = [];
+    const srRow: (number | null)[] = [];
+    const cntRow: number[] = [];
+
+    for (let x = 0; x < CUSHION_SCALES.length; x++) {
+      const scale = CUSHION_SCALES[x];
+      if (nDays < 2) {
+        ddRow.push(0);
+        retRow.push(0);
+        srRow.push(null);
+        cntRow.push(closed.length);
+        continue;
+      }
+
+      const dailyExtraCost =
+        totalCostUsd > 0 ? ((shock - 1) * totalCostUsd * scale) / BASE_CAPITAL_USD / nDays : 0;
+      const stressed = validDaily.map(
+        (r) => (r < 0 ? r * scale * shock : r * scale) - dailyExtraCost,
+      );
+      const eq = buildEquityStatsFromReturns(stressed);
+      ddRow.push(eq.maxDdPct ?? 0);
+      retRow.push(eq.totalReturnPct ?? 0);
+      srRow.push(annualizedSharpe(stressed));
+      cntRow.push(closed.length);
+    }
+
+    maxDdMatrix.push(ddRow);
+    netReturnMatrix.push(retRow);
+    sharpeMatrix.push(srRow);
+    tradeCountMatrix.push(cntRow);
+  }
+
+  return {
+    positionScales: CUSHION_SCALES,
+    shockMults: CUSHION_SHOCKS,
+    maxDdMatrix,
+    netReturnMatrix,
+    sharpeMatrix,
+    surfaceGrid: {
+      param_names: ['position_scale', 'shock_multiplier'],
+      x_values: [...CUSHION_SCALES],
+      y_values: [...CUSHION_SHOCKS],
+      sharpe_matrix: sharpeMatrix,
+      trade_count_matrix: tradeCountMatrix,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 13. Multi-Strategy Risk-Return Frontier, Sharpe Isolines & Lorenz / Gini
+// ---------------------------------------------------------------------------
+
+export interface LorenzPoint {
+  tradeShare: number;
+  profitShare: number;
+}
+
+export interface StrategyFrontierPoint {
+  strategyId: string;
+  label: string;
+  ticker: string;
+  annReturnPct: number | null;
+  annVolPct: number | null;
+  sharpe: number | null;
+  alignedSharpe: number | null;
+  maxDdPct: number | null;
+  winRate: number | null;
+  trades: number;
+  profitFactor: number | null;
+  psr: number | null;
+  dsr: number | null;
+  gini: number | null;
+  top10PctProfitShare: number | null;
+  lorenzCurve: LorenzPoint[];
+}
+
+export interface SharpeIsoline {
+  sharpe: number;
+  points: { volPct: number; retPct: number }[];
+}
+
+export interface StrategyFrontierResult {
+  points: StrategyFrontierPoint[];
+  isolines: SharpeIsoline[];
+  paretoFrontierIds: string[];
+}
+
+export function computeTradeProfitLorenz(trades: readonly EquityTradeRecord[]): {
+  gini: number | null;
+  top10PctProfitShare: number | null;
+  lorenzCurve: LorenzPoint[];
+} {
+  const wins = closedTradesByExit([...trades])
+    .map((t) => t.realized_pnl ?? 0)
+    .filter((v) => Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b);
+
+  const n = wins.length;
+  if (n === 0) {
+    return { gini: null, top10PctProfitShare: null, lorenzCurve: [] };
+  }
+
+  const total = wins.reduce((a, b) => a + b, 0);
+  if (total <= 0) {
+    return { gini: null, top10PctProfitShare: null, lorenzCurve: [] };
+  }
+
+  const lorenzCurve: LorenzPoint[] = [{ tradeShare: 0, profitShare: 0 }];
+  let cum = 0;
+  let weightedSum = 0;
+  for (let i = 0; i < n; i++) {
+    cum += wins[i];
+    weightedSum += (2 * (i + 1) - n - 1) * wins[i];
+    lorenzCurve.push({
+      tradeShare: (i + 1) / n,
+      profitShare: cum / total,
+    });
+  }
+
+  const gini = Math.max(0, Math.min(1, weightedSum / (n * total)));
+  const topCount = Math.max(1, Math.ceil(n * 0.1));
+  const topSum = wins.slice(n - topCount).reduce((a, b) => a + b, 0);
+
+  return {
+    gini,
+    top10PctProfitShare: topSum / total,
+    lorenzCurve,
+  };
+}
+
+export function computeThreeStrategyFrontier(
+  strategies: readonly EquityReportBundle[],
+): StrategyFrontierResult {
+  const points: StrategyFrontierPoint[] = strategies.map((bundle) => {
+    const rets = dailyReturns(bundle.chartData);
+    const score = computeFullRiskScorecard(
+      rets,
+      bundle.chartData?.market_price_curve,
+      bundle.trades,
+    );
+    const lorenz = computeTradeProfitLorenz(bundle.trades);
+    const meanDd = computeMeanCurveMaxDdPct(bundle.chartData);
+
+    return {
+      strategyId: bundle.summary.strategy_id,
+      label: bundle.summary.strategy_name ?? bundle.summary.strategy_id,
+      ticker: bundle.summary.ticker,
+      annReturnPct: score.cagrPct,
+      annVolPct: score.annVolPct,
+      sharpe: bundle.passport?.sharpe_mean ?? score.sharpe ?? bundle.summary.sharpe_ratio,
+      alignedSharpe: score.sharpe,
+      maxDdPct: meanDd ?? score.maxDdPct,
+      winRate: score.winRate ?? bundle.passport?.backtest_win_rate ?? null,
+      trades: score.nTrades,
+      profitFactor: score.profitFactor,
+      psr: bundle.passport?.psr ?? null,
+      dsr: bundle.passport?.dsr ?? null,
+      gini: lorenz.gini,
+      top10PctProfitShare: lorenz.top10PctProfitShare,
+      lorenzCurve: lorenz.lorenzCurve,
+    };
+  });
+
+  const maxVol = points.reduce(
+    (m, p) => (p.annVolPct != null && p.annVolPct > m ? p.annVolPct : m),
+    5,
+  );
+  const volCap = Math.ceil(maxVol * 1.15);
+  const sharpeLevels = [0.25, 0.5, 1.0, 1.5, 2.0];
+  const isolines: SharpeIsoline[] = sharpeLevels.map((sr) => ({
+    sharpe: sr,
+    points: [
+      { volPct: 0, retPct: 0 },
+      { volPct: volCap, retPct: sr * volCap },
+    ],
+  }));
+
+  // Non-dominated Pareto frontier (lower vol, higher return)
+  const paretoFrontierIds: string[] = [];
+  for (const a of points) {
+    if (a.annVolPct == null || a.annReturnPct == null) continue;
+    const dominated = points.some(
+      (b) =>
+        b.strategyId !== a.strategyId &&
+        b.annVolPct != null &&
+        b.annReturnPct != null &&
+        b.annVolPct <= a.annVolPct! &&
+        b.annReturnPct >= a.annReturnPct! &&
+        (b.annVolPct < a.annVolPct! || b.annReturnPct > a.annReturnPct!),
+    );
+    if (!dominated) paretoFrontierIds.push(a.strategyId);
+  }
+
+  return { points, isolines, paretoFrontierIds };
+}
+
+// ---------------------------------------------------------------------------
+// 14. Full Trades CSV Exporter (RFC 4180 + Formula-Injection Escaped)
+// ---------------------------------------------------------------------------
+
+export function exportFullTradesCsv(trades: readonly EquityTradeRecord[]): string {
+  const headers = [
+    'trade_id',
+    'strategy_id',
+    'ticker',
+    'side',
+    'entry_date',
+    'exit_date',
+    'entry_price',
+    'exit_price',
+    'quantity',
+    'notional_usd',
+    'holding_bars',
+    'exit_reason',
+    'entry_regime',
+    'entry_stress',
+    'entry_cell',
+    'exit_regime',
+    'exit_stress',
+    'realized_pnl_usd',
+    'realized_pnl_pct',
+    'gross_pnl_usd',
+    'mfe_pct',
+    'mae_pct',
+    'tier0_regulatory_usd',
+    'tier1_spread_usd',
+    'tier2_impact_usd',
+    'entry_fees_usd',
+    'exit_fees_usd',
+    'borrow_cost_usd',
+    'dividend_usd',
+    'backtest_path_id',
+  ];
+
+  const ordered = [...trades].sort((a, b) => {
+    const ec = a.entry_date.localeCompare(b.entry_date);
+    if (ec !== 0) return ec;
+    return a.trade_id.localeCompare(b.trade_id);
+  });
+
+  const rows: string[] = [headers.map((h) => escapeCsvCell(h)).join(',')];
+  for (const t of ordered) {
+    const notional = Math.abs(t.entry_price * t.quantity);
+    const gc = t.entry_hierarchical_context?.global_context;
+    const entryCell = gc
+      ? `${gc.market_regime}.${gc.stress_level}`
+      : t.entry_stress ??
+        (isRegimeId(t.entry_regime) ? REGIME_PALETTE[t.entry_regime].name : '');
+
+    const cells: Array<string | number | boolean | null | undefined> = [
+      t.trade_id,
+      t.strategy_id,
+      t.ticker,
+      t.side,
+      t.entry_date,
+      t.exit_date,
+      t.entry_price,
+      t.exit_price,
+      t.quantity,
+      Number.isFinite(notional) ? Number(notional.toFixed(2)) : null,
+      t.holding_bars,
+      t.exit_reason,
+      isRegimeId(t.entry_regime) ? REGIME_PALETTE[t.entry_regime].name : t.entry_regime,
+      t.entry_stress ?? null,
+      entryCell,
+      t.exit_regime != null && isRegimeId(t.exit_regime)
+        ? REGIME_PALETTE[t.exit_regime].name
+        : t.exit_regime,
+      t.exit_stress ?? null,
+      t.realized_pnl,
+      t.realized_pnl_pct,
+      t.gross_pnl_usd ?? null,
+      t.mfe_pct,
+      t.mae_pct,
+      t.tier0_regulatory_usd ?? null,
+      t.tier1_spread_usd ?? null,
+      t.tier2_impact_usd ?? null,
+      t.entry_fees_usd ?? null,
+      t.exit_fees_usd ?? null,
+      t.borrow_cost_usd ?? null,
+      t.dividend_usd ?? null,
+      t.backtest_path_id,
+    ];
+    rows.push(cells.map((c) => escapeCsvCell(c)).join(','));
+  }
+
+  return rows.join('\r\n');
+}
+
+// ---------------------------------------------------------------------------
+// 15. Plain-English Quant Glossary (21 Terms)
+// ---------------------------------------------------------------------------
+
+export interface GlossaryTerm {
+  key: string;
+  term: string;
+  shortLabel: string;
+  plainEnglish: string;
+  formulaHint: string;
+  goodRange: string;
+  chapterRef: ReportChapterId;
+}
+
+export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
+  {
+    key: 'sharpe',
+    term: 'Sharpe Ratio',
+    shortLabel: 'Sharpe',
+    plainEnglish:
+      'Average annual return per unit of total volatility. Measures how smoothly the equity curve grows relative to its daily swings.',
+    formulaHint: '(mean daily return / daily std) × √252',
+    goodRange: '≥ 1.0 strong; 0.5–1.0 modest; < 0.5 weak',
+    chapterRef: 1,
+  },
+  {
+    key: 'sortino',
+    term: 'Sortino Ratio',
+    shortLabel: 'Sortino',
+    plainEnglish:
+      'Like Sharpe, but penalizes only downside volatility (losing days) instead of treating big winning bursts as risk.',
+    formulaHint: '(mean daily return / downside deviation) × √252',
+    goodRange: '≥ 1.5 healthy; higher than Sharpe signals upside skew',
+    chapterRef: 1,
+  },
+  {
+    key: 'calmar',
+    term: 'Calmar Ratio',
+    shortLabel: 'Calmar',
+    plainEnglish:
+      'Annualized compounded growth divided by the worst peak-to-trough drawdown. Captures reward per dollar of worst historical pain.',
+    formulaHint: 'CAGR % / Max Drawdown %',
+    goodRange: '≥ 1.0 comfortable; ≥ 2.0 institutional grade',
+    chapterRef: 1,
+  },
+  {
+    key: 'omega',
+    term: 'Omega Ratio',
+    shortLabel: 'Omega',
+    plainEnglish:
+      'Total probability-weighted gains above zero divided by total losses below zero. Captures fat tails and skew that Sharpe misses.',
+    formulaHint: 'Σ max(r, 0) / Σ max(-r, 0)',
+    goodRange: '> 1.0 positive edge; ≥ 1.25 solid daily gain/loss balance',
+    chapterRef: 1,
+  },
+  {
+    key: 'profit_factor',
+    term: 'Profit Factor',
+    shortLabel: 'Profit Factor',
+    plainEnglish:
+      'Gross dollars won divided by gross dollars lost across all closed trades. Tells you how many dollars you earn for every dollar lost.',
+    formulaHint: 'Σ winning trade $ / |Σ losing trade $|',
+    goodRange: '≥ 1.5 sturdy; 1.1–1.5 thin cushion after costs',
+    chapterRef: 5,
+  },
+  {
+    key: 'expectancy',
+    term: 'Expectancy',
+    shortLabel: 'Expectancy',
+    plainEnglish:
+      'The average net percentage return earned per trade, combining win rate and the relative size of winners versus losers.',
+    formulaHint: 'Win Rate × Avg Win % + (1 − Win Rate) × Avg Loss %',
+    goodRange: 'Strictly > 0% after all trading costs',
+    chapterRef: 5,
+  },
+  {
+    key: 'payoff_ratio',
+    term: 'Payoff Ratio',
+    shortLabel: 'Payoff Ratio',
+    plainEnglish:
+      'Average size of a winning trade divided by the average size of a losing trade. Trend systems win via high payoff; mean reversion wins via high hit rate.',
+    formulaHint: 'Avg Win % / |Avg Loss %|',
+    goodRange: 'Evaluate jointly with Win Rate: W × R > (1 − W)',
+    chapterRef: 5,
+  },
+  {
+    key: 'dsr',
+    term: 'Deflated Sharpe Ratio (DSR)',
+    shortLabel: 'DSR',
+    plainEnglish:
+      'Probability that a strategy’s Sharpe is genuinely above zero AFTER penalizing for how many strategy variants and parameter tweaks were tried.',
+    formulaHint: 'Φ((SR − E[max SR₀(N)]) / SE(SR))',
+    goodRange: '≥ 0.50 minimum promotion gate; ≥ 0.95 high conviction',
+    chapterRef: 4,
+  },
+  {
+    key: 'psr',
+    term: 'Probabilistic Sharpe Ratio (PSR)',
+    shortLabel: 'PSR',
+    plainEnglish:
+      'Probability that the true underlying Sharpe exceeds zero given sample length, skewness, and kurtosis — assuming only one strategy was ever tested.',
+    formulaHint: 'Φ(SR · √(T − 1) / √V)',
+    goodRange: '≥ 0.95 statistically distinguishable from noise (single trial)',
+    chapterRef: 4,
+  },
+  {
+    key: 'min_trl',
+    term: 'Minimum Track Record Length (MinTRL)',
+    shortLabel: 'MinTRL',
+    plainEnglish:
+      'How many trading sessions are required before an observed Sharpe becomes statistically trustworthy at 95% confidence.',
+    formulaHint: '1 + V · (z₀.₉₅ / SR_daily)²',
+    goodRange: 'Actual observations ≥ MinTRL',
+    chapterRef: 4,
+  },
+  {
+    key: 'pbo',
+    term: 'Probability of Backtest Overfitting (PBO)',
+    shortLabel: 'PBO',
+    plainEnglish:
+      'Estimated chance that choosing the best-looking configuration in-sample ends up performing below the median out-of-sample.',
+    formulaHint: 'P(OOS rank logit < 0 across CPCV combinations)',
+    goodRange: '≤ 0.30 acceptable; ≤ 0.10 low overfitting risk',
+    chapterRef: 4,
+  },
+  {
+    key: 'cpcv',
+    term: 'Combinatorial Purged Cross-Validation (CPCV)',
+    shortLabel: 'CPCV',
+    plainEnglish:
+      'Splits history into blocks and recombines them into multiple out-of-sample equity paths while purging overlapping trades to prevent leakage.',
+    formulaHint: 'C(N, k) train/test splits with purge + embargo gaps',
+    goodRange: 'Consistent positive Sharpe across majority of paths',
+    chapterRef: 4,
+  },
+  {
+    key: 'bootstrap_ci',
+    term: 'Bootstrap Confidence Interval',
+    shortLabel: 'Bootstrap CI',
+    plainEnglish:
+      'Plausible range for a metric constructed by resampling blocks of historical days thousands of times without assuming a bell curve.',
+    formulaHint: '[2.5th, 97.5th] percentile across moving-block replicates',
+    goodRange: 'Lower bound strictly > 0 for Sharpe or Sharpe delta',
+    chapterRef: 4,
+  },
+  {
+    key: 'mae',
+    term: 'Maximum Adverse Excursion (MAE)',
+    shortLabel: 'MAE',
+    plainEnglish:
+      'The deepest unrealized loss a trade suffered between entry and exit. Shows how much heat you had to stomach before closing.',
+    formulaHint: 'min intraday/close unrealized return % during trade',
+    goodRange: 'Small relative to stop-loss and winning trade size',
+    chapterRef: 5,
+  },
+  {
+    key: 'mfe',
+    term: 'Maximum Favorable Excursion (MFE)',
+    shortLabel: 'MFE',
+    plainEnglish:
+      'The highest unrealized profit a trade reached before exit. Comparing MFE to final P&L reveals how much gain exits leave on the table.',
+    formulaHint: 'max intraday/close unrealized return % during trade',
+    goodRange: 'High capture ratio (realized / MFE) on winners',
+    chapterRef: 5,
+  },
+  {
+    key: 'var_cvar',
+    term: 'VaR & CVaR (Expected Shortfall)',
+    shortLabel: 'VaR / CVaR',
+    plainEnglish:
+      'VaR-95 is the loss exceeded on the worst 5% of days; CVaR-95 is the average loss inside that worst 5% tail — what bad days actually cost.',
+    formulaHint: 'VaR = q₀.₀₅(r); CVaR = E[r | r ≤ VaR]',
+    goodRange: 'CVaR close to VaR indicates thin left tail',
+    chapterRef: 6,
+  },
+  {
+    key: 'cusum',
+    term: 'CUSUM (Cumulative Sum Control Chart)',
+    shortLabel: 'CUSUM',
+    plainEnglish:
+      'Running tally of standardized surprises that catches subtle, persistent performance or volatility drift long before a single catastrophic loss.',
+    formulaHint: 'S_t = max(0, S_{t-1} + z_t − k), alarms above h',
+    goodRange: 'Remains below threshold h (e.g. 5.0 mean / 4.5 variance)',
+    chapterRef: 7,
+  },
+  {
+    key: 'sprt',
+    term: 'SPRT (Sequential Probability Ratio Test)',
+    shortLabel: 'SPRT',
+    plainEnglish:
+      'Wald’s sequential test weighing live trades against healthy vs. degraded win-rate or payoff hypotheses, halting early if edge breaks.',
+    formulaHint: 'LLR_t = Σ log P(x_t | degraded) / P(x_t | healthy)',
+    goodRange: 'Drifts negative toward Healthy boundary B; never hits A',
+    chapterRef: 7,
+  },
+  {
+    key: 'psi',
+    term: 'Population Stability Index (PSI)',
+    shortLabel: 'PSI',
+    plainEnglish:
+      'Measures how much the recent market regime mix has drifted away from the historical mix the strategy was discovered on.',
+    formulaHint: 'Σ (q_k − p_k) · ln(q_k / p_k)',
+    goodRange: '< 0.10 stable; 0.10–0.25 moderate shift; > 0.25 severe drift',
+    chapterRef: 7,
+  },
+  {
+    key: 'stationary_block_bootstrap',
+    term: 'Stationary Block Bootstrap',
+    shortLabel: 'Block Bootstrap',
+    plainEnglish:
+      'Politis–Romano resampling that chains random-length blocks of real trading days, preserving volatility clustering when projecting future return fans.',
+    formulaHint: 'Geometric block restarts with probability p = 1 / L_avg',
+    goodRange: 'High P(positive) with tolerable P5 downside across 3 years',
+    chapterRef: 4,
+  },
+  {
+    key: 'wilson_ci',
+    term: 'Wilson Score Confidence Interval',
+    shortLabel: 'Wilson CI',
+    plainEnglish:
+      'Small-sample-safe confidence interval for win rates that stays inside [0%, 100%] and widens honestly when a regime has few trades.',
+    formulaHint: '(p + z²/2n ± z√(p(1−p)/n + z²/4n²)) / (1 + z²/n)',
+    goodRange: 'Lower bound > break-even win rate 1 / (1 + Payoff Ratio)',
+    chapterRef: 3,
+  },
+] as const;
+
+export const GLOSSARY_BY_KEY: Record<string, GlossaryTerm> = Object.fromEntries(
+  GLOSSARY_TERMS.map((g) => [g.key, g]),
+);
+
+// ---------------------------------------------------------------------------
+// 16. Watercolor Avatar Metadata (Chapters 0..8 -> /images/equity-report/*.webp)
+// ---------------------------------------------------------------------------
+
+export interface WatercolorAvatarMeta {
+  chapterId: ReportChapterId;
+  role: string;
+  characterName: string;
+  imagePath: string;
+  alt: string;
+  question: string;
+}
+
+export const WATERCOLOR_AVATARS: Record<ReportChapterId, WatercolorAvatarMeta> = {
+  0: {
+    chapterId: 0,
+    role: 'wall',
+    characterName: 'Barnaby Owl',
+    imagePath: '/images/equity-report/owl.webp',
+    alt: 'Watercolor illustration of an owl overlooking the strategy report wall',
+    question: 'At-a-glance verdict, lineage, and key answers.',
+  },
+  1: {
+    chapterId: 1,
+    role: 'take',
+    characterName: 'Barnaby Owl',
+    imagePath: '/images/equity-report/owl.webp',
+    alt: 'Watercolor illustration of an owl representing The Take verdict chapter',
+    question: 'Should I trust this?',
+  },
+  2: {
+    chapterId: 2,
+    role: 'idea',
+    characterName: 'Sable Heron',
+    imagePath: '/images/equity-report/heron.webp',
+    alt: 'Watercolor illustration of a heron representing The Idea strategy blueprint',
+    question: 'What am I betting on?',
+  },
+  3: {
+    chapterId: 3,
+    role: 'weather',
+    characterName: 'Sable Heron',
+    imagePath: '/images/equity-report/heron.webp',
+    alt: 'Watercolor illustration of a heron watching market regimes in The Weather chapter',
+    question: 'When does it work, and when is the forecast late?',
+  },
+  4: {
+    chapterId: 4,
+    role: 'proof',
+    characterName: 'Alder Badger',
+    imagePath: '/images/equity-report/badger.webp',
+    alt: 'Watercolor illustration of a badger auditing statistical proof',
+    question: 'Is it skill, given every try?',
+  },
+  5: {
+    chapterId: 5,
+    role: 'trade',
+    characterName: 'Maren Pelican',
+    imagePath: '/images/equity-report/pelican.webp',
+    alt: 'Watercolor illustration of a pelican inspecting trade fills and costs',
+    question: 'Where is money made, lost, or left behind?',
+  },
+  6: {
+    chapterId: 6,
+    role: 'size',
+    characterName: 'Bramble Bear',
+    imagePath: '/images/equity-report/bear.webp',
+    alt: 'Watercolor illustration of a bear guarding risk sizing and drawdown cushions',
+    question: 'How much should I risk?',
+  },
+  7: {
+    chapterId: 7,
+    role: 'bot',
+    characterName: 'Thistle Hedgehog',
+    imagePath: '/images/equity-report/hedgehog.webp',
+    alt: 'Watercolor illustration of a hedgehog monitoring live drift and circuit breakers',
+    question: 'What will it do without me?',
+  },
+  8: {
+    chapterId: 8,
+    role: 'handoff',
+    characterName: 'Barnaby Owl',
+    imagePath: '/images/equity-report/owl.webp',
+    alt: 'Watercolor illustration of an owl sealing the final handoff dossier',
+    question: 'Compare peers, audit gates, and decide next steps.',
+  },
+};

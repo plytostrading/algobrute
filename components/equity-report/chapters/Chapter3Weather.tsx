@@ -17,32 +17,45 @@ import {
   Cell,
 } from 'recharts';
 import {
-  ChapterLead,
+  AppendixDrawer,
+  ChapterMasthead,
   EditorialExhibit,
   EditorialNote,
+  GlossaryTerm,
   LensLink,
+  LiveNum,
   StatusWord,
   ToggleTextButton,
+  useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
 import {
   buildWeatherSeries,
   closedTradesByExit,
+  computeCrashEpisodeSlices,
+  computeForwardClimateMix,
   computeLabelLag,
   computeRegimeMetrics,
   computeRegimeTransitions,
+  computeRegimeViolinStats,
+  dailyReturns,
   REGIME_PALETTE,
   SERIES_PALETTE,
+  type ClimateDayObservation,
+  type CrashEpisodeSlice,
+  type DatedValue,
   type RegimeId,
+  type RegimeViolinRow,
 } from '@/lib/equityReportAnalytics';
 import {
   fmtNum,
   fmtPct,
   fmtUsd,
-  renderChapter3Narrative,
   V8_RELABELS,
 } from '@/lib/speed1Prose';
+import type { EquityCurvePoint } from '@/types/api';
 import type {
   EquityReportBundle,
+  EquityTradeRecord,
   Passport12CellEntry,
   ReportViewMode,
 } from '@/types/equityReport';
@@ -72,31 +85,192 @@ const HATCHED_BG_STYLE = {
     'repeating-linear-gradient(-45deg, transparent, transparent 5px, var(--hairline) 5px, var(--hairline) 6px)',
 };
 
+const REGIME_COLOR_BY_NAME: Record<string, string> = {
+  CALM: REGIME_PALETTE[0].color,
+  NORMAL: REGIME_PALETTE[1].color,
+  ELEVATED: REGIME_PALETTE[2].color,
+  CRISIS: REGIME_PALETTE[3].color,
+};
+
+function dropTopWinners(
+  trades: readonly EquityTradeRecord[],
+  k: number,
+): EquityTradeRecord[] {
+  if (k <= 0 || trades.length === 0) return [...trades];
+  const ranked = [...trades].sort(
+    (a, b) => (b.realized_pnl ?? 0) - (a.realized_pnl ?? 0),
+  );
+  const dropIds = new Set(ranked.slice(0, Math.min(k, ranked.length)).map((t) => t.trade_id));
+  return trades.filter((t) => !dropIds.has(t.trade_id));
+}
+
+function colorForStateKey(key: string): string {
+  const upper = key.toUpperCase();
+  if (REGIME_COLOR_BY_NAME[upper]) return REGIME_COLOR_BY_NAME[upper];
+  if (upper.includes('CRISIS')) return REGIME_PALETTE[3].color;
+  if (upper.includes('ELEVATED')) return REGIME_PALETTE[2].color;
+  if (upper.includes('NORMAL')) return REGIME_PALETTE[1].color;
+  if (upper.includes('CALM')) return REGIME_PALETTE[0].color;
+  return SERIES_PALETTE.strategy;
+}
+
 export function Chapter3Weather({
   bundle,
   viewMode,
   lensOn,
   onInspectLens,
 }: Chapter3WeatherProps) {
+  const { scenario } = useEquityReportScenario();
+  const isEvidence = viewMode === 'evidence';
+  const capitalScale = scenario.capitalUsd / 100_000;
+
   const [horizonTable, setHorizonTable] = useState(false);
   const [metricsTable, setMetricsTable] = useState(false);
+  const [selectedCrashId, setSelectedCrashId] = useState<CrashEpisodeSlice['id']>('covid_2020');
 
   const p = bundle.passport;
   const bars = useMemo(() => buildWeatherSeries(bundle.chartData), [bundle.chartData]);
-  const closedTrades = useMemo(() => closedTradesByExit(bundle.trades), [bundle.trades]);
-  const regimeMetrics = useMemo(
-    () => computeRegimeMetrics(bundle.trades, p, bars),
-    [bundle.trades, p, bars],
-  );
-  const transitions = useMemo(() => computeRegimeTransitions(bars), [bars]);
-  const labelLag = useMemo(() => computeLabelLag(bars), [bars]);
-  const narrative = useMemo(
-    () => renderChapter3Narrative(bundle, bars, regimeMetrics),
-    [bundle, bars, regimeMetrics],
+  const closedAll = useMemo(() => closedTradesByExit(bundle.trades), [bundle.trades]);
+  const activeTrades = useMemo(
+    () => (scenario.dropTop3 ? dropTopWinners(closedAll, 3) : closedAll),
+    [closedAll, scenario.dropTop3],
   );
 
-  // Build exact contiguous regime runs anchored on plotted bar dates so ReferenceArea
-  // endpoints always exist in the categorical Recharts XAxis data.
+  // Daily return series: prefer Tier 1 bundle.dailyReturns, fall back to chartData
+  const dailySeries = useMemo<DatedValue[]>(() => {
+    if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
+      return bundle.dailyReturns
+        .filter((d) => Number.isFinite(d.daily_return))
+        .map((d) => ({ date: d.date, value: d.daily_return }));
+    }
+    return dailyReturns(bundle.chartData);
+  }, [bundle.dailyReturns, bundle.chartData]);
+
+  // Equity curve input for Crash Episode Slices
+  const crashEquityCurve = useMemo<EquityCurvePoint[]>(() => {
+    if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
+      let eq = 1.0;
+      return bundle.dailyReturns.map((pt) => {
+        if (pt.equity != null && Number.isFinite(pt.equity) && pt.equity > 0) {
+          eq = pt.equity;
+        } else if (Number.isFinite(pt.daily_return)) {
+          eq *= 1 + pt.daily_return;
+        }
+        return { date: pt.date, equity: eq, drawdown_pct: pt.drawdown ?? 0 };
+      });
+    }
+    if (bundle.chartData?.mean_curve && bundle.chartData.mean_curve.length >= 2) {
+      return bundle.chartData.mean_curve;
+    }
+    return bundle.chartData?.paths?.[0]?.points ?? [];
+  }, [bundle.dailyReturns, bundle.chartData]);
+
+  const crashSlices = useMemo(
+    () =>
+      computeCrashEpisodeSlices(
+        crashEquityCurve,
+        bundle.chartData?.market_price_curve,
+        activeTrades,
+      ),
+    [crashEquityCurve, bundle.chartData?.market_price_curve, activeTrades],
+  );
+
+  const activeCrashSlice = useMemo(() => {
+    const exact = crashSlices.find((s) => s.id === selectedCrashId);
+    if (exact) return exact;
+    return crashSlices.find((s) => s.inCoverage) ?? crashSlices[0] ?? null;
+  }, [crashSlices, selectedCrashId]);
+
+  const crashChartData = useMemo(() => {
+    if (!activeCrashSlice || !activeCrashSlice.inCoverage) return [];
+    const benchByDate = new Map(
+      activeCrashSlice.benchmarkCurve.map((pt) => [pt.date, (pt.value - 1) * 100]),
+    );
+    const stratByDate = new Map(
+      activeCrashSlice.strategyCurve.map((pt) => [pt.date, (pt.value - 1) * 100]),
+    );
+    const dates = Array.from(
+      new Set([
+        ...activeCrashSlice.strategyCurve.map((d) => d.date),
+        ...activeCrashSlice.benchmarkCurve.map((d) => d.date),
+      ]),
+    ).sort((a, b) => a.localeCompare(b));
+
+    return dates.map((date) => ({
+      date,
+      strategyPct: stratByDate.get(date) ?? null,
+      benchmarkPct: benchByDate.get(date) ?? null,
+    }));
+  }, [activeCrashSlice]);
+
+  // Tier 1 v2.5 climate observations (if populated)
+  const v25ClimateObs = useMemo<ClimateDayObservation[]>(() => {
+    const series = bundle.v25Climate?.series;
+    if (!series || series.length === 0) return [];
+    return series.map((pt) => ({
+      date: pt.date,
+      regime: pt.stress_level ?? pt.cell_key ?? pt.market_regime ?? null,
+      stress: pt.stress_level ?? null,
+    }));
+  }, [bundle.v25Climate]);
+
+  const regimeMetrics = useMemo(
+    () => computeRegimeMetrics(activeTrades, p, bars),
+    [activeTrades, p, bars],
+  );
+
+  // Per-regime Hold Days & Worst MAE Dip (honest — never fabricates intraday MAE when absent)
+  const regimeExtras = useMemo(() => {
+    const map = new Map<
+      RegimeId,
+      { avgHoldDays: number | null; worstMaePct: number | null; worstClosePct: number | null }
+    >();
+    for (const rid of REGIME_IDS) {
+      const regTrades = activeTrades.filter((t) => t.entry_regime === rid);
+      const holds = regTrades
+        .map((t) => t.holding_bars)
+        .filter((v): v is number => v != null && Number.isFinite(v));
+      const avgHoldDays =
+        holds.length > 0 ? holds.reduce((a, b) => a + b, 0) / holds.length : null;
+
+      const maes: number[] = [];
+      for (const t of regTrades) {
+        if (t.mae_pct != null && Number.isFinite(t.mae_pct)) {
+          maes.push(t.mae_pct);
+        } else if (t.pnl_path_pct && t.pnl_path_pct.length > 0) {
+          maes.push(Math.min(...t.pnl_path_pct));
+        }
+      }
+      const worstMaePct = maes.length > 0 ? Math.min(...maes) : null;
+
+      const closePcts = regTrades
+        .map((t) => t.realized_pnl_pct)
+        .filter((v): v is number => v != null && Number.isFinite(v));
+      const worstClosePct = closePcts.length > 0 ? Math.min(...closePcts) : null;
+
+      map.set(rid, { avgHoldDays, worstMaePct, worstClosePct });
+    }
+    return map;
+  }, [activeTrades]);
+
+  const violinRows = useMemo(
+    () => computeRegimeViolinStats(activeTrades),
+    [activeTrades],
+  );
+
+  const forwardClimate = useMemo(
+    () =>
+      computeForwardClimateMix(
+        dailySeries,
+        v25ClimateObs.length > 0 ? v25ClimateObs : bars,
+        activeTrades,
+      ),
+    [dailySeries, v25ClimateObs, bars, activeTrades],
+  );
+
+  const transitions = useMemo(() => computeRegimeTransitions(bars), [bars]);
+  const labelLag = useMemo(() => computeLabelLag(bars), [bars]);
+
   const contiguousBands = useMemo<ContiguousBand[]>(() => {
     const runs: ContiguousBand[] = [];
     for (const bar of bars) {
@@ -123,20 +297,29 @@ export function Chapter3Weather({
     return runs;
   }, [bars]);
 
+  const sortedByTrades = useMemo(
+    () => [...regimeMetrics].sort((a, b) => b.nTrades - a.nTrades),
+    [regimeMetrics],
+  );
+  const dominantRegime = sortedByTrades[0] ?? null;
+  const zeroRegimes = useMemo(
+    () => regimeMetrics.filter((r) => r.nTrades === 0).map((r) => r.name),
+    [regimeMetrics],
+  );
+  const insuffCount = useMemo(
+    () => regimeMetrics.filter((r) => r.insufficient).length,
+    [regimeMetrics],
+  );
+
   const headline = useMemo(() => {
     if (bars.length === 0) {
       return 'No historical price or regime series is attached to this run.';
     }
-    const sorted = [...regimeMetrics].sort((a, b) => b.nTrades - a.nTrades);
-    const dominant = sorted[0];
-    const zeroNames = regimeMetrics.filter((r) => r.nTrades === 0).map((r) => r.name);
-    const insuffCount = regimeMetrics.filter((r) => r.insufficient).length;
-
-    if (zeroNames.length > 0 && dominant) {
-      return `Most trades land in ${dominant.name} (n=${dominant.nTrades}), while ${zeroNames.join(', ')} recorded zero trades.`;
+    if (zeroRegimes.length > 0 && dominantRegime) {
+      return `Most trades land in ${dominantRegime.name} (n=${dominantRegime.nTrades}), while ${zeroRegimes.join(', ')} recorded zero trades.`;
     }
     return `Trades span all four volatility states, but ${insuffCount} of 4 buckets lack 30-trade sample depth.`;
-  }, [bars.length, regimeMetrics]);
+  }, [bars.length, dominantRegime, zeroRegimes, insuffCount]);
 
   // Chart data for per-regime mean return with 95% CI ErrorBar
   const regimeReturnChartData = useMemo(
@@ -174,21 +357,31 @@ export function Chapter3Weather({
       marketRegimes: m.market_regimes,
       stressLevels: m.stress_levels,
       cellMap,
+      populatedCount: m.total_cells - m.insufficient_sample_count,
     };
   }, [bundle.matrix12]);
 
   const anyCountMismatch = regimeMetrics.some((r) => r.nTrades !== r.passportCount);
+  const markov1YMix =
+    forwardClimate.mixes.find((m) => m.id === 'markov_1y') ?? null;
+  const adverseMix =
+    forwardClimate.mixes.find((m) => m.id === 'adverse_bear_stress') ?? null;
+
+  const hasV25Hazard =
+    bundle.v25Climate?.hazard_p01 != null ||
+    Boolean(bundle.v25Climate?.series?.some((s) => s.hazard_p01 != null));
 
   return (
     <div className="space-y-10" data-testid="chapter-3-weather">
-      {/* Chapter Lead */}
-      <ChapterLead
-        eyebrow="Chapter 03 · The Weather — When does it work, and when is the forecast late?"
-        meta={`Regime model ${p?.regime_model_version ?? '1.0.0'} · 4 states`}
+      {/* Chapter 3 Masthead — Sable Heron */}
+      <ChapterMasthead
+        chapterId={3}
+        eyebrow="Chapter 03 · The Weather — When does it work, when does it struggle, and what climate are we in?"
+        meta={`Regime model ${p?.regime_model_version ?? '1.0.0'} · 4 states · v2.5 Shadow (not live authority)`}
         headline={headline}
-        narrative={narrative}
+        evidenceMode={isEvidence}
         evidenceStrip={
-          viewMode === 'evidence' ? (
+          isEvidence ? (
             <>
               <span>sessions={bars.length}</span>
               <span>contiguous_bands={contiguousBands.length}</span>
@@ -200,330 +393,192 @@ export function Chapter3Weather({
             </>
           ) : undefined
         }
-      />
-
-      {/* Section 1: Regime-banded price and strategy equity */}
-      <EditorialExhibit
-        title="Underlying price and strategy equity across four market-stress regimes"
-        subtitle={`Two separate vertical scales sharing one trading-date axis. Bands come from regime model ${p?.regime_model_version ?? '1.0.0'}.`}
-        actions={
-          <>
-            <ToggleTextButton
-              active={horizonTable}
-              onClick={() => setHorizonTable((v) => !v)}
-            >
-              {horizonTable ? 'View as chart' : 'View as table'}
-            </ToggleTextButton>
-            <LensLink
-              lensId="ch3.regime_series"
-              label="GREEN · T1"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </>
-        }
-        footnote={
-          <>
-            n = {bars.length.toLocaleString()} sessions ({bars[0]?.date ?? '—'} to{' '}
-            {bars[bars.length - 1]?.date ?? '—'}), {contiguousBands.length} contiguous regime runs.{' '}
-            {bundle.summary.ticker} close is shown in USD, pre-2020-split share basis; strategy
-            equity (path 0) starts at 1.0 with ~10% of capital deployed per trade, so curve moves
-            appear modest beside unlevered {bundle.summary.ticker}. Observed series — confidence
-            interval not applicable.
-          </>
-        }
       >
-        <div className="space-y-4">
-          {/* Flat Okabe-Ito regime legend — zero pill borders */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-text-2">
-            <span>Regime bands (16% fill):</span>
-            {REGIME_IDS.map((rid) => {
-              const pal = REGIME_PALETTE[rid];
-              return (
-                <span key={rid} className="inline-flex items-center gap-1.5 text-text">
-                  <span
-                    className="inline-block h-2.5 w-2.5 shrink-0"
-                    style={{ backgroundColor: pal.color, opacity: 0.7 }}
-                    aria-hidden="true"
-                  />
-                  <span className="font-semibold">{pal.code}</span>
-                  <span className="text-text-2">{pal.name}</span>
-                </span>
-              );
-            })}
-          </div>
+        <p>
+          Every trading rule is a bet on market weather. Across{' '}
+          <LiveNum>{bars.length.toLocaleString()}</LiveNum> historical sessions on{' '}
+          {bundle.summary.ticker}, activity concentrates in{' '}
+          <LiveNum>{dominantRegime?.name ?? '—'}</LiveNum> (
+          <LiveNum flashKey={dominantRegime?.nTrades}>{dominantRegime?.nTrades ?? 0}</LiveNum>{' '}
+          trades,{' '}
+          <LiveNum
+            flashKey={((dominantRegime?.netPnlUsd ?? 0) * capitalScale).toFixed(2)}
+            tone={(dominantRegime?.netPnlUsd ?? 0) >= 0 ? 'good' : 'bad'}
+          >
+            {dominantRegime ? fmtUsd(dominantRegime.netPnlUsd * capitalScale, true) : '—'}
+          </LiveNum>{' '}
+          net P&amp;L,{' '}
+          <GlossaryTerm
+            termKey="wilson_ci"
+            label="win rate"
+            liveValue={
+              dominantRegime?.winRate != null
+                ? fmtPct(dominantRegime.winRate * 100, 1, false)
+                : '—'
+            }
+          />{' '}
+          of{' '}
+          <LiveNum>
+            {dominantRegime?.winRate != null
+              ? fmtPct(dominantRegime.winRate * 100, 0, false)
+              : '—'}
+          </LiveNum>
+          ).{' '}
+          {zeroRegimes.length > 0
+            ? `${zeroRegimes.join(' and ')} logged zero trades in discovery, so behavior there is untested.`
+            : `${insuffCount} of 4 stress states hold fewer than 30 trades, widening uncertainty intervals substantially.`}
+        </p>
 
-          {bars.length === 0 ? (
-            <p className="py-10 text-center text-xs text-text-2">
-              No market price or strategy equity series available.
-            </p>
-          ) : horizonTable ? (
-            <div className="max-h-[380px] overflow-auto border-y border-hairline">
-              <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
-                <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
-                  <tr>
-                    <th className="py-2 pr-3 font-normal">Start Date</th>
-                    <th className="py-2 px-3 font-normal">End Date</th>
-                    <th className="py-2 px-3 font-normal">Regime</th>
-                    <th className="py-2 px-3 text-right font-normal">Bars</th>
-                    <th className="py-2 px-3 text-right font-normal">End Close (USD)</th>
-                    <th className="py-2 pl-3 text-right font-normal">End Equity</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {contiguousBands.map((band, idx) => {
-                    const pal = REGIME_PALETTE[band.regime];
-                    return (
-                      <tr key={`${band.startDate}-${idx}`}>
-                        <td className="py-1.5 pr-3 text-text">{band.startDate}</td>
-                        <td className="py-1.5 px-3 text-text">{band.endDate}</td>
-                        <td className="py-1.5 px-3 text-text">
-                          {pal.code} · {pal.name}
-                        </td>
-                        <td className="py-1.5 px-3 text-right text-text-2">{band.nBars}</td>
-                        <td className="py-1.5 px-3 text-right text-text">
-                          {band.endClose != null ? fmtUsd(band.endClose) : '—'}
-                        </td>
-                        <td className="py-1.5 pl-3 text-right text-text">
-                          {band.endEquity != null ? band.endEquity.toFixed(4) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        <p>
+          At the trailing edge of the sample, the market sits in{' '}
+          <LiveNum>
+            {bundle.v25Climate?.current_cell ?? forwardClimate.currentStateKey ?? '—'}
+          </LiveNum>
+          . Weighting conditional daily performance by a 1-year Markov transition forecast projects{' '}
+          <LiveNum>{fmtPct(markov1YMix?.expectedAnnReturnPct, 2)}</LiveNum> annualized return (
+          <LiveNum>{fmtPct(adverseMix?.expectedAnnReturnPct, 2)}</LiveNum> under an adverse 2×
+          bear-stress mix). Any 12-cell composite regime diagnostics below are strictly{' '}
+          <strong className="font-medium text-text">v2.5 Shadow (not live authority)</strong> —
+          read-only telemetry not consumed by production bots.
+        </p>
+      </ChapterMasthead>
+
+      {/* Exhibit 1: Historical Crash Protection Replay */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Average volatility numbers blur together calm bull runs and sudden air pockets. Below,
+            we replay the three sharpest stress windows of the modern cycle — the 2020 COVID shock,
+            the 2022 rate bear market, and the 2025 tariff selloff — measuring whether the strategy
+            stepped aside into cash or rode the selloff down.
+          </p>
+        </div>
+
+        <EditorialExhibit
+          title="Historical Crash Protection Replay"
+          subtitle="Re-indexed strategy return vs. unlevered underlying across major historical drawdowns."
+          actions={
+            <div className="flex flex-wrap items-center gap-3">
+              {crashSlices.map((ep) => (
+                <ToggleTextButton
+                  key={ep.id}
+                  active={activeCrashSlice?.id === ep.id}
+                  onClick={() => setSelectedCrashId(ep.id)}
+                >
+                  {ep.label}
+                </ToggleTextButton>
+              ))}
             </div>
+          }
+          footnote={activeCrashSlice?.note}
+        >
+          {!activeCrashSlice || !activeCrashSlice.inCoverage ? (
+            <p className="py-8 text-center text-xs text-text-2">
+              {activeCrashSlice?.label ?? 'Selected episode'} (
+              {activeCrashSlice?.startDate ?? '—'} → {activeCrashSlice?.endDate ?? '—'}) falls
+              outside the covered discovery window for this snapshot.
+            </p>
           ) : (
             <div className="space-y-4">
-              {/* Top Panel: Underlying Close Price */}
-              <div>
-                <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-text-2 tabular-nums">
-                  <span>
-                    {bundle.summary.ticker} Close Price — USD, pre-2020-split share basis
-                  </span>
-                  <span>
-                    {bars[0]?.close != null ? fmtUsd(bars[0].close) : '—'} →{' '}
-                    {bars[bars.length - 1]?.close != null
-                      ? fmtUsd(bars[bars.length - 1].close)
-                      : '—'}
-                  </span>
+              {/* 5-metric crash episode hairline strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono text-xs tabular-nums">
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Strategy Return
+                  </div>
+                  <div
+                    className={`mt-0.5 text-base font-medium ${
+                      (activeCrashSlice.episodeReturnPct ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+                    }`}
+                  >
+                    {fmtPct(activeCrashSlice.episodeReturnPct, 2)}
+                  </div>
+                  <div className="text-[10px] text-text-2">
+                    vs {bundle.summary.ticker} {fmtPct(activeCrashSlice.benchmarkReturnPct, 1)}
+                  </div>
                 </div>
-                <div className="h-[210px] w-full">
-                  <ResponsiveContainer width="100%" height={210}>
-                    <LineChart
-                      data={bars}
-                      syncId="ch3-horizon"
-                      margin={{ top: 8, right: 16, left: 20, bottom: 8 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                      {contiguousBands.map((band, idx) => (
-                        <ReferenceArea
-                          key={`p-${idx}`}
-                          x1={band.startDate}
-                          x2={band.endDate}
-                          fill={REGIME_PALETTE[band.regime].color}
-                          fillOpacity={0.16}
-                          stroke="var(--text-2)"
-                          strokeOpacity={0.18}
-                          strokeWidth={0.5}
-                          ifOverflow="extendDomain"
-                        />
-                      ))}
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        minTickGap={60}
-                        tickFormatter={(d: string) => d.slice(0, 7)}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        tickFormatter={(v: number) => `$${Math.round(v)}`}
-                        domain={['auto', 'auto']}
-                        label={{
-                          value: 'Close (USD, pre-2020-split)',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -8,
-                          style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                        }}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          color: 'var(--text)',
-                          fontSize: 11,
-                        }}
-                        formatter={(val: number) => [
-                          fmtUsd(val),
-                          `${bundle.summary.ticker} Close (pre-2020-split)`,
-                        ]}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="close"
-                        stroke="var(--text)"
-                        strokeWidth={1.6}
-                        dot={false}
-                        isAnimationActive={false}
-                        connectNulls
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Strategy Max DD
+                  </div>
+                  <div className="mt-0.5 text-base font-medium text-alert">
+                    {activeCrashSlice.episodeMaxDdPct != null
+                      ? `-${activeCrashSlice.episodeMaxDdPct.toFixed(2)}%`
+                      : '—'}
+                  </div>
+                  <div className="text-[10px] text-text-2">
+                    Stock DD{' '}
+                    {activeCrashSlice.benchmarkMaxDdPct != null
+                      ? `-${activeCrashSlice.benchmarkMaxDdPct.toFixed(1)}%`
+                      : '—'}
+                  </div>
+                </div>
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Active Trades
+                  </div>
+                  <div className="mt-0.5 text-base font-medium text-text">
+                    {activeCrashSlice.tradesActive}
+                  </div>
+                  <div className="text-[10px] text-text-2">
+                    {activeCrashSlice.nSessions} sessions
+                  </div>
+                </div>
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Flat in Cash
+                  </div>
+                  <div className="mt-0.5 text-base font-medium text-text">
+                    {activeCrashSlice.pctSessionsFlatInCash != null
+                      ? `${activeCrashSlice.pctSessionsFlatInCash.toFixed(0)}%`
+                      : '—'}
+                  </div>
+                  <div className="text-[10px] text-text-2">% of crash sessions</div>
+                </div>
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Excess vs Stock
+                  </div>
+                  <div
+                    className={`mt-0.5 text-base font-medium ${
+                      (activeCrashSlice.excessReturnPct ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+                    }`}
+                  >
+                    {fmtPct(activeCrashSlice.excessReturnPct, 1)}
+                  </div>
+                  <div className="text-[10px] text-text-2">
+                    {activeCrashSlice.recoveryDays != null
+                      ? `Recov. ${activeCrashSlice.recoveryDays}b`
+                      : 'Unrecovered in window'}
+                  </div>
                 </div>
               </div>
 
-              {/* Bottom Panel: Strategy Equity Curve */}
-              <div className="pt-2 border-t border-hairline">
-                <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-text-2 tabular-nums">
-                  <span>Strategy Equity — Start = 1.0 · ~10% capital deployed per trade</span>
-                  <span>
-                    End equity:{' '}
-                    {bars[bars.length - 1]?.equity != null
-                      ? bars[bars.length - 1].equity!.toFixed(4)
-                      : '—'}
-                  </span>
-                </div>
-                <div className="h-[220px] w-full">
-                  <ResponsiveContainer width="100%" height={220}>
-                    <LineChart
-                      data={bars}
-                      syncId="ch3-horizon"
-                      margin={{ top: 8, right: 16, left: 20, bottom: 26 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                      {contiguousBands.map((band, idx) => (
-                        <ReferenceArea
-                          key={`e-${idx}`}
-                          x1={band.startDate}
-                          x2={band.endDate}
-                          fill={REGIME_PALETTE[band.regime].color}
-                          fillOpacity={0.16}
-                          stroke="var(--text-2)"
-                          strokeOpacity={0.18}
-                          strokeWidth={0.5}
-                          ifOverflow="extendDomain"
-                        />
-                      ))}
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        minTickGap={60}
-                        tickFormatter={(d: string) => d.slice(0, 7)}
-                        label={{
-                          value: 'Trading Session Date (YYYY-MM)',
-                          position: 'insideBottom',
-                          offset: -16,
-                          style: { fontSize: 10, fill: 'var(--text-2)' },
-                        }}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        tickFormatter={(v: number) => v.toFixed(3)}
-                        domain={['auto', 'auto']}
-                        label={{
-                          value: 'Equity (start = 1.0)',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -8,
-                          style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                        }}
-                      />
-                      <ReferenceLine y={1.0} stroke="var(--text-2)" strokeDasharray="3 3" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          color: 'var(--text)',
-                          fontSize: 11,
-                        }}
-                        formatter={(val: number) => [val.toFixed(4), 'Strategy Equity']}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="equity"
-                        stroke={SERIES_PALETTE.strategy}
-                        strokeWidth={2}
-                        dot={false}
-                        isAnimationActive={false}
-                        connectNulls
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </EditorialExhibit>
-
-      {/* Section 2: 7/5 Grid — Per-Regime Breakdown & Transition/Label-Lag Diagnostics */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left 7 cols: Per-Regime Performance */}
-        <EditorialExhibit
-          className="lg:col-span-7"
-          title="Win rate, mean return, and sample depth by entry regime"
-          subtitle="Grouped by closed-trade entry regime; buckets under 30 trades are flagged insufficient."
-          actions={
-            <>
-              <ToggleTextButton
-                active={metricsTable}
-                onClick={() => setMetricsTable((v) => !v)}
-              >
-                {metricsTable ? 'View as chart' : 'View as table'}
-              </ToggleTextButton>
-              <LensLink
-                lensId="ch3.regime_metrics"
-                label="YELLOW · T1"
-                lensOn={lensOn}
-                onInspect={onInspectLens}
-              />
-            </>
-          }
-          footnote={
-            <>
-              n = {closedTrades.length} closed trades across {bars.length.toLocaleString()} bars.
-              Win rate intervals use Wilson 95% CI; mean return intervals use ±1.96·s/√n. Intervals
-              are suppressed when n &lt; 2, and buckets with n &lt; 30 are marked insufficient.
-              Missing passport keys represent zero trades.
-            </>
-          }
-        >
-          <div className="space-y-4">
-            {!metricsTable && (
-              <div className="h-[220px] w-full">
-                <ResponsiveContainer width="100%" height={220}>
-                  <ComposedChart
-                    layout="vertical"
-                    data={regimeReturnChartData}
-                    margin={{ top: 8, right: 26, left: 26, bottom: 24 }}
+              <div className="h-[225px] w-full">
+                <ResponsiveContainer width="100%" height={225}>
+                  <LineChart
+                    data={crashChartData}
+                    margin={{ top: 10, right: 16, left: 16, bottom: 22 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
                     <XAxis
-                      type="number"
+                      dataKey="date"
                       tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      tickFormatter={(v: number) => `${v.toFixed(1)}%`}
-                      label={{
-                        value: 'Mean Trade Return % (with 95% CI when n ≥ 2)',
-                        position: 'insideBottom',
-                        offset: -15,
-                        style: { fontSize: 10, fill: 'var(--text-2)' },
-                      }}
+                      minTickGap={40}
+                      tickFormatter={(d: string) => d.slice(5)}
                     />
                     <YAxis
-                      type="category"
-                      dataKey="label"
-                      width={96}
                       tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      tickFormatter={(v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(0)}%`}
                       label={{
-                        value: 'Entry Regime',
+                        value: 'Re-indexed Return (%)',
                         angle: -90,
                         position: 'insideLeft',
-                        offset: -14,
+                        offset: -4,
                         style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
                       }}
                     />
-                    <ReferenceLine x={0} stroke="var(--text-2)" />
+                    <ReferenceLine y={0} stroke="var(--hairline-strong)" />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: 'var(--surface)',
@@ -531,342 +586,422 @@ export function Chapter3Weather({
                         color: 'var(--text)',
                         fontSize: 11,
                       }}
-                      formatter={(val: number, _name, item) => {
-                        const row = item?.payload as
-                          | { nTrades?: number; ciHalfWidth?: number }
-                          | undefined;
-                        if (val == null || !Number.isFinite(val)) return ['—', 'Mean Return'];
-                        const ciStr =
-                          row && row.nTrades != null && row.nTrades >= 2 && row.ciHalfWidth
-                            ? ` ± ${row.ciHalfWidth.toFixed(2)}%`
-                            : ' (CI suppressed)';
-                        return [`${val.toFixed(2)}%${ciStr} (n=${row?.nTrades ?? 0})`, 'Mean Return'];
-                      }}
+                      formatter={(val: number, name: string) => [
+                        fmtPct(val, 2),
+                        name === 'strategyPct'
+                          ? 'Strategy (~10% notional)'
+                          : `${bundle.summary.ticker} Buy & Hold`,
+                      ]}
                     />
-                    <Bar
-                      dataKey="meanReturnPct"
-                      barSize={18}
+                    <Line
+                      type="monotone"
+                      dataKey="benchmarkPct"
+                      stroke="var(--text-3)"
+                      strokeWidth={1.4}
+                      strokeDasharray="4 3"
+                      dot={false}
                       isAnimationActive={false}
-                      radius={[2, 2, 2, 2]}
-                    >
-                      {regimeReturnChartData.map((entry) => (
-                        <Cell
-                          key={entry.label}
-                          fill={entry.color}
-                          fillOpacity={entry.insufficient ? 0.45 : 0.85}
-                          stroke="var(--text-2)"
-                          strokeWidth={0.75}
-                        />
-                      ))}
-                      <ErrorBar
-                        dataKey="ciHalfWidth"
-                        width={5}
-                        strokeWidth={1.6}
-                        stroke="var(--text)"
-                        direction="x"
-                      />
-                    </Bar>
-                  </ComposedChart>
+                      connectNulls
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="strategyPct"
+                      stroke={SERIES_PALETTE.strategy}
+                      strokeWidth={2.2}
+                      dot={false}
+                      isAnimationActive={false}
+                      connectNulls
+                    />
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
-            )}
-
-            {/* Complete metric breakdown table */}
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    <th className="py-2 pr-3 font-normal">Regime</th>
-                    <th className="py-2 pr-3 text-right font-normal">Trades</th>
-                    <th className="py-2 pr-3 text-right font-normal">Win Rate (95% CI)</th>
-                    <th className="py-2 pr-3 text-right font-normal">Mean Ret % (95% CI)</th>
-                    <th className="py-2 pr-3 text-right font-normal">Net P&L</th>
-                    <th className="py-2 text-right font-normal">Trades / 100b</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
-                  {regimeMetrics.map((row) => {
-                    const pal = REGIME_PALETTE[row.regime];
-                    const mismatch = row.nTrades !== row.passportCount;
-                    return (
-                      <tr key={row.regime}>
-                        <td className="py-2.5 pr-3">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span
-                              className="inline-block h-2.5 w-2.5 shrink-0"
-                              style={{ backgroundColor: pal.color, opacity: 0.75 }}
-                              aria-hidden="true"
-                            />
-                            <span className="font-medium text-text">
-                              {pal.code} · {pal.name}
-                            </span>
-                            {row.insufficient && (
-                              <StatusWord tone="warn">Insufficient</StatusWord>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right text-text">
-                          {row.nTrades}
-                          {mismatch && (
-                            <span className="block text-[10px] text-text-2">
-                              passport: {row.passportCount}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 pr-3 text-right text-text">
-                          {row.winRate != null ? fmtPct(row.winRate * 100, 1, false) : '—'}
-                          <span className="block text-[10px] text-text-2">
-                            {row.winRateCi
-                              ? `[${(row.winRateCi[0] * 100).toFixed(0)}%, ${(row.winRateCi[1] * 100).toFixed(0)}%]`
-                              : '—'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right text-text">
-                          {row.meanReturnPct != null ? fmtPct(row.meanReturnPct, 2) : '—'}
-                          <span className="block text-[10px] text-text-2">
-                            {row.meanReturnCi
-                              ? `[${row.meanReturnCi[0].toFixed(2)}%, ${row.meanReturnCi[1].toFixed(2)}%]`
-                              : '—'}
-                          </span>
-                        </td>
-                        <td
-                          className={`py-2.5 pr-3 text-right font-medium ${
-                            row.netPnlUsd > 0
-                              ? 'text-mint'
-                              : row.netPnlUsd < 0
-                                ? 'text-alert'
-                                : 'text-text-2'
-                          }`}
-                        >
-                          {row.nTrades > 0 ? fmtUsd(row.netPnlUsd, true) : '—'}
-                        </td>
-                        <td className="py-2.5 text-right text-text-2">
-                          {row.tradesPer100Bars != null ? fmtNum(row.tradesPer100Bars, 1) : '—'}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
             </div>
-
-            {anyCountMismatch && (
-              <EditorialNote label="Count discrepancy:" tone="warn">
-                Closed-trade counts and passport{' '}
-                <span className="font-mono text-text">n_trades_per_regime</span> differ; both
-                figures are shown above.
-              </EditorialNote>
-            )}
-          </div>
+          )}
         </EditorialExhibit>
+      </div>
 
-        {/* Right 5 cols: Transition Matrix + 3σ Shock Label-Lag */}
-        <div className="lg:col-span-5 space-y-10">
-          {/* Transition Matrix */}
+      {/* Exhibit 2 & 3: Per-Regime Performance (with CI + Hold + MAE) + Grouped Regime Violin & IQR */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Grouping trades by market-stress state shows where profits actually originate — and how
+            wide the error bars remain when a regime has fewer than 30 trades. Look at both the
+            confidence intervals on the left and the full per-trade return shapes on the right:
+            skewed tails often matter far more than the mean.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
+          {/* Left 7 cols: Per-Regime Performance with Wilson/Student-t CI + Hold Days + Worst MAE */}
           <EditorialExhibit
-            title="Regime transition probabilities and mean dwell time"
-            subtitle="Bar-to-bar empirical Markov transitions across expanded regime bands."
-            footnote={
+            className="xl:col-span-7"
+            title="Win rate, mean return, hold duration & MAE by entry regime"
+            subtitle="Buckets under 30 trades are flagged insufficient; Wilson 95% CI and Student-t 95% CI shown."
+            actions={
               <>
-                n = {transitions.nTransitions} state switches across {bars.length.toLocaleString()}{' '}
-                bars. Point estimates; interval not available.
+                <ToggleTextButton
+                  active={metricsTable}
+                  onClick={() => setMetricsTable((v) => !v)}
+                >
+                  {metricsTable ? 'View as chart' : 'View as table'}
+                </ToggleTextButton>
+                <LensLink
+                  lensId="ch3.regime_metrics"
+                  label="YELLOW · T1"
+                  lensOn={lensOn}
+                  onInspect={onInspectLens}
+                />
               </>
             }
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                <thead>
-                  <tr className="border-b border-hairline-strong text-text-2">
-                    <th className="py-1.5 pr-2 text-left font-normal">From \ To</th>
-                    {REGIME_IDS.map((rid) => (
-                      <th key={rid} className="px-1.5 py-1.5 text-right font-normal">
-                        {REGIME_PALETTE[rid].code}
-                      </th>
-                    ))}
-                    <th className="pl-2 py-1.5 text-right font-normal">Dwell (b)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {REGIME_IDS.map((fromId) => (
-                    <tr key={fromId}>
-                      <th scope="row" className="py-2 pr-2 text-left font-medium text-text">
-                        {REGIME_PALETTE[fromId].code} · {REGIME_PALETTE[fromId].name}
-                      </th>
-                      {REGIME_IDS.map((toId) => {
-                        const prob = transitions.probabilities[fromId]?.[toId] ?? null;
-                        const count = transitions.counts[fromId]?.[toId] ?? 0;
-                        const alpha = prob != null ? Math.min(0.3, prob * 0.3) : 0;
-                        return (
-                          <td
-                            key={toId}
-                            className="px-1.5 py-2 text-right text-text"
-                            style={{
-                              backgroundColor:
-                                alpha > 0
-                                  ? `rgba(0, 114, 178, ${alpha.toFixed(3)})`
-                                  : undefined,
-                            }}
-                          >
-                            <div>{prob != null ? `${(prob * 100).toFixed(0)}%` : '—'}</div>
-                            {viewMode === 'evidence' && (
-                              <div className="text-[9px] text-text-2">c={count}</div>
-                            )}
-                          </td>
-                        );
-                      })}
-                      <td className="pl-2 py-2 text-right text-text-2">
-                        {transitions.meanDwellBars[fromId] != null
-                          ? fmtNum(transitions.meanDwellBars[fromId], 1)
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </EditorialExhibit>
-
-          {/* 3σ Shock Label-Lag Diagnostic */}
-          <EditorialExhibit
-            title="How quickly regime labels react to 3σ price shocks"
-            subtitle="Bars until stress regime escalates after a ≥3σ single-day log-return shock."
-            actions={
-              <LensLink
-                lensId="ch3.label_lag"
-                label="YELLOW · T1"
-                lensOn={lensOn}
-                onInspect={onInspectLens}
-              />
-            }
             footnote={
               <>
-                n = {labelLag.events.length} deduplicated shocks (|ln(Cₜ/Cₜ₋₁)| ≥ 3σ using prior
-                63-bar rolling σ excluding t; min 10-bar spacing; search window h = 0..10 bars).
-                Descriptive lag — interval not available.
+                n = {activeTrades.length} closed trades across {bars.length.toLocaleString()} bars.
+                Win-rate intervals use Wilson 95% CI; mean-return intervals use two-sided Student-t
+                95% CI. Intervals are suppressed when n &lt; 2, and buckets with n &lt; 30 are
+                marked insufficient. Worst MAE falls back to close-to-close trade floor when
+                intraday MAE is not persisted.
               </>
             }
           >
             <div className="space-y-4">
-              {/* Hairline 3-col numeric strip */}
-              <div className="grid grid-cols-3 gap-4 pb-4 border-b border-hairline font-mono tabular-nums">
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    Median Lag
-                  </div>
-                  <div className="mt-0.5 text-base font-medium text-text">
-                    {labelLag.medianLagBars != null
-                      ? `${fmtNum(labelLag.medianLagBars, 1)} b`
-                      : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    Response Rate
-                  </div>
-                  <div className="mt-0.5 text-base font-medium text-text">
-                    {labelLag.responseRate != null
-                      ? fmtPct(labelLag.responseRate * 100, 0, false)
-                      : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    3σ Shocks
-                  </div>
-                  <div className="mt-0.5 text-base font-medium text-text">
-                    n = {labelLag.events.length}
-                  </div>
-                </div>
-              </div>
-
-              {labelLag.events.length === 0 ? (
-                <p className="text-xs text-text-2">
-                  No ≥3σ price shocks detected after the 63-bar rolling volatility warmup.
-                </p>
-              ) : (
-                <div className="max-h-[175px] overflow-auto border-y border-hairline">
-                  <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                    <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
-                      <tr>
-                        <th className="py-1.5 pr-2 text-left font-normal">Shock Date</th>
-                        <th className="py-1.5 px-2 text-right font-normal">1d Return</th>
-                        <th className="py-1.5 pl-2 text-right font-normal">Label Lag</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-hairline">
-                      {labelLag.events.map((ev) => (
-                        <tr key={ev.date}>
-                          <td className="py-1.5 pr-2 text-text">{ev.date}</td>
-                          <td
-                            className={`py-1.5 px-2 text-right ${
-                              ev.returnPct >= 0 ? 'text-mint' : 'text-alert'
-                            }`}
-                          >
-                            {fmtPct(ev.returnPct, 2)}
-                          </td>
-                          <td className="py-1.5 pl-2 text-right text-text-2">
-                            {ev.lagBars != null ? `${ev.lagBars} bars` : 'No response'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {!metricsTable && (
+                <div className="h-[220px] w-full">
+                  <ResponsiveContainer width="100%" height={220}>
+                    <ComposedChart
+                      layout="vertical"
+                      data={regimeReturnChartData}
+                      margin={{ top: 8, right: 26, left: 26, bottom: 24 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                      <XAxis
+                        type="number"
+                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                        tickFormatter={(v: number) => `${v.toFixed(1)}%`}
+                        label={{
+                          value: 'Mean Trade Return % (with 95% CI when n ≥ 2)',
+                          position: 'insideBottom',
+                          offset: -15,
+                          style: { fontSize: 10, fill: 'var(--text-2)' },
+                        }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="label"
+                        width={96}
+                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      />
+                      <ReferenceLine x={0} stroke="var(--text-2)" />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--surface)',
+                          borderColor: 'var(--hairline-strong)',
+                          color: 'var(--text)',
+                          fontSize: 11,
+                        }}
+                        formatter={(val: number, _name, item) => {
+                          const row = item?.payload as
+                            | { nTrades?: number; ciHalfWidth?: number }
+                            | undefined;
+                          if (val == null || !Number.isFinite(val)) return ['—', 'Mean Return'];
+                          const ciStr =
+                            row && row.nTrades != null && row.nTrades >= 2 && row.ciHalfWidth
+                              ? ` ± ${row.ciHalfWidth.toFixed(2)}%`
+                              : ' (CI suppressed)';
+                          return [
+                            `${val.toFixed(2)}%${ciStr} (n=${row?.nTrades ?? 0})`,
+                            'Mean Return',
+                          ];
+                        }}
+                      />
+                      <Bar
+                        dataKey="meanReturnPct"
+                        barSize={18}
+                        isAnimationActive={false}
+                        radius={[2, 2, 2, 2]}
+                      >
+                        {regimeReturnChartData.map((entry) => (
+                          <Cell
+                            key={entry.label}
+                            fill={entry.color}
+                            fillOpacity={entry.insufficient ? 0.45 : 0.85}
+                            stroke="var(--text-2)"
+                            strokeWidth={0.75}
+                          />
+                        ))}
+                        <ErrorBar
+                          dataKey="ciHalfWidth"
+                          width={5}
+                          strokeWidth={1.6}
+                          stroke="var(--text)"
+                          direction="x"
+                        />
+                      </Bar>
+                    </ComposedChart>
+                  </ResponsiveContainer>
                 </div>
               )}
+
+              {/* Complete per-regime table including Avg Hold Days & Worst MAE Dip */}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                      <th className="py-2 pr-2 font-normal">Regime</th>
+                      <th className="py-2 px-2 text-right font-normal">Trades</th>
+                      <th className="py-2 px-2 text-right font-normal">
+                        Win Rate <GlossaryTerm termKey="wilson_ci" iconOnly />
+                      </th>
+                      <th className="py-2 px-2 text-right font-normal">Mean Ret %</th>
+                      <th className="py-2 px-2 text-right font-normal">Avg Hold</th>
+                      <th className="py-2 px-2 text-right font-normal">Worst MAE Dip</th>
+                      <th className="py-2 pl-2 text-right font-normal">Net P&amp;L</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
+                    {regimeMetrics.map((row) => {
+                      const pal = REGIME_PALETTE[row.regime];
+                      const mismatch = !scenario.dropTop3 && row.nTrades !== row.passportCount;
+                      const extra = regimeExtras.get(row.regime);
+                      const scaledPnl = row.netPnlUsd * capitalScale;
+                      return (
+                        <tr key={row.regime}>
+                          <td className="py-2.5 pr-2">
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span
+                                className="inline-block h-2.5 w-2.5 shrink-0"
+                                style={{ backgroundColor: pal.color, opacity: 0.75 }}
+                                aria-hidden="true"
+                              />
+                              <span className="font-medium text-text">
+                                {pal.code} · {pal.name}
+                              </span>
+                              {row.insufficient && (
+                                <StatusWord tone="warn">Insufficient</StatusWord>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-text">
+                            {row.nTrades}
+                            {mismatch && (
+                              <span className="block text-[9.5px] text-text-3">
+                                pass: {row.passportCount}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-text">
+                            {row.winRate != null ? fmtPct(row.winRate * 100, 1, false) : '—'}
+                            <span className="block text-[9.5px] text-text-3">
+                              {row.winRateCi
+                                ? `[${(row.winRateCi[0] * 100).toFixed(0)}%, ${(row.winRateCi[1] * 100).toFixed(0)}%]`
+                                : '—'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-text">
+                            {row.meanReturnPct != null ? fmtPct(row.meanReturnPct, 2) : '—'}
+                            <span className="block text-[9.5px] text-text-3">
+                              {row.meanReturnCi
+                                ? `[${row.meanReturnCi[0].toFixed(1)}%, ${row.meanReturnCi[1].toFixed(1)}%]`
+                                : '—'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-text-2">
+                            {extra?.avgHoldDays != null ? `${extra.avgHoldDays.toFixed(1)}d` : '—'}
+                          </td>
+                          <td className="py-2.5 px-2 text-right text-text-2">
+                            {extra?.worstMaePct != null ? (
+                              <span className="text-alert">{fmtPct(extra.worstMaePct, 2)}</span>
+                            ) : extra?.worstClosePct != null ? (
+                              <span>
+                                —
+                                <span className="block text-[9.5px] text-text-3">
+                                  min {fmtPct(extra.worstClosePct, 1)}
+                                </span>
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                          <td
+                            className={`py-2.5 pl-2 text-right font-medium ${
+                              scaledPnl > 0
+                                ? 'text-mint'
+                                : scaledPnl < 0
+                                  ? 'text-alert'
+                                  : 'text-text-2'
+                            }`}
+                          >
+                            {row.nTrades > 0 ? fmtUsd(scaledPnl, true) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {anyCountMismatch && !scenario.dropTop3 && (
+                <EditorialNote label="Count discrepancy:" tone="warn">
+                  Closed-trade counts and passport{' '}
+                  <span className="font-mono text-text">n_trades_per_regime</span> differ; both
+                  figures are shown above.
+                </EditorialNote>
+              )}
             </div>
+          </EditorialExhibit>
+
+          {/* Right 5 cols: Grouped Regime Violin + IQR Plots */}
+          <EditorialExhibit
+            className="xl:col-span-5"
+            title="Per-Regime Return Violins & IQR"
+            subtitle="Silverman KDE trade-return shapes overlaid with P10–P90 whiskers, Q1–Q3 box, and median."
+          >
+            <RegimeViolinPlot rows={violinRows} />
           </EditorialExhibit>
         </div>
       </div>
 
-      {/* Section 3: 4-col Hazard Panel + 8-col 12-Cell Composite Matrix */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* 4-col Hazard Panel (honest empty state, zero synthetic curves) */}
+      {/* Exhibit 4: Forward Climate-Mix Expectancy Table */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Past performance reflects the exact sequence of calm and crisis days that happened to
+            occur in discovery. Below, we hold conditional per-regime behavior fixed and re-weight
+            expected annual return, volatility, and Sharpe across four forward climate scenarios —
+            including a 1-year Markov chain projection from the latest state and an adverse
+            double-stress bear mix.
+          </p>
+        </div>
+
         <EditorialExhibit
-          className="lg:col-span-4"
-          title={V8_RELABELS.hazardScore}
-          subtitle="Transition hazard telemetry diagnostic."
-          actions={
-            <LensLink
-              lensId="ch3.hazard"
-              label="AMBER · T2"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
+          title="Forward Climate-Mix Expectancy"
+          subtitle={
+            v25ClimateObs.length > 0
+              ? 'Conditional daily return expectations under v2.5 Shadow climate states (not live authority).'
+              : 'Conditional daily return expectations across four stress-regime occupancy mixes.'
+          }
+          footnote={
+            <>
+              Computed across n = {forwardClimate.nAlignedDays.toLocaleString()} aligned trading
+              sessions via law of total variance. Conditional expectations assume stationary
+              within-regime distributions and do not include live execution slippage drift.
+            </>
           }
         >
-          <div className="space-y-4">
-            <EditorialNote label="Not captured in AB-413.">
-              No calibrated or raw p01 transition hazard series is persisted in these artifacts. No
-              synthetic curve is fabricated.
-            </EditorialNote>
-
-            {bundle.matrix12?.transition_phase_totals && (
-              <div className="border-t border-hairline pt-4 space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                  Persisted Transition Phase Totals
-                </div>
-                <dl className="divide-y divide-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
-                  {Object.entries(bundle.matrix12.transition_phase_totals).map(
-                    ([phase, count]) => (
-                      <div key={phase} className="py-1.5 flex justify-between gap-2">
-                        <dt className="text-text-2">{phase}</dt>
-                        <dd className="text-text font-medium">{count}</dd>
-                      </div>
-                    ),
-                  )}
-                </dl>
+          {forwardClimate.mixes.length === 0 ? (
+            <p className="py-8 text-center text-xs text-text-2">
+              Insufficient aligned regime and daily return observations to model forward climate
+              mixes.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">Climate Mix Scenario</th>
+                      <th className="py-2 px-3 font-normal">Regime Weights</th>
+                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Ret</th>
+                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Vol</th>
+                      <th className="py-2 pl-3 text-right font-normal">Exp. Sharpe</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {forwardClimate.mixes.map((mix) => (
+                      <tr key={mix.id}>
+                        <td className="py-2.5 pr-3 align-top">
+                          <div className="font-medium text-text">{mix.label}</div>
+                          <div className="text-[11px] text-text-2 mt-0.5">{mix.description}</div>
+                        </td>
+                        <td className="py-2.5 px-3 align-middle min-w-[170px]">
+                          <div
+                            className="h-2.5 w-full flex overflow-hidden border border-hairline bg-bg-2"
+                            aria-label={`Regime mix weights for ${mix.label}`}
+                          >
+                            {forwardClimate.stateKeys.map((k) => {
+                              const w = mix.weights[k] ?? 0;
+                              if (w <= 0.001) return null;
+                              return (
+                                <span
+                                  key={k}
+                                  title={`${k}: ${(w * 100).toFixed(1)}%`}
+                                  style={{
+                                    width: `${(w * 100).toFixed(1)}%`,
+                                    backgroundColor: colorForStateKey(k),
+                                  }}
+                                  className="h-full block opacity-80"
+                                />
+                              );
+                            })}
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[9.5px] text-text-3 tabular-nums">
+                            {forwardClimate.stateKeys.map((k) => {
+                              const w = mix.weights[k] ?? 0;
+                              if (w < 0.005) return null;
+                              return (
+                                <span key={k}>
+                                  {k.slice(0, 4)} {(w * 100).toFixed(0)}%
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right align-top font-mono tabular-nums font-medium ${
+                            mix.expectedAnnReturnPct != null && mix.expectedAnnReturnPct >= 0
+                              ? 'text-mint'
+                              : mix.expectedAnnReturnPct != null
+                                ? 'text-alert'
+                                : 'text-text-2'
+                          }`}
+                        >
+                          {fmtPct(mix.expectedAnnReturnPct, 2)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right align-top font-mono tabular-nums text-text-2">
+                          {mix.expectedAnnVolPct != null
+                            ? `${mix.expectedAnnVolPct.toFixed(2)}%`
+                            : '—'}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right align-top font-mono tabular-nums text-text">
+                          {fmtNum(mix.expectedSharpe, 2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-          </div>
-        </EditorialExhibit>
 
-        {/* 8-col 12-Cell Composite Matrix */}
+              {/* Break-even crisis share readout */}
+              <div className="border-t border-hairline pt-3 flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs tabular-nums">
+                <span className="text-text-2">Break-even Crisis occupancy share (E[ret] = 0%):</span>
+                <span className="font-medium text-text">
+                  {forwardClimate.breakEvenCrisisShare != null
+                    ? `${(forwardClimate.breakEvenCrisisShare * 100).toFixed(1)}% of trading days in Crisis`
+                    : 'No zero crossing inside 0–100% Crisis occupancy'}
+                </span>
+              </div>
+            </div>
+          )}
+        </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 5: 12-Cell Composite Regime Matrix (v2.5 Shadow) */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Beyond the four volatility stress bands used in discovery, our research pipeline tracks
+            a finer 12-cell grid crossing trend direction (Bull, Bear, Sideways) with stress level
+            (Calm through Crisis). This composite surface remains{' '}
+            <strong className="font-medium text-text">v2.5 Shadow (not live authority)</strong>; any
+            cell without sufficient sample depth stays hatched and masked rather than displaying
+            placeholder zeros.
+          </p>
+        </div>
+
         <EditorialExhibit
-          className="lg:col-span-8"
           title="12-Cell Composite Regime Matrix"
           subtitle={`${V8_RELABELS.regimeShadow}${
             bundle.matrix12
-              ? ` · ${bundle.matrix12.insufficient_sample_count}/${bundle.matrix12.total_cells} insufficient`
+              ? ` · ${matrixGrid?.populatedCount ?? 0}/${bundle.matrix12.total_cells} populated · ${bundle.matrix12.insufficient_sample_count}/${bundle.matrix12.total_cells} insufficient`
               : ''
           }`}
           actions={
@@ -881,21 +1016,20 @@ export function Chapter3Weather({
             matrixGrid ? (
               <>
                 n = {bundle.matrix12?.total_cells ?? 12} cells (3 market regimes × 4 stress levels).
-                Distinct from the 4-state bands above (regime model{' '}
+                Distinct from the 4-state bands below (regime model{' '}
                 {p?.regime_model_version ?? '1.0.0'}), this shadow surface is read-only and not
-                consumed by live bots. Stored placeholder zeros for Sharpe and win rate on
-                insufficient cells are intentionally hidden and shown as “—”.
+                consumed by live bots. Stored placeholder zeros on insufficient cells are
+                intentionally hidden as “—”.
               </>
             ) : undefined
           }
         >
           {!matrixGrid ? (
             <p className="py-6 text-center text-xs text-text-2">
-              12-cell composite regime matrix is not attached to this snapshot.
+              12-cell composite regime matrix is not attached to this snapshot (v2.5 Shadow).
             </p>
           ) : (
             <>
-              {/* Desktop 3×4 hairline matrix */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
                   <thead>
@@ -935,11 +1069,11 @@ export function Chapter3Weather({
                                 <div className="space-y-0.5">
                                   <div className="flex items-baseline justify-between gap-2">
                                     <StatusWord tone="muted">Insufficient</StatusWord>
-                                    <span className="text-[10px] text-text-2">
+                                    <span className="text-[10px] text-text-3">
                                       n={cell?.n_trades ?? 0}
                                     </span>
                                   </div>
-                                  <div className="text-xs text-text-2">—</div>
+                                  <div className="text-xs text-text-3">—</div>
                                 </div>
                               ) : (
                                 <div className="space-y-0.5">
@@ -955,6 +1089,10 @@ export function Chapter3Weather({
                                     SR {fmtNum(cell.sharpe, 2)} ·{' '}
                                     {fmtPct(cell.win_rate * 100, 0, false)}
                                   </div>
+                                  <div className="text-[10px] text-text-3">
+                                    Avg {fmtPct(cell.avg_return_pct, 2)} · Pos{' '}
+                                    {(cell.max_position_pct * 100).toFixed(0)}%
+                                  </div>
                                 </div>
                               )}
                             </td>
@@ -966,7 +1104,6 @@ export function Chapter3Weather({
                 </table>
               </div>
 
-              {/* Mobile (<768px) hairline grouped list */}
               <div className="md:hidden divide-y divide-hairline border-y border-hairline">
                 {matrixGrid.marketRegimes.map((mr) => (
                   <div key={mr} className="py-3 space-y-2">
@@ -1011,6 +1148,736 @@ export function Chapter3Weather({
             </>
           )}
         </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 6: Underlying Price + Strategy Equity Regime-Banded Chart (preserved v9) + Label-Lag Summary */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            To verify whether regime labels arrive in time to protect live capital, trace the full
+            multi-year underlying price and strategy equity side-by-side over the 4-state regime
+            bands. Across {transitions.nTransitions} regime switches and{' '}
+            <LiveNum>{labelLag.events.length}</LiveNum> single-day ≥3σ price shocks, stress labels
+            escalated at a median lag of{' '}
+            <LiveNum>
+              {labelLag.medianLagBars != null ? `${fmtNum(labelLag.medianLagBars, 1)} bars` : '—'}
+            </LiveNum>{' '}
+            ({labelLag.responseRate != null ? fmtPct(labelLag.responseRate * 100, 0, false) : '—'}{' '}
+            response rate within 10 sessions).
+          </p>
+        </div>
+
+        <EditorialExhibit
+          title="Underlying price and strategy equity across four market-stress regimes"
+          subtitle={`Two separate vertical scales sharing one trading-date axis. Bands come from regime model ${p?.regime_model_version ?? '1.0.0'}.`}
+          actions={
+            <>
+              <ToggleTextButton
+                active={horizonTable}
+                onClick={() => setHorizonTable((v) => !v)}
+              >
+                {horizonTable ? 'View as chart' : 'View as table'}
+              </ToggleTextButton>
+              <LensLink
+                lensId="ch3.regime_series"
+                label="GREEN · T1"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </>
+          }
+          footnote={
+            <>
+              n = {bars.length.toLocaleString()} sessions ({bars[0]?.date ?? '—'} to{' '}
+              {bars[bars.length - 1]?.date ?? '—'}), {contiguousBands.length} contiguous regime
+              runs. {bundle.summary.ticker} close is shown in USD, pre-2020-split share basis;
+              strategy equity (path 0) starts at 1.0 with ~10% of capital deployed per trade.
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-text-2">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                <span>Regime bands (16% fill):</span>
+                {REGIME_IDS.map((rid) => {
+                  const pal = REGIME_PALETTE[rid];
+                  return (
+                    <span key={rid} className="inline-flex items-center gap-1.5 text-text">
+                      <span
+                        className="inline-block h-2.5 w-2.5 shrink-0"
+                        style={{ backgroundColor: pal.color, opacity: 0.7 }}
+                        aria-hidden="true"
+                      />
+                      <span className="font-semibold">{pal.code}</span>
+                      <span className="text-text-2">{pal.name}</span>
+                    </span>
+                  );
+                })}
+              </div>
+              <LensLink
+                lensId="ch3.label_lag"
+                label="Lag audit · YELLOW"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </div>
+
+            {bars.length === 0 ? (
+              <p className="py-10 text-center text-xs text-text-2">
+                No market price or strategy equity series available.
+              </p>
+            ) : horizonTable ? (
+              <div className="max-h-[380px] overflow-auto border-y border-hairline">
+                <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                  <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
+                    <tr>
+                      <th className="py-2 pr-3 font-normal">Start Date</th>
+                      <th className="py-2 px-3 font-normal">End Date</th>
+                      <th className="py-2 px-3 font-normal">Regime</th>
+                      <th className="py-2 px-3 text-right font-normal">Bars</th>
+                      <th className="py-2 px-3 text-right font-normal">End Close (USD)</th>
+                      <th className="py-2 pl-3 text-right font-normal">End Equity</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {contiguousBands.map((band, idx) => {
+                      const pal = REGIME_PALETTE[band.regime];
+                      return (
+                        <tr key={`${band.startDate}-${idx}`}>
+                          <td className="py-1.5 pr-3 text-text">{band.startDate}</td>
+                          <td className="py-1.5 px-3 text-text">{band.endDate}</td>
+                          <td className="py-1.5 px-3 text-text">
+                            {pal.code} · {pal.name}
+                          </td>
+                          <td className="py-1.5 px-3 text-right text-text-2">{band.nBars}</td>
+                          <td className="py-1.5 px-3 text-right text-text">
+                            {band.endClose != null ? fmtUsd(band.endClose) : '—'}
+                          </td>
+                          <td className="py-1.5 pl-3 text-right text-text">
+                            {band.endEquity != null ? band.endEquity.toFixed(4) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-text-2 tabular-nums">
+                    <span>
+                      {bundle.summary.ticker} Close Price — USD, pre-2020-split share basis
+                    </span>
+                    <span>
+                      {bars[0]?.close != null ? fmtUsd(bars[0].close) : '—'} →{' '}
+                      {bars[bars.length - 1]?.close != null
+                        ? fmtUsd(bars[bars.length - 1].close)
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="h-[205px] w-full">
+                    <ResponsiveContainer width="100%" height={205}>
+                      <LineChart
+                        data={bars}
+                        syncId="ch3-horizon"
+                        margin={{ top: 8, right: 16, left: 20, bottom: 8 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                        {contiguousBands.map((band, idx) => (
+                          <ReferenceArea
+                            key={`p-${idx}`}
+                            x1={band.startDate}
+                            x2={band.endDate}
+                            fill={REGIME_PALETTE[band.regime].color}
+                            fillOpacity={0.16}
+                            stroke="var(--text-2)"
+                            strokeOpacity={0.18}
+                            strokeWidth={0.5}
+                            ifOverflow="extendDomain"
+                          />
+                        ))}
+                        <XAxis
+                          dataKey="date"
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          minTickGap={60}
+                          tickFormatter={(d: string) => d.slice(0, 7)}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          tickFormatter={(v: number) => `$${Math.round(v)}`}
+                          domain={['auto', 'auto']}
+                          label={{
+                            value: 'Close (USD, pre-2020-split)',
+                            angle: -90,
+                            position: 'insideLeft',
+                            offset: -8,
+                            style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                          }}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--hairline-strong)',
+                            color: 'var(--text)',
+                            fontSize: 11,
+                          }}
+                          formatter={(val: number) => [
+                            fmtUsd(val),
+                            `${bundle.summary.ticker} Close (pre-2020-split)`,
+                          ]}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="close"
+                          stroke="var(--text)"
+                          strokeWidth={1.6}
+                          dot={false}
+                          isAnimationActive={false}
+                          connectNulls
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-hairline">
+                  <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-text-2 tabular-nums">
+                    <span>Strategy Equity — Start = 1.0 · ~10% capital deployed per trade</span>
+                    <span>
+                      End equity:{' '}
+                      {bars[bars.length - 1]?.equity != null
+                        ? bars[bars.length - 1].equity!.toFixed(4)
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="h-[210px] w-full">
+                    <ResponsiveContainer width="100%" height={210}>
+                      <LineChart
+                        data={bars}
+                        syncId="ch3-horizon"
+                        margin={{ top: 8, right: 16, left: 20, bottom: 26 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                        {contiguousBands.map((band, idx) => (
+                          <ReferenceArea
+                            key={`e-${idx}`}
+                            x1={band.startDate}
+                            x2={band.endDate}
+                            fill={REGIME_PALETTE[band.regime].color}
+                            fillOpacity={0.16}
+                            stroke="var(--text-2)"
+                            strokeOpacity={0.18}
+                            strokeWidth={0.5}
+                            ifOverflow="extendDomain"
+                          />
+                        ))}
+                        <XAxis
+                          dataKey="date"
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          minTickGap={60}
+                          tickFormatter={(d: string) => d.slice(0, 7)}
+                          label={{
+                            value: 'Trading Session Date (YYYY-MM)',
+                            position: 'insideBottom',
+                            offset: -16,
+                            style: { fontSize: 10, fill: 'var(--text-2)' },
+                          }}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          tickFormatter={(v: number) => v.toFixed(3)}
+                          domain={['auto', 'auto']}
+                          label={{
+                            value: 'Equity (start = 1.0)',
+                            angle: -90,
+                            position: 'insideLeft',
+                            offset: -8,
+                            style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                          }}
+                        />
+                        <ReferenceLine y={1.0} stroke="var(--text-2)" strokeDasharray="3 3" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--hairline-strong)',
+                            color: 'var(--text)',
+                            fontSize: 11,
+                          }}
+                          formatter={(val: number) => [val.toFixed(4), 'Strategy Equity']}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="equity"
+                          stroke={SERIES_PALETTE.strategy}
+                          strokeWidth={2}
+                          dot={false}
+                          isAnimationActive={false}
+                          connectNulls
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Markov Dwell & Label-Lag summary bar */}
+            <div className="border-t border-hairline pt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-xs tabular-nums">
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                  Regime Switches
+                </div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {transitions.nTransitions}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                  Median 3σ Shock Lag
+                </div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {labelLag.medianLagBars != null ? `${fmtNum(labelLag.medianLagBars, 1)} bars` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                  Shock Response Rate
+                </div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {labelLag.responseRate != null
+                    ? fmtPct(labelLag.responseRate * 100, 0, false)
+                    : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                  3σ Shocks Audited
+                </div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  n = {labelLag.events.length}
+                </div>
+              </div>
+            </div>
+          </div>
+        </EditorialExhibit>
+      </div>
+
+      {/* Layer 3: Technical Appendix Drawer (Uncalibrated p01 hazard, Markov Matrix, 3σ Shock Table) */}
+      <AppendixDrawer
+        title="Technical Appendix · Uncalibrated Hazard Audit, Markov Transitions & 3σ Lag"
+        summary="Raw p01 Brier calibration warning, 4×4 Markov transition probabilities, and shock-response log"
+        countLabel={`${transitions.nTransitions} switches · ${labelLag.events.length} shocks`}
+        evidenceMode={isEvidence}
+      >
+        <div className="space-y-8">
+          {/* Uncalibrated p01 hazard disclosure */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
+              <h4 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
+                {V8_RELABELS.hazardScore}
+              </h4>
+              <LensLink
+                lensId="ch3.hazard"
+                label="AMBER · T2"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </div>
+
+            {hasV25Hazard ? (
+              <EditorialNote label="Uncalibrated v2.5 hazard reading:" tone="warn">
+                Latest raw p01 score is{' '}
+                <span className="font-mono text-text tabular-nums">
+                  {bundle.v25Climate?.hazard_p01 != null
+                    ? bundle.v25Climate.hazard_p01.toFixed(4)
+                    : 'attached in series'}
+                </span>
+                . Engine assurance measured Brier 0.1227 &gt; base rate 0.1197, so treat this
+                strictly as an uncalibrated warning score rather than a calibrated probability.
+              </EditorialNote>
+            ) : (
+              <EditorialNote label="Not captured in AB-413.">
+                No calibrated or raw p01 transition hazard series is persisted in these artifacts.
+                No synthetic curve is fabricated. Note also from engine assurance that the raw p01
+                hazard model scored Brier 0.1227 vs. base rate 0.1197 (uncalibrated).
+              </EditorialNote>
+            )}
+
+            {bundle.matrix12?.transition_phase_totals && (
+              <div className="pt-2 space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Persisted Transition Phase Totals
+                </div>
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-1.5 border-y border-hairline py-2 font-mono text-[11px] tabular-nums">
+                  {Object.entries(bundle.matrix12.transition_phase_totals).map(
+                    ([phase, count]) => (
+                      <div key={phase} className="flex justify-between gap-2">
+                        <dt className="text-text-2">{phase}</dt>
+                        <dd className="text-text font-medium">{count}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </div>
+            )}
+          </div>
+
+          {/* 4x4 Empirical Markov Transition Matrix & 3σ Shock Lag Table */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Empirical Markov Transition Matrix &amp; Mean Dwell (bars)
+              </div>
+              <div className="overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline-strong text-text-2">
+                      <th className="py-1.5 pr-2 text-left font-normal">From \ To</th>
+                      {REGIME_IDS.map((rid) => (
+                        <th key={rid} className="px-1.5 py-1.5 text-right font-normal">
+                          {REGIME_PALETTE[rid].code}
+                        </th>
+                      ))}
+                      <th className="pl-2 py-1.5 text-right font-normal">Dwell (b)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {REGIME_IDS.map((fromId) => (
+                      <tr key={fromId}>
+                        <th scope="row" className="py-2 pr-2 text-left font-medium text-text">
+                          {REGIME_PALETTE[fromId].code} · {REGIME_PALETTE[fromId].name}
+                        </th>
+                        {REGIME_IDS.map((toId) => {
+                          const prob = transitions.probabilities[fromId]?.[toId] ?? null;
+                          const count = transitions.counts[fromId]?.[toId] ?? 0;
+                          const alpha = prob != null ? Math.min(0.28, prob * 0.28) : 0;
+                          return (
+                            <td
+                              key={toId}
+                              className="px-1.5 py-2 text-right text-text"
+                              style={{
+                                backgroundColor:
+                                  alpha > 0
+                                    ? `rgba(0, 114, 178, ${alpha.toFixed(3)})`
+                                    : undefined,
+                              }}
+                            >
+                              <div>{prob != null ? `${(prob * 100).toFixed(0)}%` : '—'}</div>
+                              {isEvidence && (
+                                <div className="text-[9px] text-text-2">c={count}</div>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="pl-2 py-2 text-right text-text-2">
+                          {transitions.meanDwellBars[fromId] != null
+                            ? fmtNum(transitions.meanDwellBars[fromId], 1)
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px] text-text-2 leading-relaxed">
+                Markov sample-size caveat: off-diagonal transition counts into Crisis are rare
+                (n = {transitions.nTransitions} total switches across {bars.length.toLocaleString()}{' '}
+                bars), so rare jump probabilities carry wide sampling uncertainty.
+              </p>
+            </div>
+
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Deduplicated ≥3σ Price Shocks &amp; Escalation Lag
+              </div>
+              {labelLag.events.length === 0 ? (
+                <p className="text-xs text-text-2">
+                  No ≥3σ price shocks detected after the 63-bar rolling volatility warmup.
+                </p>
+              ) : (
+                <div className="max-h-[210px] overflow-auto border-y border-hairline">
+                  <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                    <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
+                      <tr>
+                        <th className="py-1.5 pr-2 text-left font-normal">Shock Date</th>
+                        <th className="py-1.5 px-2 text-right font-normal">1d Return</th>
+                        <th className="py-1.5 pl-2 text-right font-normal">Label Lag</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {labelLag.events.map((ev) => (
+                        <tr key={ev.date}>
+                          <td className="py-1.5 pr-2 text-text">{ev.date}</td>
+                          <td
+                            className={`py-1.5 px-2 text-right ${
+                              ev.returnPct >= 0 ? 'text-mint' : 'text-alert'
+                            }`}
+                          >
+                            {fmtPct(ev.returnPct, 2)}
+                          </td>
+                          <td className="py-1.5 pl-2 text-right text-text-2">
+                            {ev.lagBars != null ? `${ev.lagBars} bars` : 'No response'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-[11px] text-text-2 leading-relaxed">
+                Deduplicated shocks (|ln(Cₜ/Cₜ₋₁)| ≥ 3σ using prior 63-bar rolling σ excluding t;
+                min 10-bar spacing; search window h = 0..10 bars).
+              </p>
+            </div>
+          </div>
+        </div>
+      </AppendixDrawer>
+    </div>
+  );
+}
+
+function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
+  const populated = rows.filter((r) => r.n > 0);
+  if (populated.length === 0) {
+    return (
+      <p className="py-8 text-center text-xs text-text-2">
+        No closed trades with percentage returns available for violin density estimation.
+      </p>
+    );
+  }
+
+  // Global x-domain across all populated rows
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  for (const r of populated) {
+    if (r.min != null) minX = Math.min(minX, r.min);
+    if (r.max != null) maxX = Math.max(maxX, r.max);
+    for (const pt of r.kde) {
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+    }
+  }
+  minX = Math.min(minX, -1);
+  maxX = Math.max(maxX, 1);
+  const span = Math.max(1, maxX - minX);
+  const domLo = minX - span * 0.05;
+  const domHi = maxX + span * 0.05;
+
+  const w = 440;
+  const padL = 74;
+  const padR = 16;
+  const padT = 12;
+  const rowH = 54;
+  const h = padT + rows.length * rowH + 22;
+  const innerW = w - padL - padR;
+
+  const toX = (v: number) => padL + ((v - domLo) / (domHi - domLo)) * innerW;
+  const zeroX = toX(0);
+
+  return (
+    <div className="space-y-3">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-auto block"
+        role="img"
+        aria-label="Per-regime Silverman KDE violin and interquartile range plot"
+      >
+        {/* Zero vertical reference hairline */}
+        <line
+          x1={zeroX}
+          x2={zeroX}
+          y1={padT}
+          y2={h - 18}
+          stroke="var(--hairline-strong)"
+          strokeDasharray="3 3"
+          strokeWidth={1}
+        />
+
+        {rows.map((row, idx) => {
+          const cy = padT + idx * rowH + rowH / 2;
+          const color = colorForStateKey(row.key);
+          const maxDens = row.kde.reduce((m, pt) => (pt.y > m ? pt.y : m), 0);
+          const maxHalfH = 18;
+
+          let violinD = '';
+          if (row.kde.length >= 2 && maxDens > 0) {
+            const topPts = row.kde.map(
+              (pt) => `${toX(pt.x).toFixed(1)},${(cy - (pt.y / maxDens) * maxHalfH).toFixed(1)}`,
+            );
+            const botPts = [...row.kde]
+              .reverse()
+              .map(
+                (pt) =>
+                  `${toX(pt.x).toFixed(1)},${(cy + (pt.y / maxDens) * maxHalfH).toFixed(1)}`,
+              );
+            violinD = `M${topPts.join(' L')} L${botPts.join(' L')} Z`;
+          }
+
+          return (
+            <g key={row.key}>
+              {/* Horizontal row baseline */}
+              <line
+                x1={padL}
+                x2={w - padR}
+                y1={cy}
+                y2={cy}
+                stroke="var(--hairline)"
+                strokeWidth={0.75}
+              />
+
+              {/* Regime label */}
+              <text
+                x={padL - 8}
+                y={cy - 3}
+                textAnchor="end"
+                fontSize="9.5"
+                fontWeight="500"
+                fill="var(--text)"
+                fontFamily="var(--f-mono)"
+              >
+                {row.label}
+              </text>
+              <text
+                x={padL - 8}
+                y={cy + 9}
+                textAnchor="end"
+                fontSize="8.5"
+                fill="var(--text-3)"
+                fontFamily="var(--f-mono)"
+              >
+                n={row.n}
+              </text>
+
+              {row.n === 0 ? (
+                <text
+                  x={padL + 8}
+                  y={cy + 3}
+                  fontSize="9"
+                  fill="var(--text-3)"
+                  fontFamily="var(--f-mono)"
+                >
+                  No closed trades
+                </text>
+              ) : (
+                <>
+                  {/* Silverman KDE violin silhouette */}
+                  {violinD && (
+                    <path
+                      d={violinD}
+                      fill={color}
+                      fillOpacity={row.insufficient ? 0.16 : 0.28}
+                      stroke={color}
+                      strokeOpacity={0.85}
+                      strokeWidth={1}
+                      strokeDasharray={row.insufficient ? '3 2' : undefined}
+                    />
+                  )}
+
+                  {/* P10-P90 whisker */}
+                  {row.p10 != null && row.p90 != null && (
+                    <line
+                      x1={toX(row.p10)}
+                      x2={toX(row.p90)}
+                      y1={cy}
+                      y2={cy}
+                      stroke="var(--text-2)"
+                      strokeWidth={1.2}
+                    />
+                  )}
+
+                  {/* Q1-Q3 IQR solid bar */}
+                  {row.q1 != null && row.q3 != null && (
+                    <rect
+                      x={toX(row.q1)}
+                      y={cy - 4}
+                      width={Math.max(2, toX(row.q3) - toX(row.q1))}
+                      height={8}
+                      fill="var(--text)"
+                      fillOpacity={0.72}
+                    />
+                  )}
+
+                  {/* Median vertical tick */}
+                  {row.median != null && (
+                    <line
+                      x1={toX(row.median)}
+                      x2={toX(row.median)}
+                      y1={cy - 7}
+                      y2={cy + 7}
+                      stroke="var(--surface)"
+                      strokeWidth={2}
+                    />
+                  )}
+                </>
+              )}
+            </g>
+          );
+        })}
+
+        {/* X-axis tick labels */}
+        <text
+          x={padL}
+          y={h - 4}
+          textAnchor="start"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          {domLo.toFixed(1)}%
+        </text>
+        <text
+          x={zeroX}
+          y={h - 4}
+          textAnchor="middle"
+          fontSize="9"
+          fill="var(--text-2)"
+          fontFamily="var(--f-mono)"
+        >
+          0.0%
+        </text>
+        <text
+          x={w - padR}
+          y={h - 4}
+          textAnchor="end"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          +{domHi.toFixed(1)}%
+        </text>
+      </svg>
+
+      {/* Compact quantile summary table */}
+      <div className="overflow-x-auto border-t border-hairline pt-2.5">
+        <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
+          <thead>
+            <tr className="border-b border-hairline text-text-3">
+              <th className="py-1 pr-2 text-left font-normal">Regime</th>
+              <th className="py-1 px-1.5 text-right font-normal">P10</th>
+              <th className="py-1 px-1.5 text-right font-normal">Q1</th>
+              <th className="py-1 px-1.5 text-right font-normal">Med</th>
+              <th className="py-1 px-1.5 text-right font-normal">Q3</th>
+              <th className="py-1 pl-1.5 text-right font-normal">P90</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="py-1 pr-2 text-text">
+                  {r.label} <span className="text-text-3">({r.n})</span>
+                </td>
+                <td className="py-1 px-1.5 text-right text-text-2">{fmtPct(r.p10, 1)}</td>
+                <td className="py-1 px-1.5 text-right text-text-2">{fmtPct(r.q1, 1)}</td>
+                <td className="py-1 px-1.5 text-right font-medium text-text">
+                  {fmtPct(r.median, 2)}
+                </td>
+                <td className="py-1 px-1.5 text-right text-text-2">{fmtPct(r.q3, 1)}</td>
+                <td className="py-1 pl-1.5 text-right text-text-2">{fmtPct(r.p90, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

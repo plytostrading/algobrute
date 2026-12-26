@@ -77,13 +77,13 @@ describe('speed1Prose (real AB-413 payloads)', () => {
   it('computes exact drop-best-k fragility from Donchian trades', () => {
     const rows = computeDropBestK(donchian.trades, [0, 1, 3, 5]);
     expect(rows).toHaveLength(4);
-    expect(rows[0].remainingTrades).toBe(103);
+    expect(rows[0].remainingTrades).toBe(34);
     const total = donchian.trades.reduce((s, t) => s + (t.realized_pnl ?? 0), 0);
     expect(rows[0].netPnlUsd).toBeCloseTo(total, 6);
     const best = Math.max(...donchian.trades.map((t) => t.realized_pnl ?? -Infinity));
     expect(rows[1].netPnlUsd).toBeCloseTo(total - best, 6);
-    expect(rows[1].remainingTrades).toBe(102);
-    expect(rows[3].remainingTrades).toBe(98);
+    expect(rows[1].remainingTrades).toBe(33);
+    expect(rows[3].remainingTrades).toBe(29);
     expect(rows[3].netPnlUsd).toBeLessThanOrEqual(rows[1].netPnlUsd);
   });
 
@@ -92,6 +92,8 @@ describe('speed1Prose (real AB-413 payloads)', () => {
     expect(med).not.toBeNull();
     expect(med?.exit_reason).toBeTruthy();
     expect(med?.tier0_regulatory_usd).not.toBeNull();
+    expect(med?.mfe_pct).not.toBeNull();
+    expect(med?.mae_pct).not.toBeNull();
 
     const monthly = aggregateMonthlyPnl(donchian.trades);
     const monthlySum = monthly.reduce((s, m) => s + m.pnlUsd, 0);
@@ -99,7 +101,7 @@ describe('speed1Prose (real AB-413 payloads)', () => {
     expect(monthlySum).toBeCloseTo(total, 1);
 
     const wf = buildCumulativeTradeWaterfall(donchian.trades);
-    expect(wf).toHaveLength(103);
+    expect(wf).toHaveLength(34);
     expect(wf[wf.length - 1].cumulativePnlUsd).toBeCloseTo(total, 1);
   });
 
@@ -148,12 +150,21 @@ describe('speed1Prose (real AB-413 payloads)', () => {
     const dVerdict = renderChapter1Verdict(donchian);
     const cVerdict = renderChapter1Verdict(connors);
     expect(dVerdict.headline).toContain('Pending leg-2 replay');
-    expect(dVerdict.tone).toBe('alert');
+    // Donchian Tier 1 clears DSR >= 0.50 and bootstrap CI > 0 -> warn (pending leg-2), while Connors stays alert
+    expect(dVerdict.tone).toBe('warn');
+    expect(cVerdict.tone).toBe('alert');
     expect(cVerdict.body).toContain('rsi_entry_threshold');
 
     const dIdea = renderChapter2Narrative(donchian);
-    expect(dIdea).toContain('No explicit risk_rules');
+    expect(dIdea).toContain('10 risk rule(s) are embedded in the passport.');
     expect(dIdea).toContain('TouchDiagnostic');
+
+    // Empty risk_rules guard still warns explicitly
+    const noRiskIdea = renderChapter2Narrative({
+      ...donchian,
+      passport: { ...donchian.passport!, risk_rules: {} },
+    });
+    expect(noRiskIdea).toContain('No explicit risk_rules');
   });
 
   it('validates knob values against BacktestRequest enums and bounds', () => {

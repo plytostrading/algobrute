@@ -14,13 +14,18 @@ import {
 } from 'recharts';
 import { Slider } from '@/components/ui/slider';
 import {
-  ChapterLead,
+  AppendixDrawer,
+  ChapterMasthead,
   EditorialExhibit,
   EditorialNote,
+  GlossaryTerm,
   LensLink,
+  LiveNum,
   StatusWord,
   ToggleTextButton,
+  useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
+import { Surface3DCanvas } from '@/components/equity-report/charts/Surface3DCanvas';
 import {
   CAPITAL_STEPS,
   SERIES_PALETTE,
@@ -30,16 +35,26 @@ import {
   computeMeanCurveMaxDdPct,
   computeMedianTradeNotionalUsd,
   computeObservedTier2Bps,
+  computeRiskCushionGrid,
+  computeShockBreakingPoint,
+  computeTailRibbon,
   computeTotalTradeNotionalUsd,
+  dailyReturns,
+  diagnoseGrid,
   resolveSizing,
   scaleCapital,
   wilsonInterval,
   type CapitalPoint,
+  type DatedValue,
   type SizingMode,
   type SizingResult,
 } from '@/lib/equityReportAnalytics';
 import { fmtNum, fmtPct, fmtUsd, renderChapter6Narrative } from '@/lib/speed1Prose';
-import type { EquityReportBundle, ReportViewMode } from '@/types/equityReport';
+import type {
+  EquityReportBundle,
+  ReportViewMode,
+  SensitivityGridData,
+} from '@/types/equityReport';
 
 export interface Chapter6SizeProps {
   bundle: EquityReportBundle;
@@ -50,9 +65,34 @@ export interface Chapter6SizeProps {
 }
 
 type SizingKind = SizingMode['kind'];
+type CushionSurfaceMetric = 'max_dd' | 'net_return';
 
 const DEFAULT_CAPITAL_IDX = 1; // $100,000 measured baseline
 const CUSTOM_RISK_PRESETS = [0.5, 1.0, 2.0, 5.0] as const;
+
+function resolveDailyReturns(bundle: EquityReportBundle): DatedValue[] {
+  if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
+    return bundle.dailyReturns
+      .filter((d) => Number.isFinite(d.daily_return))
+      .map((d) => ({ date: d.date, value: d.daily_return }));
+  }
+  return dailyReturns(bundle.chartData);
+}
+
+function findCapitalIndex(capitalUsd: number): number {
+  const exact = CAPITAL_STEPS.indexOf(capitalUsd);
+  if (exact >= 0) return exact;
+  let bestIdx = DEFAULT_CAPITAL_IDX;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < CAPITAL_STEPS.length; i++) {
+    const diff = Math.abs(CAPITAL_STEPS[i] - capitalUsd);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
 
 function formatCompactUsd(value: number | null | undefined, signed = false): string {
   if (value == null || !Number.isFinite(value)) return '—';
@@ -83,15 +123,44 @@ export function Chapter6Size({
   onInspectLens,
   onWhatIfChange,
 }: Chapter6SizeProps) {
-  const [capitalIdx, setCapitalIdx] = useState<number>(DEFAULT_CAPITAL_IDX);
+  const { scenario, setScenario, evidenceMode } = useEquityReportScenario();
+  const isEvidence = viewMode === 'evidence' || evidenceMode;
+
+  const [capitalIdx, setCapitalIdx] = useState<number>(() =>
+    findCapitalIndex(scenario.capitalUsd),
+  );
   const [sizingKind, setSizingKind] = useState<SizingKind>('as_tested');
   const [customRiskPct, setCustomRiskPct] = useState<number>(1.0);
   const [showCurveTable, setShowCurveTable] = useState<boolean>(false);
+  const [showShockTable, setShowShockTable] = useState<boolean>(false);
+  const [surfaceMetric, setSurfaceMetric] = useState<CushionSurfaceMetric>('max_dd');
+
+  // Keep Chapter 6 capital index synced with global ScenarioBar capitalUsd
+  const lastScenarioCapRef = useRef<number>(scenario.capitalUsd);
+  useEffect(() => {
+    if (scenario.capitalUsd !== lastScenarioCapRef.current) {
+      lastScenarioCapRef.current = scenario.capitalUsd;
+      setCapitalIdx(findCapitalIndex(scenario.capitalUsd));
+    }
+  }, [scenario.capitalUsd]);
+
+  const handleSelectCapitalIdx = (nextIdx: number) => {
+    if (nextIdx < 0 || nextIdx >= CAPITAL_STEPS.length) return;
+    setCapitalIdx(nextIdx);
+    const nextUsd = CAPITAL_STEPS[nextIdx];
+    lastScenarioCapRef.current = nextUsd;
+    setScenario({ capitalUsd: nextUsd });
+  };
 
   const p = bundle.passport;
 
   const closedTrades = useMemo(() => closedTradesByExit(bundle.trades), [bundle.trades]);
+  const dailyRets = useMemo(() => resolveDailyReturns(bundle), [bundle]);
   const waterfall = useMemo(() => computeCostWaterfall(bundle.trades), [bundle.trades]);
+  const tailRibbon = useMemo(
+    () => computeTailRibbon(dailyRets, bundle.trades),
+    [dailyRets, bundle.trades],
+  );
   const observedNotionalUsd = useMemo(
     () => computeTotalTradeNotionalUsd(bundle.trades),
     [bundle.trades],
@@ -107,6 +176,36 @@ export function Chapter6Size({
   const observedTier2Bps = useMemo(
     () => computeObservedTier2Bps(bundle.trades),
     [bundle.trades],
+  );
+
+  // Market-shock breaking point sweep (1.0x .. 3.0x)
+  const shockResult = useMemo(
+    () => computeShockBreakingPoint(bundle.trades, dailyRets),
+    [bundle.trades, dailyRets],
+  );
+
+  // 5x5 Risk cushion surface (positionScale 0.2x..1.0x × shockMult 1.0x..3.0x)
+  const cushionGrid = useMemo(
+    () => computeRiskCushionGrid(dailyRets, bundle.trades),
+    [dailyRets, bundle.trades],
+  );
+
+  const activeSurfaceGrid: SensitivityGridData = useMemo(
+    () => ({
+      param_names: ['position_scale', 'shock_mult'],
+      x_values: [...cushionGrid.positionScales],
+      y_values: [...cushionGrid.shockMults],
+      sharpe_matrix:
+        surfaceMetric === 'max_dd'
+          ? cushionGrid.maxDdMatrix
+          : cushionGrid.netReturnMatrix,
+      trade_count_matrix: cushionGrid.surfaceGrid.trade_count_matrix,
+    }),
+    [cushionGrid, surfaceMetric],
+  );
+  const activeSurfaceDiag = useMemo(
+    () => diagnoseGrid(activeSurfaceGrid),
+    [activeSurfaceGrid],
   );
 
   const sizingMode: SizingMode = useMemo(() => {
@@ -150,7 +249,7 @@ export function Chapter6Size({
     return computeCapacity(waterfall, bundle.trades, appliedNotional);
   }, [waterfall, bundle.trades, appliedNotional]);
 
-  const narrative = useMemo(
+  const legacyNarrative = useMemo(
     () => renderChapter6Narrative(bundle, activePoint, capacity, sizing),
     [bundle, activePoint, capacity, sizing],
   );
@@ -223,7 +322,7 @@ export function Chapter6Size({
 
   // Notify parent reactive narration only when user adjusts controls
   const lastControlKeyRef = useRef<string>(
-    `${bundle.summary.job_id}|${DEFAULT_CAPITAL_IDX}|as_tested|1.00`,
+    `${bundle.summary.job_id}|${findCapitalIndex(scenario.capitalUsd)}|as_tested|1.00`,
   );
   useEffect(() => {
     const key = `${bundle.summary.job_id}|${capitalIdx}|${sizingKind}|${customRiskPct.toFixed(2)}`;
@@ -231,9 +330,16 @@ export function Chapter6Size({
     const prevJob = lastControlKeyRef.current.split('|')[0];
     lastControlKeyRef.current = key;
     if (prevJob === bundle.summary.job_id) {
-      onWhatIfChange?.(narrative);
+      onWhatIfChange?.(legacyNarrative);
     }
-  }, [bundle.summary.job_id, capitalIdx, sizingKind, customRiskPct, narrative, onWhatIfChange]);
+  }, [
+    bundle.summary.job_id,
+    capitalIdx,
+    sizingKind,
+    customRiskPct,
+    legacyNarrative,
+    onWhatIfChange,
+  ]);
 
   const dsrBlocked = p != null && p.dsr < 0.5;
   const ciCrossesZero = p != null && p.bootstrap_sharpe_ci_lower <= 0;
@@ -248,41 +354,169 @@ export function Chapter6Size({
 
   const impactDollarMultiplier = activePoint ? Math.pow(activePoint.scale, 1.5) : null;
   const impactBpsMultiplier = activePoint ? Math.sqrt(activePoint.scale) : null;
-
   const isMeasuredActive = activePoint?.basis === 'measured';
+
+  // Scaled daily tail exposure (VaR-95 / CVaR-95) at selected capital & notional
+  const notionalRatioVsTested = appliedNotional / 0.1;
+  const modeledVar95Usd =
+    tailRibbon.var95Pct != null
+      ? (Math.abs(tailRibbon.var95Pct) / 100) * selectedCapitalUsd * notionalRatioVsTested
+      : null;
+  const modeledCvar95Usd =
+    tailRibbon.cvar95Pct != null
+      ? (Math.abs(tailRibbon.cvar95Pct) / 100) * selectedCapitalUsd * notionalRatioVsTested
+      : null;
+  const modeledMaxDdUsd =
+    derivedMaxDdPct != null
+      ? (derivedMaxDdPct / 100) * selectedCapitalUsd * notionalRatioVsTested
+      : null;
+
+  // Closest shock sweep point for active scenario.shockMult
+  const activeShockPoint = useMemo(() => {
+    if (shockResult.sweep.length === 0) return null;
+    let best = shockResult.sweep[0];
+    let bestDiff = Math.abs(best.multiplier - scenario.shockMult);
+    for (const pt of shockResult.sweep) {
+      const diff = Math.abs(pt.multiplier - scenario.shockMult);
+      if (diff < bestDiff) {
+        best = pt;
+        bestDiff = diff;
+      }
+    }
+    return best;
+  }, [shockResult.sweep, scenario.shockMult]);
+
+  // Cushion benchmark cells from 5x5 matrix:
+  // scales [0.2, 0.4, 0.6, 0.8, 1.0] (idx 0..4), shocks [1.0, 1.5, 2.0, 2.5, 3.0] (idx 0..4)
+  const cushionBenchmarks = useMemo(() => {
+    if (dailyRets.length < 2) return null;
+    return {
+      baseline: {
+        dd: cushionGrid.maxDdMatrix[0]?.[4] ?? 0,
+        ret: cushionGrid.netReturnMatrix[0]?.[4] ?? 0,
+      },
+      halfCushion: {
+        dd: cushionGrid.maxDdMatrix[2]?.[2] ?? 0,
+        ret: cushionGrid.netReturnMatrix[2]?.[2] ?? 0,
+      },
+      severe: {
+        dd: cushionGrid.maxDdMatrix[4]?.[4] ?? 0,
+        ret: cushionGrid.netReturnMatrix[4]?.[4] ?? 0,
+      },
+    };
+  }, [cushionGrid, dailyRets.length]);
 
   return (
     <div className="space-y-10" data-testid="chapter-6-size">
-      <ChapterLead
+      {/* Chapter Masthead with Watercolor Avatar & Multi-Paragraph Prose */}
+      <ChapterMasthead
+        chapterId={6}
         eyebrow="Chapter 06 · The Size — How much should I risk?"
         headline={headline}
-        narrative={narrative}
         meta={
           <StatusWord tone={isMeasuredActive ? 'good' : 'warn'}>
             {isMeasuredActive ? 'Measured Baseline ($100K @ 10%)' : 'Modeled √s / s^1.5 Preview'}
           </StatusWord>
         }
+        evidenceMode={isEvidence}
+        evidenceStrip={
+          p ? (
+            <>
+              <span>dsr={p.dsr.toFixed(3)}</span>
+              <span>
+                ci95=[{p.bootstrap_sharpe_ci_lower.toFixed(2)},{' '}
+                {p.bootstrap_sharpe_ci_upper.toFixed(2)}]
+              </span>
+              <span>avg_loss={p.backtest_avg_loss_pct.toFixed(2)}%</span>
+              <span>
+                tier2_bps={observedTier2Bps != null ? observedTier2Bps.toFixed(2) : '—'}
+              </span>
+              <span>is_consumer_live={String(bundle.matrix12?.is_consumer_live ?? false)}</span>
+            </>
+          ) : undefined
+        }
       >
+        <p>
+          Even a real edge breaks if oversized: larger orders climb the order book with a
+          square-root market impact curve (<span className="font-mono text-text">√s</span> in bps,{' '}
+          <span className="font-mono text-text">s^1.5</span> in dollars) while magnifying daily
+          drawdown swings. At the active{' '}
+          <LiveNum>{formatCapitalStep(selectedCapitalUsd)}</LiveNum> capital allocation and{' '}
+          <LiveNum>{`${(appliedNotional * 100).toFixed(0)}%`}</LiveNum> applied notional per trade,
+          projected net P&amp;L is{' '}
+          <LiveNum tone={(activePoint?.netUsd ?? 0) >= 0 ? 'good' : 'bad'}>
+            {formatCompactUsd(activePoint?.netUsd, true)}
+          </LiveNum>{' '}
+          with modeled Tier-2 impact of{' '}
+          <LiveNum>
+            {activePoint ? `${activePoint.impactBps.toFixed(2)} bps` : '—'}
+          </LiveNum>{' '}
+          per fill.
+        </p>
+        <p>
+          Risk sizing anchors on left-tail pain rather than point-estimate returns alone. Across{' '}
+          <LiveNum>{dailyRets.length.toLocaleString()}</LiveNum> daily sessions (
+          <GlossaryTerm
+            termKey="sharpe"
+            liveValue={p ? p.sharpe_mean.toFixed(2) : '—'}
+          />
+          ), historical{' '}
+          <GlossaryTerm
+            termKey="var_cvar"
+            liveValue={
+              tailRibbon.var95Pct != null && tailRibbon.cvar95Pct != null
+                ? `VaR ${tailRibbon.var95Pct.toFixed(2)}% / CVaR ${tailRibbon.cvar95Pct.toFixed(2)}%`
+                : '—'
+            }
+          />{' '}
+          places a bad 5% tail day near{' '}
+          <LiveNum tone="bad">
+            {modeledCvar95Usd != null ? `−${formatCompactUsd(modeledCvar95Usd)}` : '—'}
+          </LiveNum>{' '}
+          and the historical peak-to-trough drawdown near{' '}
+          <LiveNum tone="warn">
+            {modeledMaxDdUsd != null ? `−${formatCompactUsd(modeledMaxDdUsd)}` : '—'}
+          </LiveNum>{' '}
+          at the selected size. Under combined cost and adverse-volatility stress, net profit
+          crosses zero at{' '}
+          <LiveNum tone="warn">
+            {shockResult.combinedBreakevenMult != null
+              ? `${shockResult.combinedBreakevenMult.toFixed(2)}×`
+              : '—'}
+          </LiveNum>{' '}
+          baseline friction and loss severity.
+        </p>
         {liveSizingBlocked && (
-          <div role="note" className="pt-1">
-            <EditorialNote label="Live sizing blocked:" tone="alert">
-              {!p
-                ? 'No passport snapshot is attached.'
-                : [
-                    dsrBlocked ? `DSR is ${p.dsr.toFixed(3)} (< 0.50)` : null,
-                    ciCrossesZero
-                      ? `95% bootstrap Sharpe CI [${p.bootstrap_sharpe_ci_lower.toFixed(2)}, ${p.bootstrap_sharpe_ci_upper.toFixed(2)}] crosses zero`
-                      : null,
-                    !p.reliability_passed ? 'reliability_passed=false' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-              . Outputs below are offline sensitivity diagnostics, not a live allocation
-              recommendation.
-            </EditorialNote>
-          </div>
+          <p className="text-xs text-alert">
+            <span className="font-medium">Live sizing blocked:</span>{' '}
+            {!p
+              ? 'No passport snapshot is attached.'
+              : [
+                  dsrBlocked ? `DSR is ${p.dsr.toFixed(3)} (< 0.50)` : null,
+                  ciCrossesZero
+                    ? `95% bootstrap Sharpe CI [${p.bootstrap_sharpe_ci_lower.toFixed(2)}, ${p.bootstrap_sharpe_ci_upper.toFixed(2)}] crosses zero`
+                    : null,
+                  !p.reliability_passed ? 'reliability_passed=false' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+            . Outputs below are offline sensitivity diagnostics, not a live allocation
+            recommendation.
+          </p>
         )}
-      </ChapterLead>
+      </ChapterMasthead>
+
+      {/* Bridging Prose → Exhibits 1 & 2: Capital Desk & Square-Root Impact Curve */}
+      <div className="er-prose">
+        <p>
+          Use the desk below to step capital from{' '}
+          <span className="font-mono text-text">$50K</span> to{' '}
+          <span className="font-mono text-text">$25M</span> and switch between tested 10% notional
+          and Kelly-derived sizing rules (always capped at 1× unlevered equity). Only{' '}
+          <span className="font-mono text-text">$100K</span> at 10% notional is directly measured;
+          every other point is a square-root impact projection.
+        </p>
+      </div>
 
       {/* Calculator Desk: 4-col sticky controls beside 8-col live outputs */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -315,7 +549,7 @@ export function Chapter6Size({
               onValueChange={(vals) => {
                 const next = vals[0];
                 if (typeof next === 'number' && next >= 0 && next < CAPITAL_STEPS.length) {
-                  setCapitalIdx(next);
+                  handleSelectCapitalIdx(next);
                 }
               }}
             />
@@ -332,9 +566,9 @@ export function Chapter6Size({
                   <button
                     key={cap}
                     type="button"
-                    onClick={() => setCapitalIdx(idx)}
+                    onClick={() => handleSelectCapitalIdx(idx)}
                     aria-pressed={active}
-                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors ${
+                    className={`border px-2 py-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
                       active
                         ? 'border-text bg-text text-bg font-medium'
                         : isBaseline
@@ -349,7 +583,8 @@ export function Chapter6Size({
             </div>
             <p className="text-[11px] leading-relaxed text-text-2">
               <span className="font-mono font-medium text-text">$100K</span> at 10% notional is the
-              sole measured backtest point; all other tiers are modeled.
+              sole measured backtest point; all other tiers are modeled and synced with the
+              scenario bar.
             </p>
           </div>
 
@@ -378,7 +613,7 @@ export function Chapter6Size({
                     type="button"
                     onClick={() => setSizingKind(item.kind)}
                     aria-pressed={active}
-                    className={`border px-2.5 py-2 text-left font-mono text-[11px] transition-colors ${
+                    className={`border px-2.5 py-2 text-left font-mono text-[11px] transition-colors cursor-pointer ${
                       active
                         ? 'border-text bg-text text-bg font-medium'
                         : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
@@ -426,7 +661,7 @@ export function Chapter6Size({
                     type="button"
                     onClick={() => setCustomRiskPct(preset)}
                     aria-pressed={Math.abs(customRiskPct - preset) < 1e-6}
-                    className={`border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors ${
+                    className={`border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors cursor-pointer ${
                       Math.abs(customRiskPct - preset) < 1e-6
                         ? 'border-text bg-text text-bg font-medium'
                         : 'border-hairline-strong bg-surface text-text-2 hover:border-text hover:text-text'
@@ -584,7 +819,44 @@ export function Chapter6Size({
             </div>
           </div>
 
-          {/* Capital Scaling Curve Exhibit */}
+          {/* Daily Tail Exposure Strip at Active Capital & Size */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+            <div className="bg-surface px-4 py-3">
+              <div className="text-[10px] uppercase text-text-2">Daily VaR-95 (5% Tail)</div>
+              <div className="mt-1 text-sm font-medium text-text">
+                {modeledVar95Usd != null ? `−${formatCompactUsd(modeledVar95Usd)}` : '—'}
+              </div>
+              <div className="text-[10.5px] text-text-2 mt-0.5">
+                {tailRibbon.var95Pct != null
+                  ? `${tailRibbon.var95Pct.toFixed(2)}% tested daily`
+                  : 'No daily series'}
+              </div>
+            </div>
+            <div className="bg-surface px-4 py-3">
+              <div className="text-[10px] uppercase text-text-2">Daily CVaR-95 (Avg Bad Day)</div>
+              <div className="mt-1 text-sm font-medium text-alert">
+                {modeledCvar95Usd != null ? `−${formatCompactUsd(modeledCvar95Usd)}` : '—'}
+              </div>
+              <div className="text-[10.5px] text-text-2 mt-0.5">
+                {tailRibbon.cvar95Pct != null
+                  ? `${tailRibbon.cvar95Pct.toFixed(2)}% tested daily`
+                  : 'No daily series'}
+              </div>
+            </div>
+            <div className="bg-surface px-4 py-3">
+              <div className="text-[10px] uppercase text-text-2">Scaled Peak-to-Trough DD</div>
+              <div className="mt-1 text-sm font-medium text-warn">
+                {modeledMaxDdUsd != null ? `−${formatCompactUsd(modeledMaxDdUsd)}` : '—'}
+              </div>
+              <div className="text-[10.5px] text-text-2 mt-0.5">
+                {derivedMaxDdPct != null
+                  ? `−${derivedMaxDdPct.toFixed(2)}% mean curve`
+                  : 'No equity curve'}
+              </div>
+            </div>
+          </div>
+
+          {/* Exhibit 2: Square-Root Impact Capital Scaling Curve */}
           <EditorialExhibit
             title="Capital scaling curve: projected net P&L and square-root impact"
             subtitle="Modeled (square-root bps / s^1.5 $ impact — not 2000 linear Almgren–Chriss)."
@@ -877,59 +1149,27 @@ export function Chapter6Size({
               </div>
             </div>
           </EditorialExhibit>
-
-          {/* Derived Fallbacks Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-hairline border-y border-hairline">
-            <div className="bg-surface p-4 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Derived Median Trade Notional
-              </div>
-              <div className="font-mono text-lg font-medium text-text tabular-nums">
-                {fmtUsd(derivedMedianNotionalUsd)}
-              </div>
-              <p className="text-[11px] leading-relaxed text-text-2">
-                Computed from closed fills (passport{' '}
-                <code className="font-mono text-text">median_trade_notional</code> ={' '}
-                {p ? p.median_trade_notional.toFixed(1) : '—'}).
-              </p>
-            </div>
-
-            <div className="bg-surface p-4 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Derived Mean-Curve Max DD
-              </div>
-              <div className="font-mono text-lg font-medium text-text tabular-nums">
-                {derivedMaxDdPct != null ? `-${derivedMaxDdPct.toFixed(2)}%` : '—'}
-              </div>
-              <p className="text-[11px] leading-relaxed text-text-2">
-                Peak-to-trough on mean equity curve (passport{' '}
-                <code className="font-mono text-text">bootstrap_max_dd_ci_upper</code> ={' '}
-                {p ? p.bootstrap_max_dd_ci_upper.toFixed(1) : '—'}).
-              </p>
-            </div>
-
-            <div className="bg-surface p-4 space-y-1">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Observed Tier-2 Impact
-              </div>
-              <div className="font-mono text-lg font-medium text-text tabular-nums">
-                {observedTier2Bps != null ? `${observedTier2Bps.toFixed(2)} bps` : '—'}
-              </div>
-              <p className="text-[11px] leading-relaxed text-text-2">
-                From Tier-2 fills (passport{' '}
-                <code className="font-mono text-text">breakeven_slippage_bps</code> ={' '}
-                {p ? p.breakeven_slippage_bps.toFixed(1) : '—'},{' '}
-                {p?.slippage_sensitivity_ran ? 'ran' : 'not run'}).
-              </p>
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* Bottom Full-Width Exhibit: Capacity & Kelly Diagnostics */}
+      {/* Bridging Prose → Exhibit 3: Wilson Lower-Bound Kelly Conservatism */}
+      <div className="er-prose">
+        <p>
+          Textbook Kelly sizing assumes you know the true win rate and{' '}
+          <GlossaryTerm
+            termKey="payoff_ratio"
+            liveValue={p ? `${p.backtest_payoff_ratio.toFixed(2)}×` : '—'}
+          />{' '}
+          with certainty. Replacing the point-estimate win rate with the bottom of its 95%{' '}
+          <GlossaryTerm termKey="wilson_ci" /> shows how rapidly optimal size collapses once
+          estimation error is priced in.
+        </p>
+      </div>
+
+      {/* Exhibit 3: Wilson Lower-Bound Kelly & Point-Estimate Capacity */}
       <EditorialExhibit
-        title="Point-estimate capacity versus uncertainty-adjusted sizing"
-        subtitle="Capacity & Kelly diagnostics under square-root impact and Wilson lower-bound sizing."
+        title="Point-estimate capacity versus uncertainty-adjusted Kelly sizing"
+        subtitle="Capacity & Kelly diagnostics under square-root impact and Wilson lower-bound conservatism."
         actions={
           <LensLink
             lensId="ch6.kelly"
@@ -984,24 +1224,11 @@ export function Chapter6Size({
                 </>
               ) : (
                 <>
-                  includes zero, capacity is <span className="font-medium text-text">not established</span>.
+                  includes zero, capacity is{' '}
+                  <span className="font-medium text-text">not established</span>.
                 </>
               )}
             </EditorialNote>
-
-            {viewMode === 'evidence' && p && (
-              <div className="border-t border-hairline pt-3 font-mono text-[11px] tabular-nums text-text-2 space-y-1">
-                <div>
-                  win_rate={fmtNum(p.backtest_win_rate, 4)} · payoff=
-                  {fmtNum(p.backtest_payoff_ratio, 4)} · avg_loss_pct=
-                  {fmtNum(p.backtest_avg_loss_pct, 4)}
-                </div>
-                <div>
-                  observed_notional={fmtUsd(observedNotionalUsd)} · sum_tier2=
-                  {fmtUsd(waterfall?.tier2Usd)}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Sizing Comparison Table (7 cols) */}
@@ -1026,7 +1253,7 @@ export function Chapter6Size({
                           <button
                             type="button"
                             onClick={() => setSizingKind(row.id as SizingKind)}
-                            className="text-left hover:underline underline-offset-4"
+                            className="text-left hover:underline underline-offset-4 cursor-pointer"
                           >
                             {row.label}
                           </button>
@@ -1054,6 +1281,444 @@ export function Chapter6Size({
           </div>
         </div>
       </EditorialExhibit>
+
+      {/* Bridging Prose → Exhibit 4: Market-Shock Breaking Point Curve */}
+      <div className="er-prose">
+        <p>
+          Slippage rarely spikes in isolation: when spreads widen during a selloff, losing trades
+          typically hurt more at the same time. Sweeping both execution costs and adverse-volatility
+          losses from <span className="font-mono text-text">1.0×</span> to{' '}
+          <span className="font-mono text-text">3.0×</span> locates the exact multiplier where this
+          strategy’s net edge crosses zero.
+        </p>
+      </div>
+
+      {/* Exhibit 4: Market-Shock Breaking Point Curve */}
+      <EditorialExhibit
+        title="Market-shock breaking point (1.0×–3.0× cost & adverse-volatility stress)"
+        subtitle="Sweeps cost-only stress versus combined cost + losing-trade severity amplification at the $100K tested baseline."
+        actions={
+          <ToggleTextButton
+            active={showShockTable}
+            onClick={() => setShowShockTable((v) => !v)}
+          >
+            {showShockTable ? 'View as chart' : 'View as table'}
+          </ToggleTextButton>
+        }
+        footnote={
+          <>
+            Cost-only curve scales Tier 0–2 + borrow costs by m×; combined curve amplifies both
+            costs and losing-trade gross losses by m×. Active Scenario Bar shock multiplier:{' '}
+            <span className="font-mono text-text">{scenario.shockMult.toFixed(2)}×</span>.
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Baseline Net (1.0×)</div>
+              <div
+                className={`mt-1 text-sm font-medium ${
+                  shockResult.baselineNetUsd >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {fmtUsd(shockResult.baselineNetUsd, true)}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Cost-Only Break-Even</div>
+              <div className="mt-1 text-sm font-medium text-text">
+                {shockResult.costBreakevenMult != null
+                  ? `${shockResult.costBreakevenMult.toFixed(2)}×`
+                  : '—'}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">Combined Break-Even</div>
+              <div className="mt-1 text-sm font-medium text-warn">
+                {shockResult.combinedBreakevenMult != null
+                  ? `${shockResult.combinedBreakevenMult.toFixed(2)}×`
+                  : '—'}
+              </div>
+            </div>
+            <div className="bg-surface px-3.5 py-2.5">
+              <div className="text-[10px] uppercase text-text-2">
+                Combined Net @ {scenario.shockMult.toFixed(1)}×
+              </div>
+              <div
+                className={`mt-1 text-sm font-medium ${
+                  (activeShockPoint?.combinedNetUsd ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+                }`}
+              >
+                {activeShockPoint ? fmtUsd(activeShockPoint.combinedNetUsd, true) : '—'}
+              </div>
+            </div>
+          </div>
+
+          {showShockTable ? (
+            <div className="max-h-[280px] overflow-auto">
+              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                <thead className="sticky top-0 bg-bg">
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 text-left font-normal">Shock Mult</th>
+                    <th className="py-2 px-3 text-right font-normal">Cost-Only Net ($)</th>
+                    <th className="py-2 px-3 text-right font-normal">Combined Net ($)</th>
+                    <th className="py-2 px-3 text-right font-normal">Stressed Sharpe</th>
+                    <th className="py-2 pl-3 text-right font-normal">Stressed Max DD</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {shockResult.sweep.map((pt) => {
+                    const isActive = Math.abs(pt.multiplier - scenario.shockMult) < 0.06;
+                    return (
+                      <tr key={pt.multiplier} className={isActive ? 'bg-bg-2 font-semibold' : undefined}>
+                        <td className="py-1.5 pr-3 text-text">{pt.multiplier.toFixed(1)}×</td>
+                        <td
+                          className={`py-1.5 px-3 text-right ${
+                            pt.costOnlyNetUsd >= 0 ? 'text-mint' : 'text-alert'
+                          }`}
+                        >
+                          {fmtUsd(pt.costOnlyNetUsd, true)}
+                        </td>
+                        <td
+                          className={`py-1.5 px-3 text-right ${
+                            pt.combinedNetUsd >= 0 ? 'text-mint' : 'text-alert'
+                          }`}
+                        >
+                          {fmtUsd(pt.combinedNetUsd, true)}
+                        </td>
+                        <td className="py-1.5 px-3 text-right text-text-2">
+                          {pt.stressedSharpe != null ? pt.stressedSharpe.toFixed(2) : '—'}
+                        </td>
+                        <td className="py-1.5 pl-3 text-right text-text-2">
+                          {pt.stressedMaxDdPct != null ? `−${pt.stressedMaxDdPct.toFixed(2)}%` : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="h-[270px] w-full">
+              <ResponsiveContainer width="100%" height={270}>
+                <ComposedChart
+                  data={shockResult.sweep}
+                  margin={{ top: 14, right: 24, left: 20, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline-strong)" />
+                  <XAxis
+                    dataKey="multiplier"
+                    type="number"
+                    domain={[1, 3]}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    tickFormatter={(v: number) => `${v.toFixed(1)}×`}
+                    label={{
+                      value: 'Cost & Adverse-Volatility Shock Multiplier (m×)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)', fontFamily: 'var(--f-mono)' }}
+                    tickFormatter={(v: number) => formatCompactUsd(v, true)}
+                    label={{
+                      value: 'Stressed Net P&L ($100K base)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: {
+                        fontSize: 10,
+                        fill: 'var(--text-2)',
+                        textAnchor: 'middle',
+                        fontFamily: 'var(--f-mono)',
+                      },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text)" strokeWidth={1.25} />
+                  {shockResult.combinedBreakevenMult != null &&
+                    shockResult.combinedBreakevenMult >= 1.0 &&
+                    shockResult.combinedBreakevenMult <= 3.0 && (
+                      <ReferenceLine
+                        x={Number(shockResult.combinedBreakevenMult.toFixed(2))}
+                        stroke="var(--alert)"
+                        strokeDasharray="4 3"
+                        label={{
+                          value: `Break-even ${shockResult.combinedBreakevenMult.toFixed(2)}×`,
+                          position: 'insideTopRight',
+                          fill: 'var(--alert)',
+                          fontSize: 10,
+                          fontFamily: 'var(--f-mono)',
+                        }}
+                      />
+                    )}
+                  {scenario.shockMult > 1.0 && scenario.shockMult <= 3.0 && (
+                    <ReferenceLine
+                      x={scenario.shockMult}
+                      stroke="var(--text)"
+                      strokeDasharray="2 2"
+                      label={{
+                        value: `Scenario ${scenario.shockMult.toFixed(1)}×`,
+                        position: 'insideBottomRight',
+                        fill: 'var(--text)',
+                        fontSize: 10,
+                        fontFamily: 'var(--f-mono)',
+                      }}
+                    />
+                  )}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      fontSize: 11,
+                      fontFamily: 'var(--f-mono)',
+                    }}
+                    labelFormatter={(v) => `Shock Multiplier: ${Number(v).toFixed(1)}×`}
+                    formatter={(val: number, name: string) => [
+                      fmtUsd(val, true),
+                      name === 'costOnlyNetUsd'
+                        ? 'Cost-Only Stress Net'
+                        : 'Combined Cost + Vol Stress Net',
+                    ]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="costOnlyNetUsd"
+                    name="costOnlyNetUsd"
+                    stroke={SERIES_PALETTE.strategy}
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="combinedNetUsd"
+                    name="combinedNetUsd"
+                    stroke="#D55E00"
+                    strokeWidth={2.25}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+      </EditorialExhibit>
+
+      {/* Bridging Prose → Exhibit 5: 3D Risk Cushion Surface */}
+      <div className="er-prose">
+        <p>
+          Scaling position size down buys survival headroom when market shocks arrive. The 3D
+          cushion surface maps every combination of position scale (
+          <span className="font-mono text-text">0.2×–1.0×</span>) against shock severity (
+          <span className="font-mono text-text">1.0×–3.0×</span>) so you can inspect the trade-off
+          between maximum drawdown containment and compounded net return.
+        </p>
+      </div>
+
+      {/* Exhibit 5: 3D Risk Cushion Surface (Surface3DCanvas) */}
+      <EditorialExhibit
+        title="3D risk cushion surface (position scale × shock severity)"
+        subtitle={
+          surfaceMetric === 'max_dd'
+            ? 'Showing modeled Max Drawdown (%) across position_scale (0.2×–1.0×) × shock_mult (1.0×–3.0×). Lower height is safer.'
+            : 'Showing modeled Compounded Net Return (%) across position_scale (0.2×–1.0×) × shock_mult (1.0×–3.0×).'
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-3">
+            <ToggleTextButton
+              active={surfaceMetric === 'max_dd'}
+              onClick={() => setSurfaceMetric('max_dd')}
+            >
+              Max DD (%)
+            </ToggleTextButton>
+            <ToggleTextButton
+              active={surfaceMetric === 'net_return'}
+              onClick={() => setSurfaceMetric('net_return')}
+            >
+              Net Return (%)
+            </ToggleTextButton>
+          </div>
+        }
+        footnote={
+          <>
+            Z-surface values represent modeled{' '}
+            <span className="font-mono text-text">
+              {surfaceMetric === 'max_dd' ? 'Max Drawdown (%)' : 'Compounded Net Return (%)'}
+            </span>{' '}
+            evaluated over {dailyRets.length.toLocaleString()} daily sessions (note: shared 3D
+            canvas axis chrome renders the active matrix values directly).
+          </>
+        }
+      >
+        {dailyRets.length < 2 ? (
+          <p className="py-10 text-center text-xs text-text-2">
+            Daily return series is required to compute the 5×5 risk cushion surface.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {cushionBenchmarks && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-hairline border-y border-hairline font-mono tabular-nums text-[11px]">
+                <div className="bg-surface px-3.5 py-2.5">
+                  <div className="text-[10px] uppercase text-text-2">
+                    Baseline (1.0× Size · 1.0× Shock)
+                  </div>
+                  <div className="mt-1 text-text">
+                    DD <span className="font-medium">−{cushionBenchmarks.baseline.dd.toFixed(2)}%</span>{' '}
+                    · Net{' '}
+                    <span
+                      className={`font-medium ${
+                        cushionBenchmarks.baseline.ret >= 0 ? 'text-mint' : 'text-alert'
+                      }`}
+                    >
+                      {fmtPct(cushionBenchmarks.baseline.ret, 2)}
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-surface px-3.5 py-2.5">
+                  <div className="text-[10px] uppercase text-text-2">
+                    Cushion (0.6× Size · 2.0× Shock)
+                  </div>
+                  <div className="mt-1 text-text">
+                    DD <span className="font-medium text-warn">−{cushionBenchmarks.halfCushion.dd.toFixed(2)}%</span>{' '}
+                    · Net{' '}
+                    <span
+                      className={`font-medium ${
+                        cushionBenchmarks.halfCushion.ret >= 0 ? 'text-mint' : 'text-alert'
+                      }`}
+                    >
+                      {fmtPct(cushionBenchmarks.halfCushion.ret, 2)}
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-surface px-3.5 py-2.5">
+                  <div className="text-[10px] uppercase text-text-2">
+                    Severe Stress (1.0× Size · 3.0× Shock)
+                  </div>
+                  <div className="mt-1 text-text">
+                    DD <span className="font-medium text-alert">−{cushionBenchmarks.severe.dd.toFixed(2)}%</span>{' '}
+                    · Net{' '}
+                    <span
+                      className={`font-medium ${
+                        cushionBenchmarks.severe.ret >= 0 ? 'text-mint' : 'text-alert'
+                      }`}
+                    >
+                      {fmtPct(cushionBenchmarks.severe.ret, 2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <Surface3DCanvas
+              grid={activeSurfaceGrid}
+              diagnostics={activeSurfaceDiag}
+              force3D
+              zAxisLabel={surfaceMetric === 'max_dd' ? 'Max Drawdown %' : 'Net Return %'}
+            />
+          </div>
+        )}
+      </EditorialExhibit>
+
+      {/* Layer 3: Technical Appendix Drawer */}
+      <AppendixDrawer
+        title="Technical Appendix — Passport Fallbacks, Live Sizing Block & Deferred Fleet Fit"
+        summary="Derived trade-notional / DD / Tier-2 fallbacks, is_consumer_live=False gate, and fleet correlation notes"
+        countLabel={`${closedTrades.length} fills · 5×5 cushion grid`}
+        evidenceMode={isEvidence}
+      >
+        <div className="space-y-4 text-xs leading-relaxed text-text-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-px bg-hairline border-y border-hairline">
+            <div className="bg-surface p-3.5 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                Derived Median Trade Notional
+              </div>
+              <div className="font-mono text-base font-medium text-text tabular-nums">
+                {fmtUsd(derivedMedianNotionalUsd)}
+              </div>
+              <p className="text-[11px] leading-relaxed text-text-2">
+                Computed from closed fills (passport{' '}
+                <code className="font-mono text-text">median_trade_notional</code> ={' '}
+                {p ? p.median_trade_notional.toFixed(1) : '—'}).
+              </p>
+            </div>
+
+            <div className="bg-surface p-3.5 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                Derived Mean-Curve Max DD
+              </div>
+              <div className="font-mono text-base font-medium text-text tabular-nums">
+                {derivedMaxDdPct != null ? `-${derivedMaxDdPct.toFixed(2)}%` : '—'}
+              </div>
+              <p className="text-[11px] leading-relaxed text-text-2">
+                Peak-to-trough on mean equity curve (passport{' '}
+                <code className="font-mono text-text">bootstrap_max_dd_ci_upper</code> ={' '}
+                {p ? p.bootstrap_max_dd_ci_upper.toFixed(1) : '—'}).
+              </p>
+            </div>
+
+            <div className="bg-surface p-3.5 space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                Observed Tier-2 Impact
+              </div>
+              <div className="font-mono text-base font-medium text-text tabular-nums">
+                {observedTier2Bps != null ? `${observedTier2Bps.toFixed(2)} bps` : '—'}
+              </div>
+              <p className="text-[11px] leading-relaxed text-text-2">
+                From Tier-2 fills (passport{' '}
+                <code className="font-mono text-text">breakeven_slippage_bps</code> ={' '}
+                {p ? p.breakeven_slippage_bps.toFixed(1) : '—'},{' '}
+                {p?.slippage_sensitivity_ran ? 'ran' : 'not run'}).
+              </p>
+            </div>
+          </div>
+
+          {p && (
+            <div className="font-mono text-[11px] tabular-nums space-y-1">
+              <div>
+                win_rate={fmtNum(p.backtest_win_rate, 4)} · payoff=
+                {fmtNum(p.backtest_payoff_ratio, 4)} · avg_loss_pct=
+                {fmtNum(p.backtest_avg_loss_pct, 4)}
+              </div>
+              <div>
+                observed_notional={fmtUsd(observedNotionalUsd)} · sum_tier2=
+                {fmtUsd(waterfall?.tier2Usd)}
+              </div>
+            </div>
+          )}
+
+          <div className="border-t border-hairline pt-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text">
+              Live Sizing Block Rules (is_consumer_live=False)
+            </div>
+            <p>
+              The 12-cell regime sizing surface currently operates in read-only shadow mode (
+              <code className="font-mono text-text">
+                is_consumer_live={String(bundle.matrix12?.is_consumer_live ?? false)}
+              </code>
+              ). Live capital allocation remains blocked whenever{' '}
+              <code className="font-mono text-text">dsr &lt; 0.50</code>, the 95% bootstrap Sharpe
+              interval crosses zero, or{' '}
+              <code className="font-mono text-text">reliability_passed=false</code>.
+            </p>
+          </div>
+
+          <div className="border-t border-hairline pt-3 space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text">
+              Deferred Fleet Fit &amp; ADV Participation
+            </div>
+            <p>
+              Single-strategy sizing assumes dedicated capital and excludes cross-strategy
+              correlation, shared buying-power limits, and real-time ADV participation caps. Fleet
+              Fit optimization arrives when multiple promoted strategies share a unified live
+              portfolio budget.
+            </p>
+          </div>
+        </div>
+      </AppendixDrawer>
     </div>
   );
 }

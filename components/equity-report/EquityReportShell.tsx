@@ -1,10 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
+import { useQueries } from '@tanstack/react-query';
 import {
   Select,
   SelectContent,
@@ -14,7 +12,21 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Speed2NarrativePanel } from '@/components/equity-report/Speed2NarrativePanel';
-import { LensLink } from '@/components/equity-report/EditorialPrimitives';
+import {
+  ChapterFooterNav,
+  DEFAULT_SCENARIO_STATE,
+  EquityReportScenarioProvider,
+  isScenarioModified,
+  LensLink,
+  ScenarioBar,
+  type EquityReportScenarioContextValue,
+  type ScenarioState,
+} from '@/components/equity-report/EditorialPrimitives';
+import { AskReportDrawer } from '@/components/equity-report/AskReportDrawer';
+import {
+  ChapterJitComposer,
+  JitLayoutEngine,
+} from '@/components/equity-report/JitLayoutEngine';
 import { useBacktestList } from '@/hooks/useBacktestWorkflow';
 import {
   useAB413Bundle,
@@ -24,9 +36,28 @@ import {
   useLiveEquityReportBundle,
   useResubmitBacktestWithLineage,
 } from '@/hooks/useEquityReport';
+import { fetchAB413Bundle } from '@/lib/equityReportApi';
+import {
+  buildWeatherSeries,
+  closedTradesByExit,
+  computeCostWaterfall,
+  computeMeanCurveMaxDdPct,
+  computeRegimeMetrics,
+  dailyReturns,
+  REGIME_PALETTE,
+  SH_CAPABILITIES,
+  WATERCOLOR_AVATARS,
+} from '@/lib/equityReportAnalytics';
+import {
+  queryJitSection,
+  type JitReportSectionSpec,
+} from '@/lib/jitLayoutEngine';
+import { queryKeys } from '@/lib/queryKeys';
 import {
   buildComputedWall,
-  renderDeltaPacketSummary,
+  buildGateRows,
+  fmtNum,
+  fmtUsd,
   renderHeaderTrustLabel,
   renderHoldoutBadgeLabel,
   renderPromotionStatusLabel,
@@ -50,6 +81,14 @@ import { Chapter8Handoff } from '@/components/equity-report/chapters/Chapter8Han
 import { DraftShortlistDrawer } from '@/components/equity-report/DraftShortlistDrawer';
 import { RealityLensDrawer } from '@/components/equity-report/RealityLensDrawer';
 
+export {
+  DEFAULT_SCENARIO_STATE,
+  useEquityReportScenario,
+  type ScenarioState,
+} from '@/components/equity-report/EditorialPrimitives';
+
+const JIT_SECTIONS_STORAGE_KEY = 'algobrute.equityReport.jitSections.v1';
+
 const DEFAULT_LENS_BY_CHAPTER: Record<ReportChapterId, string> = {
   0: 'chrome.wall',
   1: 'ch1.verdict',
@@ -71,6 +110,246 @@ interface EquityReportShellProps {
   initialStrategyId?: string;
 }
 
+// ---------------------------------------------------------------------------
+// Helpers: Pinned JIT Section Persistence & Compact Strategy Labels
+// ---------------------------------------------------------------------------
+
+function loadPinnedJitSections(): JitReportSectionSpec[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(JIT_SECTIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is JitReportSectionSpec =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            typeof (item as JitReportSectionSpec).id === 'string' &&
+            typeof (item as JitReportSectionSpec).title === 'string' &&
+            Array.isArray((item as JitReportSectionSpec).blocks),
+        ),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePinnedJitSections(sections: readonly JitReportSectionSpec[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const pinned = sections.filter((s) => s.pinned);
+    window.localStorage.setItem(JIT_SECTIONS_STORAGE_KEY, JSON.stringify(pinned));
+  } catch {
+    // Ignore storage quota / private-mode errors.
+  }
+}
+
+function conciseStrategyTitle(strategyId: string, fullName?: string | null): string {
+  switch (strategyId) {
+    case 'ref_trend_donchian_55_20':
+      return 'Donchian 55/20 · Trend';
+    case 'ref_mr_connors_rsi2':
+      return 'Connors RSI(2) · Mean-Rev';
+    case 'ref_mom_dual_sma_50_200':
+      return 'Dual SMA 50/200 · Momentum';
+    default: {
+      if (!fullName) return strategyId;
+      const trimmed = fullName
+        .replace(/^Reference\s+/i, '')
+        .replace(/\s*\(Long-Only\)\s*$/i, '')
+        .trim();
+      return trimmed && trimmed !== fullName ? trimmed : strategyId;
+    }
+  }
+}
+
+function downsampleSeries(values: readonly number[], maxPoints = 40): number[] {
+  if (values.length <= maxPoints) return [...values];
+  const out: number[] = [];
+  const step = (values.length - 1) / (maxPoints - 1);
+  for (let i = 0; i < maxPoints; i++) {
+    out.push(values[Math.round(i * step)]);
+  }
+  return out;
+}
+
+function extractEquitySeries(bundle: EquityReportBundle | null | undefined): number[] {
+  if (!bundle?.chartData) return [];
+  const pts =
+    bundle.chartData.mean_curve && bundle.chartData.mean_curve.length >= 2
+      ? bundle.chartData.mean_curve
+      : bundle.chartData.paths[0]?.points ?? [];
+  return downsampleSeries(
+    pts.map((p) => p.equity).filter((v) => Number.isFinite(v)),
+    36,
+  );
+}
+
+function extractDrawdownSeries(equity: readonly number[]): number[] {
+  if (equity.length < 2) return [];
+  let peak = equity[0];
+  return equity.map((e) => {
+    if (e > peak) peak = e;
+    return peak > 0 ? -((peak - e) / peak) * 100 : 0;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Crisp Inline Micro-SVG Visuals (Library Wall & Strategy Strip)
+// ---------------------------------------------------------------------------
+
+function MiniLineSpark({
+  values,
+  stroke = 'var(--mint-3)',
+  height = 28,
+}: {
+  values: readonly number[];
+  stroke?: string;
+  height?: number;
+}) {
+  const w = 112;
+  const h = height;
+  if (values.length < 2) {
+    return (
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-7 block"
+        aria-hidden="true"
+      >
+        <line
+          x1={2}
+          x2={w - 2}
+          y1={h / 2}
+          y2={h / 2}
+          stroke="var(--hairline-strong)"
+          strokeDasharray="2 3"
+        />
+      </svg>
+    );
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min > 1e-9 ? max - min : 1;
+  const padY = 3;
+  const d = values
+    .map((v, i) => {
+      const x = 2 + (i / (values.length - 1)) * (w - 4);
+      const y = padY + ((max - v) / span) * (h - padY * 2);
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const lastX = w - 2;
+  const lastY =
+    padY + ((max - values[values.length - 1]) / span) * (h - padY * 2);
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-full h-7 block"
+      aria-hidden="true"
+    >
+      <path d={d} fill="none" stroke={stroke} strokeWidth={1.5} />
+      <circle cx={lastX} cy={lastY} r={2} fill={stroke} />
+    </svg>
+  );
+}
+
+function MiniBarSpark({
+  values,
+  positiveColor = 'var(--mint)',
+  negativeColor = 'var(--alert)',
+}: {
+  values: readonly number[];
+  positiveColor?: string;
+  negativeColor?: string;
+}) {
+  const w = 112;
+  const h = 28;
+  if (values.length === 0) {
+    return (
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-7 block" aria-hidden="true">
+        <line
+          x1={2}
+          x2={w - 2}
+          y1={h - 4}
+          y2={h - 4}
+          stroke="var(--hairline-strong)"
+          strokeDasharray="2 3"
+        />
+      </svg>
+    );
+  }
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const span = max - min > 1e-9 ? max - min : 1;
+  const zeroY = 3 + (max / span) * (h - 6);
+  const slot = (w - 4) / values.length;
+  const barW = Math.max(2, slot * 0.72);
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-7 block" aria-hidden="true">
+      <line
+        x1={2}
+        x2={w - 2}
+        y1={zeroY}
+        y2={zeroY}
+        stroke="var(--hairline-strong)"
+        strokeWidth={0.75}
+      />
+      {values.map((v, i) => {
+        const x = 2 + i * slot + (slot - barW) / 2;
+        const yVal = 3 + ((max - v) / span) * (h - 6);
+        const yTop = Math.min(zeroY, yVal);
+        const bh = Math.max(1.5, Math.abs(yVal - zeroY));
+        return (
+          <rect
+            key={i}
+            x={x}
+            y={yTop}
+            width={barW}
+            height={bh}
+            fill={v >= 0 ? positiveColor : negativeColor}
+            fillOpacity={0.82}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+function MiniRegimeStrip({ counts }: { counts: readonly number[] }) {
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (total <= 0) {
+    return (
+      <div className="h-2.5 w-full bg-surface-2 border border-hairline" aria-hidden="true" />
+    );
+  }
+  return (
+    <div className="h-2.5 w-full flex overflow-hidden border border-hairline" aria-hidden="true">
+      {([0, 1, 2, 3] as const).map((r) => {
+        const pct = (counts[r] / total) * 100;
+        if (pct <= 0) return null;
+        return (
+          <span
+            key={r}
+            style={{
+              width: `${pct.toFixed(1)}%`,
+              backgroundColor: REGIME_PALETTE[r].color,
+            }}
+            className="h-full block opacity-85"
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main EquityReportShell (Version 10 Architecture)
+// ---------------------------------------------------------------------------
+
 export function EquityReportShell({
   forceFixture = false,
   initialStrategyId,
@@ -82,11 +361,23 @@ export function EquityReportShell({
   const [lensDrawerOpen, setLensDrawerOpen] = useState(false);
   const [selectedLensId, setSelectedLensId] = useState<string | null>(null);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [askDrawerOpen, setAskDrawerOpen] = useState(false);
+  const [mobileRailExpanded, setMobileRailExpanded] = useState(true);
   const [sourcePreference, setSourcePreference] = useState<'auto' | 'live' | 'fixture'>(
     forceFixture ? 'fixture' : 'auto',
   );
   const [reactiveSummary, setReactiveSummary] = useState<string | null>(null);
   const [activeDeltaPacket, setActiveDeltaPacket] = useState<DeltaPacket | null>(null);
+
+  // Global scenario state (shared with ScenarioBar and child chapters via context)
+  const [scenario, setScenarioState] = useState<ScenarioState>(DEFAULT_SCENARIO_STATE);
+
+  // JIT dynamic sections (inline per-chapter + popped-out tabs + persisted pinned sections)
+  const [jitSections, setJitSections] = useState<JitReportSectionSpec[]>(() =>
+    loadPinnedJitSections(),
+  );
+  const [activeDynamicSectionId, setActiveDynamicSectionId] = useState<string | null>(null);
+  const [chapterJitLoading, setChapterJitLoading] = useState(false);
 
   const liveListQuery = useBacktestList();
   const completedLive = useMemo(
@@ -133,15 +424,32 @@ export function EquityReportShell({
     [completedLive, selectedLiveJobId],
   );
 
-  const peerFixtureId = useMemo(() => {
-    if (!useFixtureMode || fixtureStrategies.length < 2) return null;
-    return (
-      fixtureStrategies.find((s) => s.strategy_id !== selectedFixtureId)?.strategy_id ?? null
-    );
-  }, [useFixtureMode, fixtureStrategies, selectedFixtureId]);
-
   const fixtureBundleQuery = useAB413Bundle(selectedFixtureId, useFixtureMode);
-  const peerBundleQuery = useAB413Bundle(peerFixtureId, useFixtureMode && !!peerFixtureId);
+
+  // Load all fixture strategies (supports 2, 3, or N strategies cleanly via shared RQ cache)
+  const allFixtureBundleQueries = useQueries({
+    queries: useFixtureMode
+      ? fixtureStrategies.map((s) => ({
+          queryKey: queryKeys.backtest.equityReport.ab413Bundle(s.strategy_id),
+          queryFn: () => fetchAB413Bundle(s.strategy_id),
+          staleTime: Infinity,
+        }))
+      : [],
+  });
+
+  const loadedFixtureBundlesById = useMemo(() => {
+    const map = new Map<string, EquityReportBundle>();
+    for (const q of allFixtureBundleQueries) {
+      if (q.data) {
+        map.set(q.data.summary.strategy_id, q.data);
+      }
+    }
+    if (fixtureBundleQuery.data) {
+      map.set(fixtureBundleQuery.data.summary.strategy_id, fixtureBundleQuery.data);
+    }
+    return map;
+  }, [allFixtureBundleQueries, fixtureBundleQuery.data]);
+
   const liveBundleQuery = useLiveEquityReportBundle(
     selectedLiveSummary,
     !useFixtureMode && !!selectedLiveSummary,
@@ -151,12 +459,26 @@ export function EquityReportShell({
     ? fixtureBundleQuery.data
     : liveBundleQuery.data;
 
+  const peerBundles = useMemo(() => {
+    if (!useFixtureMode || !bundle) return [] as EquityReportBundle[];
+    const out: EquityReportBundle[] = [];
+    for (const s of fixtureStrategies) {
+      if (s.strategy_id === bundle.summary.strategy_id) continue;
+      const peer = loadedFixtureBundlesById.get(s.strategy_id);
+      if (peer) out.push(peer);
+    }
+    return out;
+  }, [useFixtureMode, bundle, fixtureStrategies, loadedFixtureBundlesById]);
+
+  const primaryPeerBundle = peerBundles[0] ?? null;
+
   const clearReactiveState = () => {
     setReactiveSummary(null);
     setActiveDeltaPacket(null);
   };
 
   const selectChapter = (chapter: ReportChapterId) => {
+    setActiveDynamicSectionId(null);
     if (chapter !== activeChapter) {
       clearReactiveState();
       setActiveChapter(chapter);
@@ -165,6 +487,7 @@ export function EquityReportShell({
 
   const selectSource = (pref: 'live' | 'fixture') => {
     clearReactiveState();
+    setActiveDynamicSectionId(null);
     setSourcePreference(pref);
   };
 
@@ -176,14 +499,264 @@ export function EquityReportShell({
   const abandonMutation = useAbandonBacktestJob();
   const resubmitMutation = useResubmitBacktestWithLineage();
 
+  const trialsCount: number | null =
+    bundle?.holdoutStatus?.cumulative_trials ??
+    bundle?.receiptStrategy?.dsr_trials ??
+    null;
+  const defaultTrialsN = trialsCount ?? 37;
+
+  const setScenario = useCallback(
+    (updater: Partial<ScenarioState> | ((prev: ScenarioState) => ScenarioState)) => {
+      setScenarioState((prev) =>
+        typeof updater === 'function' ? updater(prev) : { ...prev, ...updater },
+      );
+    },
+    [],
+  );
+
+  const resetScenario = useCallback(() => {
+    setScenarioState(DEFAULT_SCENARIO_STATE);
+  }, []);
+
+  const scenarioContextValue = useMemo<EquityReportScenarioContextValue>(
+    () => ({
+      scenario,
+      isModified: isScenarioModified(scenario, defaultTrialsN),
+      defaultTrialsN,
+      setScenario,
+      resetScenario,
+      evidenceMode: viewMode === 'evidence',
+    }),
+    [scenario, defaultTrialsN, setScenario, resetScenario, viewMode],
+  );
+
+  // Persist pinned JIT sections to localStorage
+  useEffect(() => {
+    savePinnedJitSections(jitSections);
+  }, [jitSections]);
+
+  const savedSectionIds = useMemo(
+    () => new Set(jitSections.map((s) => s.id)),
+    [jitSections],
+  );
+  const pinnedSectionIds = useMemo(
+    () => new Set(jitSections.filter((s) => s.pinned).map((s) => s.id)),
+    [jitSections],
+  );
+
+  const upsertJitSection = useCallback(
+    (
+      spec: JitReportSectionSpec,
+      patch?: Partial<Pick<JitReportSectionSpec, 'pinned' | 'poppedOut'>>,
+    ) => {
+      setJitSections((prev) => {
+        const existing = prev.find((item) => item.id === spec.id);
+        const merged: JitReportSectionSpec = existing
+          ? { ...existing, ...spec, ...patch }
+          : { ...spec, ...patch };
+        return [merged, ...prev.filter((item) => item.id !== spec.id)];
+      });
+    },
+    [],
+  );
+
+  const handleTogglePinById = useCallback((sectionId: string) => {
+    setJitSections((prev) =>
+      prev.map((s) => (s.id === sectionId ? { ...s, pinned: !s.pinned } : s)),
+    );
+  }, []);
+
+  const handlePinFromDrawer = useCallback((spec: JitReportSectionSpec) => {
+    setJitSections((prev) => {
+      const existing = prev.find((item) => item.id === spec.id);
+      if (existing) {
+        return prev.map((s) =>
+          s.id === spec.id ? { ...s, pinned: !s.pinned } : s,
+        );
+      }
+      return [{ ...spec, pinned: true }, ...prev];
+    });
+  }, []);
+
+  const handleTogglePopOutById = useCallback((sectionId: string) => {
+    setJitSections((prev) => {
+      const target = prev.find((s) => s.id === sectionId);
+      if (!target) return prev;
+      const nextPopped = !target.poppedOut;
+      if (nextPopped) {
+        setActiveDynamicSectionId(sectionId);
+      } else {
+        setActiveDynamicSectionId((cur) => (cur === sectionId ? null : cur));
+        setActiveChapter(target.chapterScope);
+      }
+      return prev.map((s) =>
+        s.id === sectionId ? { ...s, poppedOut: nextPopped } : s,
+      );
+    });
+  }, []);
+
+  const handlePopOutFromDrawer = useCallback(
+    (spec: JitReportSectionSpec) => {
+      upsertJitSection(spec, { poppedOut: true });
+      setActiveDynamicSectionId(spec.id);
+    },
+    [upsertJitSection],
+  );
+
+  const handleRemoveJitSection = useCallback((sectionId: string) => {
+    setJitSections((prev) => prev.filter((s) => s.id !== sectionId));
+    setActiveDynamicSectionId((cur) => (cur === sectionId ? null : cur));
+  }, []);
+
+  const handleChapterJitSubmit = useCallback(
+    async (question: string) => {
+      if (!bundle) return;
+      setChapterJitLoading(true);
+      try {
+        const result = await queryJitSection({
+          mode: bundle.dataSource,
+          jobId: bundle.summary.job_id,
+          question,
+          chapterScope: activeChapter,
+          bundle,
+          peerBundles,
+        });
+        upsertJitSection(result, { poppedOut: false });
+      } finally {
+        setChapterJitLoading(false);
+      }
+    },
+    [bundle, activeChapter, peerBundles, upsertJitSection],
+  );
+
+  const handleRequestTierB = useCallback(() => {
+    setShortlistOpen(true);
+  }, []);
+
+  // Derived wall & chapter rail analytics
   const wallMetrics = useMemo(
     () => (bundle ? buildComputedWall(bundle) : []),
     [bundle],
   );
 
-  const deltaSummary = useMemo(
-    () => (activeDeltaPacket ? renderDeltaPacketSummary(activeDeltaPacket) : null),
-    [activeDeltaPacket],
+  const equitySeries = useMemo(() => extractEquitySeries(bundle), [bundle]);
+  const drawdownSeries = useMemo(
+    () => extractDrawdownSeries(equitySeries),
+    [equitySeries],
+  );
+
+  const wallAnalytics = useMemo(() => {
+    if (!bundle) return null;
+    const p = bundle.passport;
+    const bars = buildWeatherSeries(bundle.chartData);
+    const regimeMetrics = computeRegimeMetrics(bundle.trades, p, bars);
+    const regimeCounts = regimeMetrics.map((m) => m.nBars);
+    const topRegime =
+      [...regimeMetrics].sort((a, b) => b.nTrades - a.nTrades)[0] ?? null;
+    const closed = closedTradesByExit(bundle.trades);
+    const tradePnls = downsampleSeries(
+      closed.map((t) => t.realized_pnl ?? 0),
+      12,
+    );
+    const waterfall = computeCostWaterfall(bundle.trades);
+    const maxDdPct = computeMeanCurveMaxDdPct(bundle.chartData);
+    const gates = buildGateRows(bundle);
+    const evGates = gates.filter((g) => g.group === 'evidence');
+    const promoGates = gates.filter((g) => g.group === 'promotion');
+    const evPassed = evGates.filter((g) => g.passed === true).length;
+    const promoEval = promoGates.filter((g) => g.passed !== null).length;
+    const shActiveCount = SH_CAPABILITIES.filter((c) => c.status === 'active').length;
+    const rets = dailyReturns(bundle.chartData);
+    const rollingSlices: number[] = [];
+    if (rets.length >= 12) {
+      const bucketSize = Math.max(1, Math.floor(rets.length / 10));
+      for (let i = 0; i < 10; i++) {
+        const slice = rets.slice(i * bucketSize, (i + 1) * bucketSize);
+        if (slice.length > 0) {
+          rollingSlices.push(
+            slice.reduce((acc, r) => acc + r.value, 0) * 100,
+          );
+        }
+      }
+    }
+
+    const totalCostUsd = waterfall
+      ? waterfall.tier0Usd + waterfall.tier1Usd + waterfall.tier2Usd + waterfall.borrowUsd
+      : 0;
+
+    return {
+      regimeCounts,
+      topRegime,
+      closedCount: closed.length,
+      tradePnls,
+      waterfall,
+      totalCostUsd,
+      maxDdPct,
+      evPassed,
+      evTotal: evGates.length,
+      promoEval,
+      promoTotal: promoGates.length,
+      shActiveCount,
+      barsCount: bars.length,
+      rollingSlices,
+      sharpeDist: p?.sharpe_distribution ?? [],
+    };
+  }, [bundle]);
+
+  const railMetrics = useMemo<Record<ReportChapterId, string>>(() => {
+    if (!bundle || !wallAnalytics) {
+      return {
+        0: '—',
+        1: '—',
+        2: '—',
+        3: '—',
+        4: '—',
+        5: '—',
+        6: '—',
+        7: '—',
+        8: '—',
+      };
+    }
+    const p = bundle.passport;
+    const sr = p?.sharpe_mean ?? bundle.summary.sharpe_ratio;
+    const stratCount = useFixtureMode
+      ? Math.max(1, fixtureStrategies.length)
+      : Math.max(1, completedLive.length);
+    return {
+      0: `${stratCount} ${stratCount === 1 ? 'run' : 'runs'}`,
+      1: `SR ${fmtNum(sr, 2)}`,
+      2: `${wallAnalytics.closedCount} trd`,
+      3: wallAnalytics.topRegime ? wallAnalytics.topRegime.name.slice(0, 4) : '4 reg',
+      4: `DSR ${fmtNum(p?.dsr, 2)}`,
+      5: p ? `${p.backtest_cost_pct_per_trade.toFixed(2)}%` : '—',
+      6:
+        wallAnalytics.maxDdPct != null
+          ? `-${wallAnalytics.maxDdPct.toFixed(1)}%`
+          : '—',
+      7: `${wallAnalytics.barsCount}d`,
+      8: `${wallAnalytics.promoEval}/${wallAnalytics.promoTotal}`,
+    };
+  }, [bundle, wallAnalytics, useFixtureMode, fixtureStrategies.length, completedLive.length]);
+
+  const dynamicRailSections = useMemo(
+    () => jitSections.filter((s) => s.poppedOut || s.pinned),
+    [jitSections],
+  );
+
+  const activeDynamicSection = useMemo(
+    () =>
+      activeDynamicSectionId
+        ? jitSections.find((s) => s.id === activeDynamicSectionId) ?? null
+        : null,
+    [activeDynamicSectionId, jitSections],
+  );
+
+  const activeChapterInlineSections = useMemo(
+    () =>
+      jitSections.filter(
+        (s) => s.chapterScope === activeChapter && !s.poppedOut,
+      ),
+    [jitSections, activeChapter],
   );
 
   const openLens = (entryId: string) => {
@@ -204,12 +777,12 @@ export function EquityReportShell({
   if (isLoading && !bundle) {
     return (
       <div className="er-paper min-h-full" data-er-theme={paperTheme}>
-        <div className="max-w-[1220px] mx-auto px-6 py-10 space-y-6">
+        <div className="max-w-[1380px] mx-auto px-6 py-10 space-y-6">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-6 w-full" />
           <div className="grid grid-cols-1 md:grid-cols-4 gap-px bg-hairline border-y border-hairline">
             {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-24 w-full rounded-none" />
+              <Skeleton key={i} className="h-28 w-full rounded-none" />
             ))}
           </div>
         </div>
@@ -250,7 +823,7 @@ export function EquityReportShell({
               <button
                 type="button"
                 onClick={() => selectSource('fixture')}
-                className="font-mono text-xs text-text underline underline-offset-4 hover:text-mint"
+                className="font-mono text-xs text-text underline underline-offset-4 hover:text-mint cursor-pointer"
               >
                 Switch to AB-413 Fixtures
               </button>
@@ -272,74 +845,268 @@ export function EquityReportShell({
   const holdoutBadge = bundle.holdoutStatus
     ? renderHoldoutBadgeLabel(bundle.holdoutStatus.status)
     : 'Holdout not evaluated';
-  const trialsCount: number | null =
-    bundle.holdoutStatus?.cumulative_trials ?? bundle.receiptStrategy?.dsr_trials ?? null;
+
+  // Build 8 clickable chapter story cards for the Library Wall (Ch. 1..8)
+  const chapterStoryCards = (() => {
+    const byId = new Map(wallMetrics.map((m) => [m.id, m]));
+    const p = bundle.passport;
+    const sharpeTile = byId.get('wall_sharpe');
+    const dsrTile = byId.get('wall_dsr');
+    const holdoutTile = byId.get('wall_holdout');
+    const pnlTile = byId.get('wall_pnl');
+    const fragilityTile = byId.get('wall_fragility');
+    const costTile = byId.get('wall_cost');
+    const evidenceTile = byId.get('wall_evidence');
+    const promoTile = byId.get('wall_promotion');
+
+    return [
+      {
+        chapterId: 1 as ReportChapterId,
+        label: sharpeTile?.label ?? 'Mean CPCV Path Sharpe',
+        value: sharpeTile?.value ?? fmtNum(p?.sharpe_mean, 2),
+        sub: sharpeTile?.sub ?? `${trustState} · ${promotionStatus}`,
+        tone: sharpeTile?.tone ?? 'neutral',
+        lensId: sharpeTile?.lensId ?? 'ch1.verdict',
+        visual: (
+          <MiniLineSpark
+            values={equitySeries}
+            stroke={
+              (p?.sharpe_mean ?? 0) >= 0.5 ? 'var(--mint)' : 'var(--mint-3)'
+            }
+          />
+        ),
+      },
+      {
+        chapterId: 2 as ReportChapterId,
+        label: 'Discovery Net P&L',
+        value: pnlTile?.value ?? fmtUsd(0, true),
+        sub:
+          pnlTile?.sub ??
+          `${wallAnalytics?.closedCount ?? 0} trades · ${p?.strategy_class ?? 'Equity'}`,
+        tone: pnlTile?.tone ?? 'neutral',
+        lensId: 'ch2.strategy_dna',
+        visual: (
+          <MiniBarSpark values={wallAnalytics?.tradePnls ?? []} />
+        ),
+      },
+      {
+        chapterId: 3 as ReportChapterId,
+        label: 'Regime Weather',
+        value: wallAnalytics?.topRegime?.name ?? '4 Regimes',
+        sub: wallAnalytics?.topRegime
+          ? `${wallAnalytics.topRegime.nTrades} trades in ${wallAnalytics.topRegime.name} · ${wallAnalytics.barsCount} bars`
+          : 'v2.5 Shadow weather regimes',
+        tone: 'neutral' as const,
+        lensId: 'ch3.regime_series',
+        visual: (
+          <div className="pt-2 pb-1">
+            <MiniRegimeStrip counts={wallAnalytics?.regimeCounts ?? [0, 0, 0, 0]} />
+          </div>
+        ),
+      },
+      {
+        chapterId: 4 as ReportChapterId,
+        label: dsrTile?.label ?? 'Deflated Sharpe (DSR)',
+        value: dsrTile?.value ?? fmtNum(p?.dsr, 3),
+        sub:
+          dsrTile?.sub ??
+          `Holdout SR ${holdoutTile?.value ?? '—'} · N=${trialsCount ?? '—'}`,
+        tone: dsrTile?.tone ?? 'alert',
+        lensId: 'ch4.surface',
+        visual: (
+          <MiniBarSpark
+            values={
+              wallAnalytics && wallAnalytics.sharpeDist.length > 0
+                ? wallAnalytics.sharpeDist
+                : [p?.sharpe_mean ?? 0]
+            }
+            positiveColor="var(--mint-3)"
+          />
+        ),
+      },
+      {
+        chapterId: 5 as ReportChapterId,
+        label: costTile?.label ?? 'Round-Trip Cost Drag',
+        value: costTile?.value ?? '—',
+        sub:
+          fragilityTile?.sub ??
+          `ex-Best: ${fragilityTile?.value ?? '—'}`,
+        tone: fragilityTile?.tone ?? 'neutral',
+        lensId: 'ch5.cost_waterfall',
+        visual: (
+          <MiniBarSpark
+            values={
+              wallAnalytics?.waterfall
+                ? [
+                    wallAnalytics.waterfall.grossUsd,
+                    -wallAnalytics.totalCostUsd,
+                    wallAnalytics.waterfall.netUsd,
+                  ]
+                : []
+            }
+          />
+        ),
+      },
+      {
+        chapterId: 6 as ReportChapterId,
+        label: 'Max Drawdown & Size',
+        value:
+          wallAnalytics?.maxDdPct != null
+            ? `-${wallAnalytics.maxDdPct.toFixed(1)}%`
+            : '—',
+        sub: `Holdout SR ${holdoutTile?.value ?? '—'} · $100k baseline`,
+        tone:
+          (wallAnalytics?.maxDdPct ?? 0) > 12
+            ? ('alert' as const)
+            : (wallAnalytics?.maxDdPct ?? 0) > 6
+              ? ('warn' as const)
+              : ('mint' as const),
+        lensId: 'ch6.capital_scaling',
+        visual: (
+          <MiniLineSpark
+            values={drawdownSeries}
+            stroke="var(--warn)"
+          />
+        ),
+      },
+      {
+        chapterId: 7 as ReportChapterId,
+        label: 'Live Bot Guardrails',
+        value: `${wallAnalytics?.shActiveCount ?? 5} Active SH`,
+        sub: `${wallAnalytics?.barsCount ?? 0} replay bars · Permanent latch`,
+        tone: 'neutral' as const,
+        lensId: 'ch7.monitors',
+        visual: (
+          <MiniBarSpark
+            values={wallAnalytics?.rollingSlices ?? []}
+            positiveColor="var(--mint-3)"
+            negativeColor="var(--warn)"
+          />
+        ),
+      },
+      {
+        chapterId: 8 as ReportChapterId,
+        label: promoTile?.label ?? 'Promotion Gates',
+        value: promoTile?.value ?? '0 / 9 eval',
+        sub: `Evidence ${evidenceTile?.value ?? '—'} · ${promotionStatus}`,
+        tone: evidenceTile?.tone ?? 'neutral',
+        lensId: 'ch8.delta_packet',
+        visual: (
+          <MiniBarSpark
+            values={[
+              wallAnalytics?.evPassed ?? 0,
+              -((wallAnalytics?.evTotal ?? 10) - (wallAnalytics?.evPassed ?? 0)),
+              wallAnalytics?.promoEval ?? 0,
+            ]}
+            positiveColor="var(--mint)"
+            negativeColor="var(--warn)"
+          />
+        ),
+      },
+    ];
+  })();
+
+  // Strategy comparison items (2 or 3+ strategies in fixture mode, or completed live runs)
+  const comparisonStrategies = useFixtureMode
+    ? fixtureStrategies.map((s) => {
+        const loaded = loadedFixtureBundlesById.get(s.strategy_id) ?? null;
+        const eq = extractEquitySeries(loaded);
+        const maxDd =
+          (loaded ? computeMeanCurveMaxDdPct(loaded.chartData) : null) ??
+          s.max_drawdown_pct ??
+          null;
+        return {
+          key: s.strategy_id,
+          id: s.strategy_id,
+          title: conciseStrategyTitle(
+            s.strategy_id,
+            loaded?.summary.strategy_name ?? s.strategy_name,
+          ),
+          ticker: loaded?.summary.ticker ?? receiptQuery.data?.ticker ?? 'AAPL',
+          sharpe: loaded?.passport?.sharpe_mean ?? s.mean_sharpe,
+          maxDd,
+          trades: loaded?.trades.length ?? s.disc_trades,
+          dsr: loaded?.passport?.dsr ?? s.dsr,
+          equity: eq,
+          isActive: s.strategy_id === selectedFixtureId,
+          onSelect: () => {
+            clearReactiveState();
+            setActiveDynamicSectionId(null);
+            setSelectedFixtureId(s.strategy_id);
+          },
+        };
+      })
+    : completedLive.slice(0, 6).map((j) => {
+        const isActive = j.job_id === selectedLiveJobId;
+        const loaded = isActive ? bundle : null;
+        return {
+          key: j.job_id,
+          id: j.strategy_id,
+          title: conciseStrategyTitle(j.strategy_id, j.strategy_name),
+          ticker: j.ticker,
+          sharpe: j.sharpe_ratio ?? null,
+          maxDd: loaded ? computeMeanCurveMaxDdPct(loaded.chartData) : null,
+          trades: loaded ? loaded.trades.length : null,
+          dsr: loaded?.passport?.dsr ?? null,
+          equity: extractEquitySeries(loaded),
+          isActive,
+          onSelect: () => {
+            clearReactiveState();
+            setActiveDynamicSectionId(null);
+            setSelectedLiveJobId(j.job_id);
+          },
+        };
+      });
+
+  const activeChapterMeta =
+    REPORT_CHAPTERS.find((c) => c.id === activeChapter) ?? REPORT_CHAPTERS[0];
 
   return (
-    <div className="er-paper min-h-full" data-er-theme={paperTheme}>
-      <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-7 space-y-6">
-        {/* Top quiet editorial header */}
-        <header className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 font-mono text-[11px] text-text-2">
-            <div className="flex items-center gap-3">
-              <Link
-                href="/insights"
-                className="inline-flex items-center gap-1 hover:text-text transition-colors"
-              >
-                <ArrowLeft className="h-3 w-3" aria-hidden="true" />
-                Classic Insights
-              </Link>
-              <span aria-hidden="true">·</span>
-              <span className="uppercase tracking-[0.06em]">
-                Equities · Research Report
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              {useFixtureMode && <span>Fixture Preview · AB-413</span>}
-              {useFixtureMode && <span aria-hidden="true">·</span>}
-              <span data-testid="trust-pill">
-                {trustState} · {promotionStatus}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span data-testid="holdout-badge">
-                {holdoutBadge} · {trialsCount != null ? `${trialsCount} trials` : '— trials'}
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-1.5 pt-1">
-            <h1 className="font-display text-[38px] sm:text-[42px] leading-[1.1] font-normal tracking-[-0.02em] text-text text-balance">
-              {bundle.summary.strategy_name ?? bundle.summary.strategy_id}
-            </h1>
-            <p className="text-xs text-text-2 font-mono">
-              {bundle.summary.ticker} · {bundle.summary.start_date} → {bundle.summary.end_date} ·
-              job {bundle.summary.job_id.slice(0, 8)}
-              {bundle.passport ? ` · passport v${bundle.passport.passport_version}` : ''}
-            </p>
-          </div>
-
-          {/* Flat single-line hairline utility bar */}
-          <div className="border-y border-hairline py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor="equity-strategy-select"
-                  className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2"
+    <EquityReportScenarioProvider value={scenarioContextValue}>
+      <div
+        className="er-paper min-h-full flex flex-col"
+        data-er-theme={paperTheme}
+      >
+        {/* Sticky 48px Editorial Topbar */}
+        <header className="er-sticky-topbar">
+          <div className="max-w-[1380px] mx-auto px-5 sm:px-8 min-h-[48px] py-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+            {/* Brand + Strategy Selector */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <Link
+                  href="/insights"
+                  aria-label="Back to classic Insights"
+                  className="font-mono text-xs text-text-3 hover:text-text transition-colors"
                 >
-                  Strategy
-                </Label>
+                  ←
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => selectChapter(0)}
+                  className="font-display text-[19px] leading-none tracking-[-0.01em] text-text hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  AlgoBrute Takes
+                </button>
+              </div>
+
+              <span
+                className="hidden sm:inline-block h-3.5 w-px bg-hairline-strong"
+                aria-hidden="true"
+              />
+
+              <div className="flex items-center gap-1.5 min-w-0">
                 {useFixtureMode ? (
                   <Select
                     value={selectedFixtureId}
                     onValueChange={(val) => {
                       clearReactiveState();
+                      setActiveDynamicSectionId(null);
                       setSelectedFixtureId(val);
                     }}
                   >
                     <SelectTrigger
                       id="equity-strategy-select"
-                      className="h-7 w-[240px] border-0 bg-transparent px-1 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
+                      className="h-7 w-[220px] sm:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
                       aria-label="Select strategy"
                     >
                       <SelectValue placeholder="Choose AB-413 strategy" />
@@ -361,19 +1128,24 @@ export function EquityReportShell({
                     value={selectedLiveJobId ?? ''}
                     onValueChange={(val) => {
                       clearReactiveState();
+                      setActiveDynamicSectionId(null);
                       setSelectedLiveJobId(val || null);
                     }}
                   >
                     <SelectTrigger
                       id="equity-strategy-select"
-                      className="h-7 w-[240px] border-0 bg-transparent px-1 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
+                      className="h-7 w-[220px] sm:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
                       aria-label="Select strategy"
                     >
                       <SelectValue placeholder="Choose live backtest" />
                     </SelectTrigger>
                     <SelectContent>
                       {completedLive.map((j) => (
-                        <SelectItem key={j.job_id} value={j.job_id} className="text-xs font-mono">
+                        <SelectItem
+                          key={j.job_id}
+                          value={j.job_id}
+                          className="text-xs font-mono"
+                        >
                           {j.strategy_id} ({j.ticker})
                         </SelectItem>
                       ))}
@@ -381,43 +1153,12 @@ export function EquityReportShell({
                   </Select>
                 )}
               </div>
-
-              <div
-                className="flex items-center gap-2 font-mono text-[11px]"
-                role="group"
-                aria-label="Data source mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => selectSource('live')}
-                  aria-pressed={!useFixtureMode}
-                  className={`underline-offset-4 transition-colors ${
-                    !useFixtureMode
-                      ? 'text-text font-medium underline'
-                      : 'text-text-2 hover:text-text'
-                  }`}
-                >
-                  Live API
-                </button>
-                <span className="text-hairline-strong" aria-hidden="true">/</span>
-                <button
-                  type="button"
-                  onClick={() => selectSource('fixture')}
-                  aria-pressed={useFixtureMode}
-                  className={`underline-offset-4 transition-colors ${
-                    useFixtureMode
-                      ? 'text-text font-medium underline'
-                      : 'text-text-2 hover:text-text'
-                  }`}
-                >
-                  AB-413 Fixtures
-                </button>
-              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px]">
+            {/* Quiet Utility Toggles & Drawer Triggers */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px]">
               <div
-                className="flex items-center gap-2"
+                className="flex items-center gap-1.5"
                 role="group"
                 aria-label="Report view mode"
               >
@@ -425,7 +1166,7 @@ export function EquityReportShell({
                   type="button"
                   onClick={() => setViewMode('story')}
                   aria-pressed={viewMode === 'story'}
-                  className={`underline-offset-4 transition-colors ${
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
                     viewMode === 'story'
                       ? 'text-text font-medium underline'
                       : 'text-text-2 hover:text-text'
@@ -433,12 +1174,12 @@ export function EquityReportShell({
                 >
                   Story
                 </button>
-                <span className="text-hairline-strong" aria-hidden="true">/</span>
+                <span className="text-hairline-strong" aria-hidden="true">|</span>
                 <button
                   type="button"
                   onClick={() => setViewMode('evidence')}
                   aria-pressed={viewMode === 'evidence'}
-                  className={`underline-offset-4 transition-colors ${
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
                     viewMode === 'evidence'
                       ? 'text-text font-medium underline'
                       : 'text-text-2 hover:text-text'
@@ -449,7 +1190,7 @@ export function EquityReportShell({
               </div>
 
               <div
-                className="flex items-center gap-2"
+                className="flex items-center gap-1.5"
                 role="group"
                 aria-label="Report paper theme"
               >
@@ -457,7 +1198,7 @@ export function EquityReportShell({
                   type="button"
                   onClick={() => setPaperTheme('paper')}
                   aria-pressed={paperTheme === 'paper'}
-                  className={`underline-offset-4 transition-colors ${
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
                     paperTheme === 'paper'
                       ? 'text-text font-medium underline'
                       : 'text-text-2 hover:text-text'
@@ -465,12 +1206,12 @@ export function EquityReportShell({
                 >
                   Paper
                 </button>
-                <span className="text-hairline-strong" aria-hidden="true">/</span>
+                <span className="text-hairline-strong" aria-hidden="true">|</span>
                 <button
                   type="button"
                   onClick={() => setPaperTheme('charcoal')}
                   aria-pressed={paperTheme === 'charcoal'}
-                  className={`underline-offset-4 transition-colors ${
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
                     paperTheme === 'charcoal'
                       ? 'text-text font-medium underline'
                       : 'text-text-2 hover:text-text'
@@ -480,22 +1221,71 @@ export function EquityReportShell({
                 </button>
               </div>
 
+              <div
+                className="flex items-center gap-1.5"
+                role="group"
+                aria-label="Data source mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => selectSource('live')}
+                  aria-pressed={!useFixtureMode}
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
+                    !useFixtureMode
+                      ? 'text-text font-medium underline'
+                      : 'text-text-2 hover:text-text'
+                  }`}
+                >
+                  Live API
+                </button>
+                <span className="text-hairline-strong" aria-hidden="true">|</span>
+                <button
+                  type="button"
+                  onClick={() => selectSource('fixture')}
+                  aria-pressed={useFixtureMode}
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
+                    useFixtureMode
+                      ? 'text-text font-medium underline'
+                      : 'text-text-2 hover:text-text'
+                  }`}
+                >
+                  AB-413 Fixtures
+                </button>
+              </div>
+
+              <span
+                className="hidden md:inline-block h-3.5 w-px bg-hairline-strong"
+                aria-hidden="true"
+              />
+
+              <button
+                type="button"
+                onClick={() => setAskDrawerOpen(true)}
+                className="text-text hover:text-mint underline underline-offset-4 transition-colors cursor-pointer"
+              >
+                Ask Report
+              </button>
+
               <div className="flex items-center gap-2">
-                <Switch
-                  id="reality-lens-toggle"
-                  checked={lensOn}
-                  onCheckedChange={(checked) => setLensOn(checked)}
-                />
-                <Label
-                  htmlFor="reality-lens-toggle"
-                  className="font-mono text-[11px] text-text-2 cursor-pointer"
+                <button
+                  type="button"
+                  role="switch"
+                  aria-label="Reality Lens"
+                  aria-checked={lensOn}
+                  data-state={lensOn ? 'checked' : 'unchecked'}
+                  onClick={() => setLensOn((v) => !v)}
+                  className={`underline-offset-4 transition-colors cursor-pointer ${
+                    lensOn
+                      ? 'text-mint font-medium underline'
+                      : 'text-text-2 hover:text-text'
+                  }`}
                 >
                   Reality Lens
-                </Label>
+                </button>
                 <button
                   type="button"
                   onClick={() => openLens(DEFAULT_LENS_BY_CHAPTER[activeChapter])}
-                  className="text-text-2 hover:text-text underline decoration-dotted underline-offset-4"
+                  className="text-text-3 hover:text-text underline decoration-dotted underline-offset-4 cursor-pointer"
                   aria-label="Open Reality Lens inspector"
                 >
                   Inspect
@@ -505,248 +1295,617 @@ export function EquityReportShell({
               <button
                 type="button"
                 onClick={() => setShortlistOpen(true)}
-                className="text-text font-medium underline underline-offset-4 hover:text-mint transition-colors"
+                className="text-text-2 hover:text-text underline-offset-4 hover:underline transition-colors cursor-pointer"
               >
                 Draft Shortlist
               </button>
             </div>
           </div>
-
-          {/* Underline chapter navigation */}
-          <nav
-            className="flex items-center gap-5 overflow-x-auto border-b border-hairline"
-            aria-label="Equity report chapters"
-          >
-            {REPORT_CHAPTERS.map((ch) => {
-              const isActive = activeChapter === ch.id;
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  onClick={() => selectChapter(ch.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`shrink-0 pb-2.5 -mb-px text-[13px] transition-colors border-b-2 ${
-                    isActive
-                      ? 'border-text text-text font-medium'
-                      : 'border-transparent text-text-2 hover:text-text'
-                  }`}
-                >
-                  {ch.shortLabel}
-                </button>
-              );
-            })}
-          </nav>
         </header>
 
-        {/* Main content area (section avoids nesting <main> inside app shell <main>) */}
-        <section aria-label="Equity report chapter content" className="space-y-8 pb-8">
-          {activeChapter === 0 && (
-            <div className="space-y-8" data-testid="overview-wall">
-              {/* Frameless 2-column editorial lead */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 pb-2">
-                <div className="xl:col-span-7 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
-                      4×2 Computed-Answer Wall
-                    </span>
-                    <LensLink
-                      lensId="chrome.wall"
-                      label="GREEN · T1"
-                      lensOn={lensOn}
-                      onInspect={openLens}
-                    />
-                  </div>
-                  <h2 className="font-display text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance">
-                    One strategy, eight verifiable answers — zero black-box scores.
-                  </h2>
-                  <p className="text-[15px] leading-[1.65] text-text-2 max-w-[60ch]">
-                    Every figure below is computed directly from{' '}
-                    {useFixtureMode ? 'the AB-413 AAPL snapshot' : 'your live backend job'}. Start
-                    with{' '}
-                    <button
-                      type="button"
-                      onClick={() => selectChapter(1)}
-                      className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text"
-                    >
-                      Chapter 1 · The Take
-                    </button>{' '}
-                    for the verdict, or{' '}
-                    <button
-                      type="button"
-                      onClick={() => selectChapter(2)}
-                      className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text"
-                    >
-                      Chapter 2 · The Idea
-                    </button>{' '}
-                    to inspect the median trade and provenance hashes.
-                  </p>
-                </div>
-
-                <div className="xl:col-span-5 xl:border-l xl:border-hairline xl:pl-8">
-                  <Speed2NarrativePanel
-                    bundle={bundle}
-                    activeChapter={activeChapter}
-                    viewMode={viewMode}
-                    reactiveSummary={reactiveSummary}
-                    deltaPacket={activeDeltaPacket}
-                    lensOn={lensOn}
-                    onInspectLens={openLens}
-                  />
-                </div>
+        {/* Body Layout: Sticky Left Chapter Rail + Main Reading Column */}
+        <div className="flex-1 w-full max-w-[1380px] mx-auto px-5 sm:px-8 py-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-6 lg:gap-9 items-start">
+            {/* Sticky Left Chapter Rail (240px desktop, collapsible horizontal strip on mobile) */}
+            <aside className="er-rail pb-3 lg:pb-0 lg:pr-5 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-116px)] lg:overflow-y-auto">
+              <div className="flex items-center justify-between lg:hidden pb-2">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
+                  Chapters · {activeChapterMeta.shortLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileRailExpanded((v) => !v)}
+                  className="font-mono text-[11px] text-text-2 hover:text-text cursor-pointer"
+                >
+                  {mobileRailExpanded ? 'Collapse' : 'Show chapters'}
+                </button>
               </div>
 
-              {/* Clean v7 hairline 4x2 grid */}
-              <div
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-hairline border-y border-hairline"
-                aria-label="Computed answer wall"
+              <nav
+                aria-label="Equity report chapters"
+                className={`${
+                  mobileRailExpanded ? 'flex' : 'hidden lg:flex'
+                } flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0`}
               >
-                {wallMetrics.map((tile) => {
-                  const valueColor =
-                    tile.tone === 'mint'
-                      ? 'text-mint'
-                      : tile.tone === 'warn'
-                        ? 'text-warn'
-                        : tile.tone === 'alert'
-                          ? 'text-alert'
-                          : 'text-text';
+                {REPORT_CHAPTERS.map((ch) => {
+                  const isActive = !activeDynamicSection && activeChapter === ch.id;
+                  const av = WATERCOLOR_AVATARS[ch.id];
                   return (
-                    <div
-                      key={tile.id}
-                      className="bg-surface p-5 flex flex-col justify-between gap-2.5"
+                    <button
+                      key={ch.id}
+                      type="button"
+                      onClick={() => selectChapter(ch.id)}
+                      aria-label={ch.shortLabel}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`shrink-0 lg:w-full flex items-center justify-between gap-2.5 px-2.5 py-2 text-left transition-colors cursor-pointer border-b lg:border-b-0 ${
+                        isActive
+                          ? 'bg-surface-2 text-text border-text lg:border-transparent'
+                          : 'text-text-2 hover:text-text hover:bg-surface-2/50 border-transparent'
+                      }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs text-text-2 leading-snug">
-                          {tile.label}
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="er-avatar-frame w-7 h-7">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={av.imagePath}
+                            alt=""
+                            width={28}
+                            height={28}
+                            className="w-7 h-7 object-contain select-none"
+                          />
                         </span>
-                        <LensLink
-                          lensId={tile.lensId}
-                          label="Src"
-                          lensOn={lensOn}
-                          onInspect={openLens}
-                        />
-                      </div>
-                      <div className={`font-mono text-[26px] leading-tight font-medium tracking-[-0.02em] tabular-nums ${valueColor}`}>
-                        {tile.value}
-                      </div>
-                      <div className="text-[11px] font-mono text-text-2">{tile.sub}</div>
-                    </div>
+                        <span
+                          className={`text-[13px] truncate ${
+                            isActive ? 'font-medium text-text' : 'text-text-2'
+                          }`}
+                        >
+                          {ch.shortLabel}
+                        </span>
+                      </span>
+                      <span className="hidden lg:inline font-mono text-[10.5px] tabular-nums text-text-3 shrink-0">
+                        {railMetrics[ch.id]}
+                      </span>
+                    </button>
                   );
                 })}
+              </nav>
+
+              {/* Dynamic Sections sub-list (popped-out & pinned JIT analyses) */}
+              {dynamicRailSections.length > 0 && (
+                <div
+                  className="mt-4 pt-4 border-t border-hairline space-y-1.5"
+                  aria-label="Dynamic sections"
+                >
+                  <div className="px-2.5 font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    Dynamic Sections ({dynamicRailSections.length})
+                  </div>
+                  <div className="flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
+                    {dynamicRailSections.map((sec) => {
+                      const isTabActive = activeDynamicSection?.id === sec.id;
+                      return (
+                        <div
+                          key={sec.id}
+                          className={`shrink-0 lg:w-full flex items-center justify-between gap-2 px-2.5 py-1.5 transition-colors ${
+                            isTabActive
+                              ? 'bg-surface-2 text-text'
+                              : 'text-text-2 hover:bg-surface-2/50 hover:text-text'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setActiveDynamicSectionId(sec.id)}
+                            className="min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            <div className="text-xs truncate text-text">
+                              {sec.title}
+                            </div>
+                            <div className="font-mono text-[10px] text-text-3 truncate">
+                              Ch {sec.chapterScope}
+                              {sec.pinned ? ' · Pinned' : ''}
+                              {sec.poppedOut ? ' · Tab' : ''}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveJitSection(sec.id)}
+                            aria-label={`Remove dynamic section ${sec.title}`}
+                            className="font-mono text-[11px] text-text-3 hover:text-alert px-1 cursor-pointer shrink-0"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </aside>
+
+            {/* Main Content Column */}
+            <section
+              aria-label="Equity report chapter content"
+              className="min-w-0 space-y-7 pb-10"
+            >
+              {/* Quiet Editorial Document Title & Trust Provenance Strip */}
+              <div className="space-y-1.5 border-b border-hairline pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[11px] text-text-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    {useFixtureMode && <span>Fixture Preview · AB-413</span>}
+                    {useFixtureMode && <span aria-hidden="true">·</span>}
+                    <span data-testid="trust-pill">
+                      {trustState} · {promotionStatus}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span data-testid="holdout-badge">
+                      {holdoutBadge} ·{' '}
+                      {trialsCount != null ? `${trialsCount} trials` : '— trials'}
+                    </span>
+                  </div>
+
+                  <span className="text-text-3">
+                    {bundle.summary.ticker} · {bundle.summary.start_date} →{' '}
+                    {bundle.summary.end_date} · job {bundle.summary.job_id.slice(0, 8)}
+                    {bundle.passport
+                      ? ` · v${bundle.passport.passport_version}`
+                      : ''}
+                  </span>
+                </div>
+
+                <h1
+                  className={`font-display font-normal tracking-[-0.02em] text-text text-balance ${
+                    activeChapter === 0 && !activeDynamicSection
+                      ? 'text-[34px] sm:text-[40px] leading-[1.1]'
+                      : 'text-[22px] sm:text-[24px] leading-[1.2] text-text-2'
+                  }`}
+                >
+                  {bundle.summary.strategy_name ?? bundle.summary.strategy_id}
+                </h1>
               </div>
-            </div>
-          )}
 
-          {/* On Chapters 1-8, show Speed2NarrativePanel ONLY in live mode; in fixture mode show only a quiet one-line update after user interaction */}
-          {activeChapter !== 0 && bundle.dataSource === 'live' && (
-            <Speed2NarrativePanel
-              bundle={bundle}
-              activeChapter={activeChapter}
-              viewMode={viewMode}
-              reactiveSummary={reactiveSummary}
-              deltaPacket={activeDeltaPacket}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-              compact
-            />
-          )}
+              {/* Popped-out Dynamic Section Tab View */}
+              {activeDynamicSection ? (
+                <div
+                  className="space-y-4"
+                  data-testid="dynamic-jit-tab-view"
+                >
+                  <div className="flex items-center justify-between gap-3 font-mono text-[11px] text-text-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = activeDynamicSection.chapterScope;
+                        setActiveDynamicSectionId(null);
+                        setActiveChapter(target);
+                      }}
+                      className="hover:text-text underline underline-offset-4 cursor-pointer"
+                    >
+                      ← Back to Chapter {activeDynamicSection.chapterScope}
+                    </button>
+                    <span className="text-text-3">
+                      Dynamic Analysis Tab
+                    </span>
+                  </div>
 
-          {activeChapter !== 0 &&
-            bundle.dataSource !== 'live' &&
-            (reactiveSummary || deltaSummary) && (
-              <div
-                data-testid="speed2-reactive-callout"
-                role="status"
-                aria-live="polite"
-                className="border-b border-hairline pb-3 text-xs leading-relaxed text-text"
-              >
-                <span className="font-mono text-[11px] uppercase tracking-[0.05em] text-text-2 mr-2">
-                  Updated
-                </span>
-                {reactiveSummary && <span>{reactiveSummary}</span>}
-                {reactiveSummary && deltaSummary && (
-                  <span className="mx-1.5 text-text-2">·</span>
-                )}
-                {deltaSummary && <span>{deltaSummary}</span>}
-              </div>
-            )}
+                  <JitLayoutEngine
+                    section={activeDynamicSection}
+                    onTogglePin={handleTogglePinById}
+                    onTogglePopOut={handleTogglePopOutById}
+                    onRemove={handleRemoveJitSection}
+                    onRequestTierB={handleRequestTierB}
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* Chapter 0: Tiled Character & Strategy Library Wall */}
+                  {activeChapter === 0 && (
+                    <div className="space-y-8" data-testid="overview-wall">
+                      {/* Frameless 2-column editorial lead + Reading Notes */}
+                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                        <div className="xl:col-span-7 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                              Strategy Library & Report Wall
+                            </span>
+                            <LensLink
+                              lensId="chrome.wall"
+                              label="GREEN · T1"
+                              lensOn={lensOn}
+                              onInspect={openLens}
+                            />
+                          </div>
+                          <h2 className="font-display text-[30px] sm:text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance">
+                            One strategy, eight verifiable chapters — zero black-box scores.
+                          </h2>
+                          <p className="er-prose">
+                            Every figure below is computed directly from{' '}
+                            {useFixtureMode
+                              ? 'the AB-413 AAPL snapshot'
+                              : 'your live backend job'}
+                            . Open{' '}
+                            <button
+                              type="button"
+                              onClick={() => selectChapter(1)}
+                              className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
+                            >
+                              Chapter 1 · The Take
+                            </button>{' '}
+                            for the verdict, or{' '}
+                            <button
+                              type="button"
+                              onClick={() => setAskDrawerOpen(true)}
+                              className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
+                            >
+                              Ask Report
+                            </button>{' '}
+                            for an instant deterministic slice across any chapter.
+                          </p>
+                        </div>
 
-          {activeChapter === 1 && (
-            <Chapter1Take
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-            />
-          )}
+                        <div className="xl:col-span-5 xl:border-l xl:border-hairline xl:pl-8">
+                          <Speed2NarrativePanel
+                            bundle={bundle}
+                            activeChapter={activeChapter}
+                            viewMode={viewMode}
+                            reactiveSummary={reactiveSummary}
+                            deltaPacket={activeDeltaPacket}
+                            lensOn={lensOn}
+                            onInspectLens={openLens}
+                          />
+                        </div>
+                      </div>
 
-          {activeChapter === 2 && (
-            <Chapter2Idea
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-            />
-          )}
+                      {/* Strategy Comparison Strip (2 or 3+ strategies) */}
+                      {comparisonStrategies.length > 0 && (
+                        <section
+                          aria-label="Strategy comparison strip"
+                          className="space-y-3"
+                        >
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                              Loaded Strategies ({comparisonStrategies.length})
+                            </span>
+                            <span className="font-mono text-[11px] text-text-3">
+                              Select a strategy to switch active dossier
+                            </span>
+                          </div>
 
-          {activeChapter === 3 && (
-            <Chapter3Weather
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-            />
-          )}
+                          <div
+                            className={`grid grid-cols-1 ${
+                              comparisonStrategies.length >= 3
+                                ? 'md:grid-cols-3'
+                                : 'md:grid-cols-2'
+                            } gap-px bg-hairline border-y border-hairline`}
+                          >
+                            {comparisonStrategies.map((item) => (
+                              <button
+                                key={item.key}
+                                type="button"
+                                onClick={item.onSelect}
+                                aria-pressed={item.isActive}
+                                className={`p-4 text-left transition-colors cursor-pointer flex flex-col justify-between gap-3 ${
+                                  item.isActive
+                                    ? 'bg-surface-2/75'
+                                    : 'bg-surface hover:bg-surface-2/40'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="font-display text-lg leading-snug text-text truncate">
+                                      {item.title}
+                                    </div>
+                                    <div className="font-mono text-[10.5px] text-text-3 truncate">
+                                      {item.id} · {item.ticker}
+                                    </div>
+                                  </div>
+                                  {item.isActive && (
+                                    <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-mint shrink-0">
+                                      Active
+                                    </span>
+                                  )}
+                                </div>
 
-          {activeChapter === 4 && (
-            <Chapter4Proof
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-            />
-          )}
+                                <MiniLineSpark
+                                  values={item.equity}
+                                  stroke={
+                                    item.isActive ? 'var(--mint)' : 'var(--mint-3)'
+                                  }
+                                />
 
-          {activeChapter === 5 && (
-            <Chapter5Trade
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-              onWhatIfChange={setReactiveSummary}
-            />
-          )}
+                                <div className="grid grid-cols-4 gap-2 pt-1 border-t border-hairline font-mono text-[11px] tabular-nums">
+                                  <div>
+                                    <div className="text-[9.5px] uppercase text-text-3">
+                                      Sharpe
+                                    </div>
+                                    <div className="text-text font-medium">
+                                      {fmtNum(item.sharpe, 2)}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[9.5px] uppercase text-text-3">
+                                      Max DD
+                                    </div>
+                                    <div className="text-text">
+                                      {item.maxDd != null
+                                        ? `-${item.maxDd.toFixed(1)}%`
+                                        : '—'}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[9.5px] uppercase text-text-3">
+                                      Trades
+                                    </div>
+                                    <div className="text-text">
+                                      {item.trades ?? '—'}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-[9.5px] uppercase text-text-3">
+                                      DSR
+                                    </div>
+                                    <div
+                                      className={
+                                        item.dsr != null && item.dsr >= 0.5
+                                          ? 'text-mint'
+                                          : 'text-alert'
+                                      }
+                                    >
+                                      {fmtNum(item.dsr, 3)}
+                                    </div>
+                                  </div>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
 
-          {activeChapter === 6 && (
-            <Chapter6Size
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-              onWhatIfChange={setReactiveSummary}
-            />
-          )}
+                      {/* 8 Clickable Watercolor Character Chapter Story Cards */}
+                      <section className="space-y-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                            Chapters 1–8 · Computed-Answer Story Wall
+                          </span>
+                          <span className="font-mono text-[11px] text-text-3">
+                            Click any card to read the chapter
+                          </span>
+                        </div>
 
-          {activeChapter === 7 && (
-            <Chapter7Bot
-              bundle={bundle}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-              onFrameChange={setReactiveSummary}
-            />
-          )}
+                        <div
+                          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-hairline border-y border-hairline"
+                          aria-label="Computed answer wall"
+                        >
+                          {chapterStoryCards.map((card) => {
+                            const chMeta =
+                              REPORT_CHAPTERS.find((c) => c.id === card.chapterId) ??
+                              REPORT_CHAPTERS[card.chapterId];
+                            const avatar = WATERCOLOR_AVATARS[card.chapterId];
+                            const valueColor =
+                              card.tone === 'mint'
+                                ? 'text-mint'
+                                : card.tone === 'warn'
+                                  ? 'text-warn'
+                                  : card.tone === 'alert'
+                                    ? 'text-alert'
+                                    : 'text-text';
 
-          {activeChapter === 8 && (
-            <Chapter8Handoff
-              bundle={bundle}
-              peerBundle={useFixtureMode ? (peerBundleQuery.data ?? null) : null}
-              viewMode={viewMode}
-              lensOn={lensOn}
-              onInspectLens={openLens}
-              onPacketChange={setActiveDeltaPacket}
-            />
-          )}
-        </section>
+                            return (
+                              <div
+                                key={card.chapterId}
+                                className="bg-surface hover:bg-surface-2/45 transition-colors flex flex-col justify-between"
+                              >
+                                <div className="px-4 pt-3.5 flex items-center justify-between gap-2">
+                                  <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-text-3">
+                                    Ch. {card.chapterId} · {chMeta.title}
+                                  </span>
+                                  <LensLink
+                                    lensId={card.lensId}
+                                    label="Src"
+                                    lensOn={lensOn}
+                                    onInspect={openLens}
+                                  />
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => selectChapter(card.chapterId)}
+                                  aria-label={`Open Chapter ${card.chapterId}: ${chMeta.title}`}
+                                  className="flex-1 p-4 pt-2.5 text-left flex flex-col justify-between gap-3 cursor-pointer group focus:outline-none focus-visible:bg-surface-2/60"
+                                >
+                                  <div className="flex items-start gap-3">
+                                    <div className="er-avatar-frame w-[76px] h-[76px]">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={avatar.imagePath}
+                                        alt={avatar.alt}
+                                        width={76}
+                                        height={76}
+                                        className="w-[76px] h-[76px] object-contain select-none"
+                                      />
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                      <div className="font-display italic text-[15px] leading-snug text-text group-hover:underline underline-offset-4 decoration-hairline-strong">
+                                        {avatar.question}
+                                      </div>
+                                      <div className="font-mono text-[10px] text-text-3">
+                                        {avatar.characterName}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1.5 pt-1 border-t border-hairline">
+                                    <div className="flex items-baseline justify-between gap-2">
+                                      <span className="text-[11px] text-text-2 truncate">
+                                        {card.label}
+                                      </span>
+                                      <span
+                                        className={`font-mono text-lg leading-tight font-medium tabular-nums shrink-0 ${valueColor}`}
+                                      >
+                                        {card.value}
+                                      </span>
+                                    </div>
+                                    {card.visual}
+                                    <div className="font-mono text-[10.5px] text-text-3 truncate">
+                                      {card.sub}
+                                    </div>
+                                  </div>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+                  )}
+
+                  {/* Subtle inline Live API editorial commentary on Chapters 1–8 (no redundant fixture callout banner) */}
+                  {activeChapter !== 0 && bundle.dataSource === 'live' && (
+                    <Speed2NarrativePanel
+                      bundle={bundle}
+                      activeChapter={activeChapter}
+                      viewMode={viewMode}
+                      reactiveSummary={reactiveSummary}
+                      deltaPacket={activeDeltaPacket}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                      compact
+                    />
+                  )}
+
+                  {activeChapter === 1 && (
+                    <Chapter1Take
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                    />
+                  )}
+
+                  {activeChapter === 2 && (
+                    <Chapter2Idea
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                    />
+                  )}
+
+                  {activeChapter === 3 && (
+                    <Chapter3Weather
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                    />
+                  )}
+
+                  {activeChapter === 4 && (
+                    <Chapter4Proof
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                    />
+                  )}
+
+                  {activeChapter === 5 && (
+                    <Chapter5Trade
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                      onWhatIfChange={setReactiveSummary}
+                    />
+                  )}
+
+                  {activeChapter === 6 && (
+                    <Chapter6Size
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                      onWhatIfChange={setReactiveSummary}
+                    />
+                  )}
+
+                  {activeChapter === 7 && (
+                    <Chapter7Bot
+                      bundle={bundle}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                      onFrameChange={setReactiveSummary}
+                    />
+                  )}
+
+                  {activeChapter === 8 && (
+                    <Chapter8Handoff
+                      bundle={bundle}
+                      peerBundle={useFixtureMode ? primaryPeerBundle : null}
+                      peerBundles={useFixtureMode ? peerBundles : []}
+                      viewMode={viewMode}
+                      lensOn={lensOn}
+                      onInspectLens={openLens}
+                      onPacketChange={setActiveDeltaPacket}
+                    />
+                  )}
+
+                  {/* Per-Chapter Inline JIT Sections + Composer + Sequential Footer Nav */}
+                  {activeChapter !== 0 && (
+                    <div className="space-y-6 pt-2">
+                      {activeChapterInlineSections.length > 0 && (
+                        <div
+                          className="space-y-6"
+                          aria-label="Chapter dynamic analyses"
+                        >
+                          {activeChapterInlineSections.map((section) => (
+                            <JitLayoutEngine
+                              key={section.id}
+                              section={section}
+                              onTogglePin={handleTogglePinById}
+                              onTogglePopOut={handleTogglePopOutById}
+                              onRemove={handleRemoveJitSection}
+                              onRequestTierB={handleRequestTierB}
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <ChapterJitComposer
+                        chapterId={activeChapter}
+                        chapterTitle={activeChapterMeta.title}
+                        onSubmitQuestion={handleChapterJitSubmit}
+                        loading={chapterJitLoading}
+                      />
+
+                      <ChapterFooterNav
+                        activeChapter={activeChapter}
+                        onSelectChapter={selectChapter}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+
+        {/* Quiet Sticky Bottom Scenario Bar (~40px collapsed) */}
+        <ScenarioBar defaultTrialsN={defaultTrialsN} />
+
+        {/* Slide-Over Drawers */}
+        <AskReportDrawer
+          open={askDrawerOpen}
+          onOpenChange={setAskDrawerOpen}
+          bundle={bundle}
+          peerBundles={peerBundles}
+          activeChapter={activeChapter}
+          paperTheme={paperTheme}
+          onAddToChapter={(sec) => upsertJitSection(sec, { poppedOut: false })}
+          onPopOutToTab={handlePopOutFromDrawer}
+          onPinSection={handlePinFromDrawer}
+          onRequestTierB={handleRequestTierB}
+          savedSectionIds={savedSectionIds}
+          pinnedSectionIds={pinnedSectionIds}
+        />
 
         <DraftShortlistDrawer
           open={shortlistOpen}
@@ -767,6 +1926,6 @@ export function EquityReportShell({
           paperTheme={paperTheme}
         />
       </div>
-    </div>
+    </EquityReportScenarioProvider>
   );
 }

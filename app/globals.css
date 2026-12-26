@@ -2930,3 +2930,130 @@
   --alert: #e67474;
   color-scheme: dark;
 }
+
+@keyframes er-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--mint) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.er-paper .er-live {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  border-bottom: 1px dotted var(--hairline-strong);
+  color: var(--text);
+  padding: 0 1px;
+  transition: background-color 180ms ease, border-color 150ms ease;
+}
+
+.er-paper .er-live[data-er-flash="true"] {
+  animation: er-flash 700ms ease-out;
+}
+
+.er-paper .er-prose {
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.68;
+  color: var(--text-2);
+}
+
+.er-paper .er-prose > p + p {
+  margin-top: 0.9em;
+}
+
+.er-paper .er-appendix {
+  border-top: 1px solid var(--hairline);
+  padding-top: 0.75rem;
+}
+
+.er-paper .er-appendix > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  user-select: none;
+  color: var(--text-2);
+  transition: color 140ms ease;
+}
+
+.er-paper .er-appendix > summary::-webkit-details-marker {
+  display: none;
+}
+
+.er-paper .er-appendix > summary:hover {
+  color: var(--text);
+}
+
+.er-paper .er-appendix > summary .er-appendix-marker::before {
+  content: "+";
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+  font-family: var(--f-mono);
+  color: var(--text-3);
+}
+
+.er-paper .er-appendix[open] > summary .er-appendix-marker::before {
+  content: "−";
+  color: var(--text);
+}
+
+.er-paper .er-appendix-body {
+  padding-top: 0.9rem;
+  padding-bottom: 0.25rem;
+}
+
+.er-paper .er-avatar-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.er-paper[data-er-theme="charcoal"] .er-avatar-frame {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(250, 249, 246, 0.22) 0%,
+    rgba(250, 249, 246, 0.1) 54%,
+    transparent 74%
+  );
+}
+
+.er-paper .er-sticky-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 48px;
+  background-color: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.er-paper .er-rail {
+  border-bottom: 1px solid var(--hairline);
+  background-color: transparent;
+}
+
+@media (min-width: 1024px) {
+  .er-paper .er-rail {
+    border-bottom: 0;
+    border-right: 1px solid var(--hairline);
+  }
+}
+
+.er-paper .er-scenario-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  background-color: color-mix(in srgb, var(--bg-2) 96%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--hairline-strong);
+}

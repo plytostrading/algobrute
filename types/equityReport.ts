@@ -175,7 +175,7 @@ export interface AbandonJobResponse {
 
 export interface SetupAttributionEntry {
   setup_id: number;
-  opportunity_id: number;
+  opportunity_id?: number;
   symbol: string;
   permanent_security_id: string;
   original_t0_session_date: string;
@@ -214,6 +214,8 @@ export interface SensitivityGridData {
   trade_count_matrix: number[][];
   x_values: number[];
   y_values: number[];
+  total_return_matrix?: (number | null)[][] | null;
+  max_drawdown_matrix?: (number | null)[][] | null;
 }
 
 export interface SensitivityGridResponse extends SensitivityGridData {
@@ -373,6 +375,18 @@ export interface BacktestDiagnosticsSnapshot {
   findings: Array<Record<string, unknown>>;
 }
 
+export interface HoldoutReplaySummary {
+  sessions: number;
+  trades: number;
+  sharpe: number;
+  cagr_pct: number;
+  max_dd_pct: number;
+  win_rate: number;
+  expectancy_pct: number;
+  start_date: string;
+  end_date: string;
+}
+
 export interface HoldoutSummarySnapshot {
   ticker: string;
   holdout_start: string;
@@ -381,12 +395,132 @@ export interface HoldoutSummarySnapshot {
   trades: number;
   mean_sharpe: number;
   cost_pct_per_trade: number;
+  replay_summary?: HoldoutReplaySummary | null;
   note: string;
+}
+
+export interface DailyReturnPoint {
+  date: string;
+  daily_return: number;
+  equity?: number | null;
+  drawdown?: number | null;
+  regime?: number | string | null;
+  benchmark_return?: number | null;
+}
+
+export interface V25ClimateSeriesPoint {
+  date: string;
+  market_regime?: string | null;
+  stress_level?: string | null;
+  cell_key?: string | null;
+  transition_phase?: string | null;
+  hazard_p01?: number | null;
+}
+
+export interface V25ClimateLatestState {
+  date?: string | null;
+  market_regime?: string | null;
+  stress_level?: string | null;
+  transition_phase?: string | null;
+  p01_10d?: number | null;
+  composite_key?: string | null;
+}
+
+export interface V25ClimateSnapshot {
+  schema_version?: string | null;
+  ticker?: string | null;
+  as_of_date?: string | null;
+  current_cell?: string | null;
+  market_regime?: string | null;
+  stress_level?: string | null;
+  transition_phase?: string | null;
+  hazard_p01?: number | null;
+  cell_occupancy?: Record<string, number> | null;
+  transition_matrix?: Record<string, Record<string, number>> | null;
+  empirical_transition_matrix?: Record<string, Record<string, number>> | null;
+  latest_state?: V25ClimateLatestState | null;
+  dates?: string[] | null;
+  p01_10d?: (number | null)[] | null;
+  label?: string | null;
+  series?: V25ClimateSeriesPoint[] | null;
+  note?: string | null;
+}
+
+export interface HoldoutReplayBar {
+  date: string;
+  equity: number;
+  close?: number | null;
+  cash?: number | null;
+  invested?: number | null;
+  daily_return?: number | null;
+  drawdown_pct?: number | null;
+  regime?: number | string | null;
+  market_regime?: string | null;
+  transition_phase?: string | null;
+  consecutive_losses?: number | null;
+  dd_halt_proximity?: number | null;
+  streak_proximity?: number | null;
+  position?: number | null;
+  position_open?: boolean | null;
+  open_trade_id?: string | null;
+  open_mtm_pct?: number | null;
+  event_note?: string | null;
+}
+
+export interface HoldoutReplaySnapshot {
+  ticker?: string | null;
+  strategy_id?: string | null;
+  holdout_start?: string | null;
+  holdout_end?: string | null;
+  sessions?: number | null;
+  trades?: EquityTradeRecord[] | number | null;
+  mean_sharpe?: number | null;
+  total_return_pct?: number | null;
+  max_drawdown_pct?: number | null;
+  summary?: HoldoutReplaySummary | null;
+  bars: HoldoutReplayBar[];
+  note?: string | null;
+}
+
+export interface StressBranchSummary {
+  branch_idx: number;
+  final_return_pct: number;
+  max_dd_pct: number;
+  trades: number;
+  sharpe: number;
+}
+
+export interface StressBranchEntry {
+  branch_id: string;
+  label?: string | null;
+  kind?: string | null;
+  sharpe?: number | null;
+  total_return_pct?: number | null;
+  max_drawdown_pct?: number | null;
+  passed?: boolean | null;
+  trades?: number | null;
+  shock_multiplier?: number | null;
+}
+
+export interface StressBranchesSnapshot {
+  strategy_id?: string | null;
+  n_branches?: number | null;
+  seed?: number | null;
+  fill_mode?: string | null;
+  warped_stress_passed?: boolean | null;
+  quantiles?: Record<string, number> | null;
+  branch_summaries?: StressBranchSummary[] | null;
+  evaluated_count?: number | null;
+  passed_count?: number | null;
+  passed?: boolean | null;
+  branches?: StressBranchEntry[] | null;
+  note?: string | null;
 }
 
 export interface AB413ReceiptStrategy {
   index: number;
   strategy_id: string;
+  strategy_name?: string | null;
   job_id: string;
   passport_id: string;
   artifact_root_uri: string;
@@ -398,6 +532,7 @@ export interface AB413ReceiptStrategy {
   has_2d_grid: boolean;
   cost_pct_per_trade: number;
   mean_sharpe: number;
+  max_drawdown_pct?: number | null;
   psr: number;
   dsr: number;
   dsr_trials: number;
@@ -493,6 +628,11 @@ export interface EquityReportBundle {
   receiptStrategy: AB413ReceiptStrategy | null;
   receipt: AB413Receipt | null;
   holdoutStatus: HoldoutStatusResponse | null;
+  /** Optional Tier 1 extended fixtures (404-tolerant; null/undefined when absent). */
+  dailyReturns?: DailyReturnPoint[] | null;
+  v25Climate?: V25ClimateSnapshot | null;
+  holdoutReplay?: HoldoutReplaySnapshot | null;
+  stressBranches?: StressBranchesSnapshot | null;
 }
 
 // ---------------------------------------------------------------------------

@@ -17,29 +17,45 @@ import {
   ReferenceLine,
 } from 'recharts';
 import {
-  ChapterLead,
+  AppendixDrawer,
+  ChapterMasthead,
   EditorialExhibit,
   EditorialNote,
+  GlossaryTerm,
   LensLink,
+  LiveNum,
   StatusWord,
   ToggleTextButton,
+  useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
 import { Surface3DCanvas } from '@/components/equity-report/charts/Surface3DCanvas';
 import {
   buildDsrCurve,
+  closedTradesByExit,
+  computeFullRiskScorecard,
+  computeMeanCurveMaxDdPct,
+  computeNormalQQ,
+  computeReturnHistogramAndKde,
+  computeTailRibbon,
+  dailyReturns,
   diagnoseGrid,
   histogram,
   isMcNullEvaluated,
   SERIES_PALETTE,
   sharpeStandardError,
+  type DatedValue,
+  type NormalQQResult,
 } from '@/lib/equityReportAnalytics';
 import {
   fmtNum,
   fmtPct,
-  renderChapter4Narrative,
   V8_RELABELS,
 } from '@/lib/speed1Prose';
-import type { EquityReportBundle, ReportViewMode } from '@/types/equityReport';
+import type {
+  EquityReportBundle,
+  ReportViewMode,
+  SensitivityGridData,
+} from '@/types/equityReport';
 
 interface Chapter4ProofProps {
   bundle: EquityReportBundle;
@@ -48,7 +64,43 @@ interface Chapter4ProofProps {
   onInspectLens: (lensId: string) => void;
 }
 
+type GridMetricKey = 'sharpe' | 'total_return' | 'max_drawdown';
+type CpcvViewMode = 'hist' | 'sequence' | 'table';
+type PortraitMode = 'kde' | 'split';
+type QQSource = 'daily' | 'trade';
+
 const DSR_MILESTONES = [1, 2, 3, 5, 10, 20, 37, 50, 100];
+
+function interpKde(kde: readonly { x: number; y: number }[], x: number): number | null {
+  if (kde.length === 0) return null;
+  if (x <= kde[0].x) return kde[0].y;
+  const last = kde[kde.length - 1];
+  if (x >= last.x) return last.y;
+  for (let i = 1; i < kde.length; i++) {
+    if (kde[i].x >= x) {
+      const a = kde[i - 1];
+      const b = kde[i];
+      const span = b.x - a.x;
+      if (span <= 1e-12) return a.y;
+      const t = (x - a.x) / span;
+      return a.y * (1 - t) + b.y * t;
+    }
+  }
+  return last.y;
+}
+
+function normalPdf(x: number, mean: number, std: number): number {
+  if (!Number.isFinite(std) || std <= 0) return 0;
+  const z = (x - mean) / std;
+  return (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * z * z);
+}
+
+function formatAxisTick(v: number): string {
+  if (!Number.isFinite(v)) return '—';
+  if (Math.abs(v) >= 100) return v.toFixed(0);
+  if (Math.abs(v) >= 10) return Number(v.toFixed(2)).toString();
+  return Number(v.toFixed(3)).toString();
+}
 
 export function Chapter4Proof({
   bundle,
@@ -56,26 +108,65 @@ export function Chapter4Proof({
   lensOn,
   onInspectLens,
 }: Chapter4ProofProps) {
+  const { scenario, defaultTrialsN } = useEquityReportScenario();
+  const isEvidence = viewMode === 'evidence';
+
   const [dsrTable, setDsrTable] = useState(false);
   const [fanTable, setFanTable] = useState(false);
-  const [histTable, setHistTable] = useState(false);
+  const [cpcvMode, setCpcvMode] = useState<CpcvViewMode>('hist');
+  const [portraitMode, setPortraitMode] = useState<PortraitMode>('kde');
+  const [qqSource, setQqSource] = useState<QQSource>('daily');
+  const [gridMetric, setGridMetric] = useState<GridMetricKey>('sharpe');
 
   const p = bundle.passport;
   const grid = bundle.sensitivityGrid;
 
   const anchorTrials =
     bundle.receiptStrategy?.dsr_trials ?? bundle.holdoutStatus?.cumulative_trials ?? null;
+  const scenarioTrials = scenario.trialsN ?? anchorTrials ?? defaultTrialsN;
+  const maxTrials = Math.max(100, anchorTrials ?? 100, scenarioTrials);
 
-  const maxTrials = Math.max(100, anchorTrials ?? 100);
-  const gridDiag = useMemo(() => (grid ? diagnoseGrid(grid) : null), [grid]);
+  const hasTotalRetMatrix = Boolean(
+    grid?.total_return_matrix && grid.total_return_matrix.length > 0,
+  );
+  const hasMaxDdMatrix = Boolean(
+    grid?.max_drawdown_matrix && grid.max_drawdown_matrix.length > 0,
+  );
+  const activeGridMetric: GridMetricKey =
+    gridMetric === 'total_return' && hasTotalRetMatrix
+      ? 'total_return'
+      : gridMetric === 'max_drawdown' && hasMaxDdMatrix
+        ? 'max_drawdown'
+        : 'sharpe';
+
+  const displayGrid = useMemo<SensitivityGridData | null>(() => {
+    if (!grid) return null;
+    if (activeGridMetric === 'total_return' && grid.total_return_matrix) {
+      return { ...grid, sharpe_matrix: grid.total_return_matrix };
+    }
+    if (activeGridMetric === 'max_drawdown' && grid.max_drawdown_matrix) {
+      return { ...grid, sharpe_matrix: grid.max_drawdown_matrix };
+    }
+    return grid;
+  }, [grid, activeGridMetric]);
+
+  const baseGridDiag = useMemo(() => (grid ? diagnoseGrid(grid) : null), [grid]);
+  const displayGridDiag = useMemo(
+    () => (displayGrid ? diagnoseGrid(displayGrid) : null),
+    [displayGrid],
+  );
+
   const dsrCurve = useMemo(
     () => (p ? buildDsrCurve(p, anchorTrials, maxTrials) : null),
     [p, anchorTrials, maxTrials],
   );
-  const narrative = useMemo(
-    () => renderChapter4Narrative(bundle, gridDiag, dsrCurve),
-    [bundle, gridDiag, dsrCurve],
-  );
+
+  const scenarioDsr = useMemo(() => {
+    if (!p) return null;
+    if (!dsrCurve || scenarioTrials === dsrCurve.anchorN) return p.dsr;
+    const found = dsrCurve.points.find((pt) => pt.n === scenarioTrials);
+    return found ? found.dsr : p.dsr;
+  }, [p, dsrCurve, scenarioTrials]);
 
   const seBracket = useMemo(
     () =>
@@ -86,13 +177,261 @@ export function Chapter4Proof({
   );
 
   const holdoutSe = useMemo(() => {
-    const sessions = bundle.holdoutSummary?.sessions;
+    const sessions =
+      bundle.holdoutReplay?.sessions ??
+      bundle.holdoutSummary?.replay_summary?.sessions ??
+      bundle.holdoutReplay?.summary?.sessions ??
+      bundle.holdoutSummary?.sessions;
     if (sessions == null || sessions <= 1) return null;
-    // Blueprint formula: holdout SE ≈ √(252 / sessions) via sharpeStandardError
     return sharpeStandardError(sessions, 1);
-  }, [bundle.holdoutSummary?.sessions]);
+  }, [
+    bundle.holdoutReplay?.sessions,
+    bundle.holdoutReplay?.summary?.sessions,
+    bundle.holdoutSummary?.replay_summary?.sessions,
+    bundle.holdoutSummary?.sessions,
+  ]);
 
   const mcEvaluated = p ? isMcNullEvaluated(p) : false;
+
+  // Daily returns (Tier 1 dailyReturns preferred, fallback to chartData) & trade returns
+  const dailySeries = useMemo<DatedValue[]>(() => {
+    if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
+      return bundle.dailyReturns
+        .filter((d) => Number.isFinite(d.daily_return))
+        .map((d) => ({ date: d.date, value: d.daily_return }));
+    }
+    return dailyReturns(bundle.chartData);
+  }, [bundle.dailyReturns, bundle.chartData]);
+
+  const closedTrades = useMemo(() => closedTradesByExit(bundle.trades), [bundle.trades]);
+  const scorecard = useMemo(
+    () =>
+      computeFullRiskScorecard(
+        dailySeries,
+        bundle.chartData?.market_price_curve,
+        closedTrades,
+      ),
+    [dailySeries, bundle.chartData?.market_price_curve, closedTrades],
+  );
+  const discoveryMaxDdPct = useMemo(
+    () => computeMeanCurveMaxDdPct(bundle.chartData) ?? scorecard.maxDdPct,
+    [bundle.chartData, scorecard.maxDdPct],
+  );
+
+  const tailRibbon = useMemo(
+    () => computeTailRibbon(dailySeries, closedTrades),
+    [dailySeries, closedTrades],
+  );
+
+  const tradePctReturns = useMemo(
+    () =>
+      closedTrades
+        .map((t) => t.realized_pnl_pct)
+        .filter((v): v is number => v != null && Number.isFinite(v)),
+    [closedTrades],
+  );
+
+  const dailyPctReturns = useMemo(
+    () => dailySeries.map((d) => d.value * 100),
+    [dailySeries],
+  );
+
+  const tradeHistKde = useMemo(
+    () => computeReturnHistogramAndKde(tradePctReturns, { kdePoints: 64, minBins: 8, maxBins: 24 }),
+    [tradePctReturns],
+  );
+
+  const dailyHistKde = useMemo(
+    () => computeReturnHistogramAndKde(dailyPctReturns, { kdePoints: 64, minBins: 10, maxBins: 26 }),
+    [dailyPctReturns],
+  );
+
+  const tradePortraitData = useMemo(() => {
+    return tradeHistKde.bins.map((b) => ({
+      mid: Number(b.mid.toFixed(2)),
+      label: `${b.mid >= 0 ? '+' : ''}${b.mid.toFixed(1)}%`,
+      density: Number(b.density.toFixed(4)),
+      kde: interpKde(tradeHistKde.kde, b.mid),
+      winCount: b.winCount,
+      lossCount: b.lossCount,
+      count: b.count,
+      isPos: b.mid >= 0,
+    }));
+  }, [tradeHistKde]);
+
+  const dailyTailChartData = useMemo(() => {
+    const mean = dailyHistKde.mean ?? 0;
+    const std = dailyHistKde.std ?? 0;
+    const var95 = tailRibbon.var95Pct;
+    return dailyHistKde.bins.map((b) => ({
+      mid: Number(b.mid.toFixed(2)),
+      label: `${b.mid >= 0 ? '+' : ''}${b.mid.toFixed(2)}%`,
+      density: Number(b.density.toFixed(4)),
+      bell: Number(normalPdf(b.mid, mean, std).toFixed(4)),
+      isLeftTail: var95 != null && b.x1 <= var95 + 1e-9,
+      count: b.count,
+    }));
+  }, [dailyHistKde, tailRibbon.var95Pct]);
+
+  const qqDaily = useMemo(() => computeNormalQQ(dailyPctReturns), [dailyPctReturns]);
+  const qqTrade = useMemo(() => computeNormalQQ(tradePctReturns), [tradePctReturns]);
+  const activeQQ = qqSource === 'daily' ? qqDaily : qqTrade;
+
+  // Paired Discovery -> Holdout 6-metric comparison (graceful when holdoutReplay is absent)
+  const holdoutMetrics = useMemo(() => {
+    const replay = bundle.holdoutReplay ?? null;
+    const summary = bundle.holdoutSummary ?? null;
+    const rs = summary?.replay_summary ?? replay?.summary ?? null;
+    const hasSummaryOnly = replay == null && rs == null && summary != null;
+    const missingText = hasSummaryOnly ? 'Holdout summary only' : 'Not evaluated';
+
+    const holdoutSharpe =
+      replay?.mean_sharpe ??
+      summary?.mean_sharpe ??
+      rs?.sharpe ??
+      bundle.receiptStrategy?.holdout_sharpe ??
+      null;
+    const holdoutTrades = Array.isArray(replay?.trades)
+      ? replay.trades.length
+      : typeof replay?.trades === 'number'
+        ? replay.trades
+        : (rs?.trades ?? summary?.trades ?? null);
+    const holdoutSessions =
+      replay?.sessions ??
+      rs?.sessions ??
+      summary?.sessions ??
+      (replay?.bars && replay.bars.length > 0 ? replay.bars.length : null);
+
+    let holdoutCagrPct: number | null =
+      rs?.cagr_pct != null && Number.isFinite(rs.cagr_pct) ? rs.cagr_pct : null;
+    if (
+      holdoutCagrPct == null &&
+      replay?.total_return_pct != null &&
+      Number.isFinite(replay.total_return_pct) &&
+      holdoutSessions != null &&
+      holdoutSessions > 0
+    ) {
+      const mult = 1 + replay.total_return_pct / 100;
+      if (mult > 0) {
+        holdoutCagrPct = (Math.pow(mult, 252 / holdoutSessions) - 1) * 100;
+      }
+    } else if (holdoutCagrPct == null && replay?.bars && replay.bars.length >= 2) {
+      const first = replay.bars[0].equity;
+      const last = replay.bars[replay.bars.length - 1].equity;
+      if (first > 0 && last > 0) {
+        holdoutCagrPct = (Math.pow(last / first, 252 / (replay.bars.length - 1)) - 1) * 100;
+      }
+    }
+
+    let holdoutMaxDdPct: number | null =
+      rs?.max_dd_pct != null && Number.isFinite(rs.max_dd_pct)
+        ? Math.abs(rs.max_dd_pct)
+        : replay?.max_drawdown_pct != null && Number.isFinite(replay.max_drawdown_pct)
+          ? Math.abs(replay.max_drawdown_pct)
+          : null;
+    if (holdoutMaxDdPct == null && replay?.bars && replay.bars.length >= 2) {
+      let peak = replay.bars[0].equity;
+      let maxDd = 0;
+      for (const bar of replay.bars) {
+        if (bar.equity > peak) peak = bar.equity;
+        else if (peak > 0) maxDd = Math.max(maxDd, ((peak - bar.equity) / peak) * 100);
+      }
+      holdoutMaxDdPct = maxDd;
+    }
+
+    const discWinRatePct =
+      p?.backtest_win_rate != null
+        ? p.backtest_win_rate * 100
+        : scorecard.winRate != null
+          ? scorecard.winRate * 100
+          : null;
+    const holdoutWinRatePct =
+      rs?.win_rate != null && Number.isFinite(rs.win_rate) ? rs.win_rate * 100 : null;
+
+    const discExpectancyPct = p?.backtest_avg_return ?? scorecard.expectancyPct ?? null;
+    const holdoutExpectancyPct =
+      rs?.expectancy_pct != null && Number.isFinite(rs.expectancy_pct)
+        ? rs.expectancy_pct
+        : null;
+
+    return {
+      start: replay?.holdout_start ?? rs?.start_date ?? summary?.holdout_start ?? null,
+      end: replay?.holdout_end ?? rs?.end_date ?? summary?.holdout_end ?? null,
+      sessions: holdoutSessions,
+      rows: [
+        {
+          metric: 'Sharpe',
+          discovery: fmtNum(p?.sharpe_mean ?? scorecard.sharpe, 3),
+          holdout: holdoutSharpe != null ? fmtNum(holdoutSharpe, 3) : missingText,
+          delta:
+            holdoutSharpe != null && p?.sharpe_mean != null
+              ? `${holdoutSharpe - p.sharpe_mean >= 0 ? '+' : ''}${(holdoutSharpe - p.sharpe_mean).toFixed(3)}`
+              : '—',
+          populated: holdoutSharpe != null,
+        },
+        {
+          metric: 'CAGR',
+          discovery: fmtPct(scorecard.cagrPct, 2),
+          holdout: holdoutCagrPct != null ? fmtPct(holdoutCagrPct, 2) : missingText,
+          delta:
+            holdoutCagrPct != null && scorecard.cagrPct != null
+              ? fmtPct(holdoutCagrPct - scorecard.cagrPct, 2)
+              : '—',
+          populated: holdoutCagrPct != null,
+        },
+        {
+          metric: 'Win Rate',
+          discovery: discWinRatePct != null ? fmtPct(discWinRatePct, 1, false) : '—',
+          holdout:
+            holdoutWinRatePct != null ? fmtPct(holdoutWinRatePct, 1, false) : missingText,
+          delta:
+            holdoutWinRatePct != null && discWinRatePct != null
+              ? `${holdoutWinRatePct - discWinRatePct >= 0 ? '+' : ''}${(holdoutWinRatePct - discWinRatePct).toFixed(1)} pp`
+              : '—',
+          populated: holdoutWinRatePct != null,
+        },
+        {
+          metric: 'Max DD',
+          discovery: discoveryMaxDdPct != null ? `-${discoveryMaxDdPct.toFixed(2)}%` : '—',
+          holdout: holdoutMaxDdPct != null ? `-${holdoutMaxDdPct.toFixed(2)}%` : missingText,
+          delta:
+            holdoutMaxDdPct != null && discoveryMaxDdPct != null
+              ? `${(holdoutMaxDdPct - discoveryMaxDdPct) >= 0 ? '+' : ''}${(holdoutMaxDdPct - discoveryMaxDdPct).toFixed(2)} pp`
+              : '—',
+          populated: holdoutMaxDdPct != null,
+        },
+        {
+          metric: 'Expectancy',
+          discovery: fmtPct(discExpectancyPct, 2),
+          holdout:
+            holdoutExpectancyPct != null ? fmtPct(holdoutExpectancyPct, 2) : missingText,
+          delta:
+            holdoutExpectancyPct != null && discExpectancyPct != null
+              ? `${holdoutExpectancyPct - discExpectancyPct >= 0 ? '+' : ''}${(holdoutExpectancyPct - discExpectancyPct).toFixed(2)} pp`
+              : '—',
+          populated: holdoutExpectancyPct != null,
+        },
+        {
+          metric: 'Trades',
+          discovery: String(p?.n_trades_total ?? closedTrades.length),
+          holdout: holdoutTrades != null ? String(holdoutTrades) : missingText,
+          delta:
+            holdoutTrades != null && holdoutSessions != null && holdoutSessions > 0
+              ? `${((holdoutTrades / holdoutSessions) * 252).toFixed(1)}/yr`
+              : '—',
+          populated: holdoutTrades != null,
+        },
+      ],
+    };
+  }, [
+    bundle.holdoutReplay,
+    bundle.holdoutSummary,
+    bundle.receiptStrategy,
+    p,
+    scorecard,
+    discoveryMaxDdPct,
+    closedTrades.length,
+  ]);
 
   // Center trades vs passport headline comparison
   const centerTrades = useMemo(() => {
@@ -104,14 +443,14 @@ export function Chapter4Proof({
   }, [grid]);
 
   const centerDiffersFromHeadline =
-    gridDiag?.center != null &&
+    baseGridDiag?.center != null &&
     p != null &&
-    Math.abs(gridDiag.center - p.sharpe_mean) > 1e-3;
+    Math.abs(baseGridDiag.center - p.sharpe_mean) > 1e-3;
 
-  // Inert parameter override check (e.g., Donchian exit_band_atr marked robust with score 0.0)
+  // Inert parameter override check
   const inertRobustAnalysis = useMemo(() => {
-    if (!p || !gridDiag || gridDiag.inertParams.length === 0) return null;
-    const inertSet = new Set(gridDiag.inertParams);
+    if (!p || !baseGridDiag || baseGridDiag.inertParams.length === 0) return null;
+    const inertSet = new Set(baseGridDiag.inertParams);
     const flaggedRobust = p.robust_parameters.filter((param) => inertSet.has(param));
     const scoreEntries = Object.entries(p.sensitivity_scores);
     const activeScores = scoreEntries
@@ -126,7 +465,7 @@ export function Chapter4Proof({
       adjustedRobustness,
       reportedRobustness: p.sensitivity_overall_robustness,
     };
-  }, [p, gridDiag]);
+  }, [p, baseGridDiag]);
 
   // Prepared fan chart data (ranged areas [p5, p95] and [p25, p75])
   const fanChartData = useMemo(() => {
@@ -161,7 +500,7 @@ export function Chapter4Proof({
     return fanChartData.filter((_, i) => i === 0 || i % 25 === 0 || i === lastIdx);
   }, [fanChartData]);
 
-  // CPCV Split Sharpe Histogram (binWidth = 0.25 anchored at 0)
+  // CPCV Split Sharpe Histogram + Chronological sequence
   const cpcvSplits = useMemo(() => p?.sharpe_distribution ?? [], [p]);
   const cpcvBins = useMemo(() => {
     const raw = histogram(cpcvSplits, 0.25);
@@ -171,6 +510,17 @@ export function Chapter4Proof({
       isNonNegative: b.x0 >= 0,
     }));
   }, [cpcvSplits]);
+
+  const cpcvSequenceData = useMemo(
+    () =>
+      cpcvSplits.map((sr, i) => ({
+        split: `S${i}`,
+        idx: i,
+        sharpe: Number(sr.toFixed(3)),
+        trades: p?.n_trades_per_cpcv_path?.[i] ?? null,
+      })),
+    [cpcvSplits, p?.n_trades_per_cpcv_path],
+  );
 
   const rugBounds = useMemo(() => {
     if (cpcvBins.length === 0) return { min: -0.5, max: 1.0 };
@@ -185,19 +535,21 @@ export function Chapter4Proof({
     if (!dsrCurve) return [];
     const wanted = new Set(DSR_MILESTONES);
     wanted.add(dsrCurve.anchorN);
+    wanted.add(scenarioTrials);
     if (dsrCurve.firstNBelowHalf != null) wanted.add(dsrCurve.firstNBelowHalf);
     return dsrCurve.points.filter((pt) => wanted.has(pt.n));
-  }, [dsrCurve]);
+  }, [dsrCurve, scenarioTrials]);
 
   const headline = useMemo(() => {
     if (!p) {
       return 'No strategy passport is attached to evaluate statistical skill.';
     }
-    if (p.dsr < 0.5) {
-      return `After ${anchorTrials ?? 'multiple'} cumulative trials, Deflated Sharpe falls to ${p.dsr.toFixed(3)} — skill is not established.`;
+    const activeD = scenarioDsr ?? p.dsr;
+    if (activeD < 0.5) {
+      return `After ${scenarioTrials} cumulative trials, Deflated Sharpe falls to ${activeD.toFixed(3)} — skill is not established.`;
     }
-    return `Deflated Sharpe holds at ${p.dsr.toFixed(3)} across ${anchorTrials ?? 'cumulative'} trials.`;
-  }, [anchorTrials, p]);
+    return `Deflated Sharpe holds at ${activeD.toFixed(3)} across ${scenarioTrials} trials.`;
+  }, [scenarioTrials, scenarioDsr, p]);
 
   const fullCpcvPaths =
     p && p.cpcv_n_splits > 0
@@ -206,20 +558,21 @@ export function Chapter4Proof({
 
   return (
     <div className="space-y-10" data-testid="chapter-4-proof">
-      {/* Chapter Lead */}
-      <ChapterLead
-        eyebrow="Chapter 04 · The Proof — Is it skill, given every try?"
+      {/* Chapter 4 Masthead — Alder Badger */}
+      <ChapterMasthead
+        chapterId={4}
+        eyebrow="Chapter 04 · The Proof — Is the edge real or lucky?"
         meta={
           p ? (
             <span className="tabular-nums">
-              PSR {p.psr.toFixed(3)} · DSR {p.dsr.toFixed(3)} (N={anchorTrials ?? '—'})
+              PSR {p.psr.toFixed(3)} · DSR {(scenarioDsr ?? p.dsr).toFixed(3)} (N={scenarioTrials})
             </span>
           ) : undefined
         }
         headline={headline}
-        narrative={narrative}
+        evidenceMode={isEvidence}
         evidenceStrip={
-          viewMode === 'evidence' && p ? (
+          isEvidence && p ? (
             <>
               <span>sharpe_mean={p.sharpe_mean.toFixed(4)}</span>
               <span>sharpe_std={p.sharpe_std.toFixed(4)}</span>
@@ -234,46 +587,651 @@ export function Chapter4Proof({
             </>
           ) : undefined
         }
-      />
+      >
+        {p ? (
+          <>
+            <p>
+              Anyone can stumble onto a flattering backtest by testing enough parameter tweaks. On
+              a single-trial basis,{' '}
+              <GlossaryTerm termKey="psr" label="PSR" liveValue={p.psr.toFixed(3)} /> reads{' '}
+              <LiveNum>{p.psr.toFixed(3)}</LiveNum>; once we penalize for{' '}
+              <LiveNum flashKey={scenarioTrials}>{scenarioTrials}</LiveNum> cumulative trials,{' '}
+              <GlossaryTerm
+                termKey="dsr"
+                label="DSR"
+                liveValue={(scenarioDsr ?? p.dsr).toFixed(3)}
+              />{' '}
+              compresses to{' '}
+              <LiveNum
+                flashKey={`${scenarioTrials}-${(scenarioDsr ?? p.dsr).toFixed(4)}`}
+                tone={(scenarioDsr ?? p.dsr) >= 0.5 ? 'good' : 'bad'}
+              >
+                {(scenarioDsr ?? p.dsr).toFixed(3)}
+              </LiveNum>{' '}
+              (minimum hurdle 0.50). To clear{' '}
+              <GlossaryTerm
+                termKey="min_trl"
+                label="MinTRL"
+                liveValue={`${p.actual_trl_observations.toLocaleString()} / ${p.min_trl_observations.toLocaleString()} bars`}
+              />{' '}
+              at 95% confidence would require{' '}
+              <LiveNum>{p.min_trl_observations.toLocaleString()}</LiveNum> trading days versus{' '}
+              <LiveNum>{p.actual_trl_observations.toLocaleString()}</LiveNum> observed.
+            </p>
+            <p>
+              Independent stress checks reinforce that caution. The stationary{' '}
+              <GlossaryTerm
+                termKey="bootstrap_ci"
+                label="95% Bootstrap Sharpe CI"
+                liveValue={`[${p.bootstrap_sharpe_ci_lower.toFixed(2)}, ${p.bootstrap_sharpe_ci_upper.toFixed(2)}]`}
+              />{' '}
+              spans{' '}
+              <LiveNum tone={p.bootstrap_sharpe_ci_lower > 0 ? 'good' : 'bad'}>
+                [{p.bootstrap_sharpe_ci_lower.toFixed(2)}, {p.bootstrap_sharpe_ci_upper.toFixed(2)}]
+              </LiveNum>{' '}
+              while{' '}
+              <GlossaryTerm
+                termKey="pbo"
+                label="PBO"
+                liveValue={`${(p.pbo * 100).toFixed(0)}%`}
+              />{' '}
+              sits at <LiveNum>{(p.pbo * 100).toFixed(0)}%</LiveNum> across{' '}
+              <LiveNum>{p.cpcv_n_paths}</LiveNum>{' '}
+              <GlossaryTerm termKey="cpcv" label="CPCV" /> splits. On the reserved holdout window,
+              mean Sharpe printed{' '}
+              <LiveNum>{fmtNum(bundle.holdoutSummary?.mean_sharpe, 2)}</LiveNum>, and worst-5%
+              daily{' '}
+              <GlossaryTerm
+                termKey="var_cvar"
+                label="VaR / CVaR"
+                liveValue={
+                  tailRibbon.var95Pct != null && tailRibbon.cvar95Pct != null
+                    ? `${tailRibbon.var95Pct.toFixed(2)}% / ${tailRibbon.cvar95Pct.toFixed(2)}%`
+                    : '—'
+                }
+              />{' '}
+              sits at <LiveNum>{fmtPct(tailRibbon.var95Pct, 2)}</LiveNum> /{' '}
+              <LiveNum>{fmtPct(tailRibbon.cvar95Pct, 2)}</LiveNum>.
+            </p>
+          </>
+        ) : (
+          <p>No strategy passport is attached to evaluate statistical skill or selection bias.</p>
+        )}
+      </ChapterMasthead>
 
-      {/* Observatory Top Row: 8-col 3D Sensitivity Surface beside 4-col Sticky Evidence Rail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left 8 cols: 3D Sensitivity Surface */}
+      {/* Exhibit 1 & 2: Paired Discovery -> Holdout Comparison Strip + Visual Block-Bootstrap ScaleBar */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Start with two ground-truth tests: how the strategy held up after discovery closed, and
+            whether block-resampled confidence intervals clear zero without assuming bell-curve
+            returns. Missing holdout breakdowns are disclosed directly rather than interpolated.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Left 7 cols: Paired Discovery -> Holdout 6-Metric Comparison Strip */}
+          <EditorialExhibit
+            className="lg:col-span-7"
+            title="Paired Discovery → Holdout Comparison"
+            subtitle={
+              holdoutMetrics.start && holdoutMetrics.end
+                ? `Holdout window ${holdoutMetrics.start} → ${holdoutMetrics.end} (${holdoutMetrics.sessions ?? '—'} sessions).`
+                : 'Out-of-sample holdout comparison strip.'
+            }
+            actions={
+              <LensLink
+                lensId="ch4.holdout"
+                label="YELLOW · T1"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            }
+            footnote={
+              holdoutMetrics.sessions != null ? (
+                <>
+                  Annualized holdout Sharpe SE ≈{' '}
+                  <span className="font-mono text-text tabular-nums">
+                    {holdoutSe != null ? holdoutSe.toFixed(2) : '—'}
+                  </span>{' '}
+                  (√(252/{holdoutMetrics.sessions})), so the discovery-to-holdout gap sits inside
+                  sampling noise. Selecting strategies on holdout consumes holdout pristineness.
+                </>
+              ) : undefined
+            }
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                    <th className="py-2 pr-3 font-normal">Metric</th>
+                    <th className="py-2 px-3 text-right font-normal">Discovery</th>
+                    <th className="py-2 px-3 text-right font-normal">Holdout</th>
+                    <th className="py-2 pl-3 text-right font-normal">Delta / Rate</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
+                  {holdoutMetrics.rows.map((row) => (
+                    <tr key={row.metric}>
+                      <td className="py-2.5 pr-3 font-sans font-medium text-text">{row.metric}</td>
+                      <td className="py-2.5 px-3 text-right text-text">{row.discovery}</td>
+                      <td
+                        className={`py-2.5 px-3 text-right ${
+                          row.populated ? 'font-medium text-text' : 'text-text-3'
+                        }`}
+                      >
+                        {row.holdout}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right text-text-2">{row.delta}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </EditorialExhibit>
+
+          {/* Right 5 cols: Visual Block-Bootstrap 95% Sharpe CI ScaleBar */}
+          <EditorialExhibit
+            className="lg:col-span-5"
+            title="Block-Bootstrap 95% Sharpe CI ScaleBar"
+            subtitle="Aligned daily return interval anchored against zero — reported separately from Mean CPCV Sharpe."
+          >
+            {p ? (
+              <BootstrapScaleBar
+                observedSharpe={p.sharpe_mean}
+                ciLower={p.bootstrap_sharpe_ci_lower}
+                ciUpper={p.bootstrap_sharpe_ci_upper}
+              />
+            ) : (
+              <p className="py-8 text-center text-xs text-text-2">
+                Bootstrap confidence interval unavailable.
+              </p>
+            )}
+          </EditorialExhibit>
+        </div>
+      </div>
+
+      {/* Exhibit 3 & 4: Anchored DSR Decay Curve + Resampled Equity Fan (First 252 Bars) */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Adjusting the Trials N control in the Scenario Bar below shifts the vertical trial
+            marker along the Bailey &amp; López de Prado decay curve in real time, showing exactly
+            how quickly apparent skill erodes as more research variants are inspected. Beside it,
+            the 252-bar bootstrap fan illustrates first-year path dispersion (strictly a resample
+            of observed returns, not a zero-edge null test).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Left 5 cols: Anchored DSR Decay Curve */}
+          <EditorialExhibit
+            className="lg:col-span-5"
+            title={`Deflated Sharpe decay across N = 1 to ${maxTrials} trials`}
+            subtitle="Anchored analytical curve (Bailey & López de Prado 2014)."
+            actions={
+              <>
+                <ToggleTextButton active={dsrTable} onClick={() => setDsrTable((v) => !v)}>
+                  {dsrTable ? 'View as chart' : 'View as table'}
+                </ToggleTextButton>
+                <LensLink
+                  lensId="ch4.dsr_curve"
+                  label="YELLOW · T1"
+                  lensOn={lensOn}
+                  onInspect={onInspectLens}
+                />
+              </>
+            }
+            footnote={
+              dsrCurve && p ? (
+                <>
+                  n = {p.actual_trl_observations.toLocaleString()} bars, anchor N₀ ={' '}
+                  {dsrCurve.anchorN} trials (PSR {p.psr.toFixed(3)} at N=1 → DSR {p.dsr.toFixed(3)}{' '}
+                  at N={dsrCurve.anchorN}; crosses 0.50 at N={dsrCurve.firstNBelowHalf ?? '—'}).
+                  Active scenario N={scenarioTrials} yields DSR={' '}
+                  {(scenarioDsr ?? p.dsr).toFixed(3)}. Exact derivation of V and κ lives in the
+                  Technical Appendix below.
+                </>
+              ) : undefined
+            }
+          >
+            {!dsrCurve || !p ? (
+              <p className="py-10 text-center text-xs text-text-2">
+                Anchored DSR curve unavailable (requires positive Sharpe, valid PSR/DSR in (0,1),
+                and N₀ ≥ 2 trials).
+              </p>
+            ) : dsrTable ? (
+              <div className="overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                  <thead className="border-b border-hairline-strong text-text-2">
+                    <tr>
+                      <th className="py-2 pr-3 text-left font-normal">Trials (N)</th>
+                      <th className="py-2 px-3 text-right font-normal">DSR(N)</th>
+                      <th className="py-2 pl-3 text-right font-normal">Note</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {dsrMilestones.map((pt) => (
+                      <tr key={pt.n}>
+                        <td className="py-1.5 pr-3 text-text">{pt.n}</td>
+                        <td
+                          className={`py-1.5 px-3 text-right font-medium ${
+                            pt.dsr >= 0.5 ? 'text-mint' : 'text-alert'
+                          }`}
+                        >
+                          {pt.dsr.toFixed(4)}
+                        </td>
+                        <td className="py-1.5 pl-3 text-right text-text-2">
+                          {pt.n === 1
+                            ? 'PSR anchor'
+                            : pt.n === scenarioTrials && scenarioTrials !== dsrCurve.anchorN
+                              ? 'Scenario N'
+                              : pt.n === dsrCurve.anchorN
+                                ? 'Current passport N'
+                                : pt.n === dsrCurve.firstNBelowHalf
+                                  ? 'First N < 0.50'
+                                  : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="h-[265px] w-full">
+                <ResponsiveContainer width="100%" height={265}>
+                  <LineChart
+                    data={dsrCurve.points}
+                    margin={{ top: 16, right: 20, left: 16, bottom: 28 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                    <XAxis
+                      dataKey="n"
+                      type="number"
+                      domain={[1, maxTrials]}
+                      ticks={[1, 10, 25, dsrCurve.anchorN, scenarioTrials, 50, 75, 100, maxTrials]
+                        .filter((v, i, arr) => v <= maxTrials && arr.indexOf(v) === i)
+                        .sort((a, b) => a - b)}
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      label={{
+                        value: 'Cumulative Trials Evaluated (N)',
+                        position: 'insideBottom',
+                        offset: -18,
+                        style: { fontSize: 10, fill: 'var(--text-2)' },
+                      }}
+                    />
+                    <YAxis
+                      domain={[0, 1]}
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      tickFormatter={(v: number) => v.toFixed(1)}
+                      label={{
+                        value: 'Deflated Sharpe Ratio (prob.)',
+                        angle: -90,
+                        position: 'insideLeft',
+                        offset: -6,
+                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                      }}
+                    />
+                    <ReferenceLine
+                      y={0.5}
+                      stroke="var(--alert)"
+                      strokeDasharray="4 4"
+                      label={{
+                        value: '0.50 Gate',
+                        position: 'insideTopRight',
+                        fill: 'var(--alert)',
+                        fontSize: 10,
+                      }}
+                    />
+                    <ReferenceLine
+                      x={dsrCurve.anchorN}
+                      stroke="var(--warn)"
+                      strokeDasharray="3 3"
+                      label={{
+                        value: `N=${dsrCurve.anchorN}`,
+                        position: 'top',
+                        fill: 'var(--text-2)',
+                        fontSize: 10,
+                      }}
+                    />
+                    {scenarioTrials !== dsrCurve.anchorN && (
+                      <ReferenceLine
+                        x={scenarioTrials}
+                        stroke="var(--text)"
+                        strokeWidth={1.6}
+                        label={{
+                          value: `Scen N=${scenarioTrials}`,
+                          position: 'insideTopLeft',
+                          fill: 'var(--text)',
+                          fontSize: 10,
+                        }}
+                      />
+                    )}
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--hairline-strong)',
+                        color: 'var(--text)',
+                        fontSize: 11,
+                      }}
+                      formatter={(val: number) => [val.toFixed(4), 'DSR(N)']}
+                      labelFormatter={(n) => `Cumulative trials N = ${String(n)}`}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="dsr"
+                      stroke={SERIES_PALETTE.strategy}
+                      strokeWidth={2.2}
+                      dot={false}
+                      isAnimationActive={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </EditorialExhibit>
+
+          {/* Right 7 cols: Resampled Equity Fan — First 252 Bars */}
+          <EditorialExhibit
+            className="lg:col-span-7"
+            title="Resampled equity fan — first 252 bars"
+            subtitle="Pointwise p5–p95 and p25–p75 quantiles beside observed 2019 equity (not a zero-edge null)."
+            actions={
+              <>
+                <GlossaryTerm termKey="stationary_block_bootstrap" iconOnly />
+                <ToggleTextButton active={fanTable} onClick={() => setFanTable((v) => !v)}>
+                  {fanTable ? 'View as chart' : 'View as table'}
+                </ToggleTextButton>
+                <LensLink
+                  lensId="ch4.mc_fan"
+                  label="AMBER · T2"
+                  lensOn={lensOn}
+                  onInspect={onInspectLens}
+                />
+              </>
+            }
+          >
+            <div className="space-y-4">
+              {fanChartData.length === 0 ? (
+                <p className="py-10 text-center text-xs text-text-2">
+                  No 252-bar equity fan data attached to this run.
+                </p>
+              ) : fanTable ? (
+                <div className="max-h-[265px] overflow-auto border-y border-hairline">
+                  <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                    <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
+                      <tr>
+                        <th className="py-1.5 pr-2 text-left font-normal">Bar (0–251)</th>
+                        <th className="py-1.5 px-2 text-right font-normal">p5</th>
+                        <th className="py-1.5 px-2 text-right font-normal">p25</th>
+                        <th className="py-1.5 px-2 text-right font-normal">p50</th>
+                        <th className="py-1.5 px-2 text-right font-normal">p75</th>
+                        <th className="py-1.5 px-2 text-right font-normal">p95</th>
+                        <th className="py-1.5 pl-2 text-right font-normal">Observed</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {fanTableRows.map((row) => (
+                        <tr key={row.bar}>
+                          <td className="py-1.5 pr-2 text-text">{row.bar}</td>
+                          <td className="py-1.5 px-2 text-right text-text-2">
+                            {row.p5.toFixed(4)}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-text-2">
+                            {row.p25.toFixed(4)}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-text">
+                            {row.p50.toFixed(4)}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-text-2">
+                            {row.p75.toFixed(4)}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-text-2">
+                            {row.p95.toFixed(4)}
+                          </td>
+                          <td className="py-1.5 pl-2 text-right font-medium text-text">
+                            {row.observed.toFixed(4)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-text-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-2.5 w-3.5"
+                        style={{ backgroundColor: SERIES_PALETTE.strategy, opacity: 0.18 }}
+                        aria-hidden="true"
+                      />
+                      p5–p95 pointwise
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-2.5 w-3.5"
+                        style={{ backgroundColor: SERIES_PALETTE.strategy, opacity: 0.34 }}
+                        aria-hidden="true"
+                      />
+                      p25–p75 IQR
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <svg
+                        width="16"
+                        height="4"
+                        viewBox="0 0 16 4"
+                        aria-hidden="true"
+                        className="text-text-2"
+                      >
+                        <line
+                          x1="0"
+                          y1="2"
+                          x2="16"
+                          y2="2"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeDasharray="3 2"
+                        />
+                      </svg>
+                      p50 median
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-0.5 w-4"
+                        style={{ backgroundColor: SERIES_PALETTE.strategy }}
+                        aria-hidden="true"
+                      />
+                      Observed equity
+                    </span>
+                  </div>
+
+                  <div className="h-[245px] w-full">
+                    <ResponsiveContainer width="100%" height={245}>
+                      <ComposedChart
+                        data={fanChartData}
+                        margin={{ top: 10, right: 18, left: 20, bottom: 26 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                        <XAxis
+                          dataKey="bar"
+                          type="number"
+                          domain={[0, Math.max(251, fanChartData.length - 1)]}
+                          ticks={[0, 50, 100, 150, 200, 251]}
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          label={{
+                            value: 'Trading bar (0–251)',
+                            position: 'insideBottom',
+                            offset: -16,
+                            style: { fontSize: 10, fill: 'var(--text-2)' },
+                          }}
+                        />
+                        <YAxis
+                          domain={fanDomain}
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          tickFormatter={(v: number) => v.toFixed(3)}
+                          label={{
+                            value: 'Equity (start = 1.0)',
+                            angle: -90,
+                            position: 'insideLeft',
+                            offset: -10,
+                            style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                          }}
+                        />
+                        <ReferenceLine y={1.0} stroke="var(--text-2)" strokeDasharray="2 2" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--hairline-strong)',
+                            color: 'var(--text)',
+                            fontSize: 11,
+                          }}
+                          formatter={(val: number | [number, number], name: string) => {
+                            if (Array.isArray(val)) {
+                              const label = name === 'band90' ? 'p5–p95' : 'p25–p75';
+                              return [`[${val[0].toFixed(4)}, ${val[1].toFixed(4)}]`, label];
+                            }
+                            const label = name === 'p50' ? 'p50 median' : 'Observed';
+                            return [val.toFixed(4), label];
+                          }}
+                          labelFormatter={(bar) => `Trading bar ${String(bar)}`}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="band90"
+                          stroke="none"
+                          fill={SERIES_PALETTE.strategy}
+                          fillOpacity={0.14}
+                          isAnimationActive={false}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="band50"
+                          stroke="none"
+                          fill={SERIES_PALETTE.strategy}
+                          fillOpacity={0.28}
+                          isAnimationActive={false}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="p50"
+                          stroke="var(--text-2)"
+                          strokeWidth={1.5}
+                          strokeDasharray="4 3"
+                          dot={false}
+                          isAnimationActive={false}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="observed"
+                          stroke={SERIES_PALETTE.strategy}
+                          strokeWidth={2.2}
+                          dot={false}
+                          isAnimationActive={false}
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
+
+              <EditorialNote label="Scope caveat:" tone="warn">
+                n = {bundle.mcFan.length} trading bars (2019 only — first {bundle.mcFan.length} of{' '}
+                {p?.actual_trl_observations.toLocaleString() ?? '1,686'} bars). Bands are pointwise
+                quantiles from a resample of the strategy&apos;s own returns rather than a zero-edge
+                null distribution; no skill claim is made from this fan.
+              </EditorialNote>
+            </div>
+          </EditorialExhibit>
+        </div>
+      </div>
+
+      {/* Exhibit 5: 3D/2D Parameter Stability Surface */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Robust edges sit on broad plateaus rather than needle-sharp parameter peaks. The
+            surface below sweeps adjacent parameter values around the frozen configuration —
+            automatically collapsing to an honest 2D slice whenever one parameter axis is inert so
+            flat ridges are never mistaken for true stability.
+          </p>
+        </div>
+
         <EditorialExhibit
-          className="lg:col-span-8"
           title="Parameter sensitivity across the 2D discovery grid"
           subtitle={
             grid
-              ? `${grid.param_names[0] ?? 'x'} × ${grid.param_names[1] ?? 'y'} CPCV Sharpe grid`
+              ? `${grid.param_names[0] ?? 'x'} × ${grid.param_names[1] ?? 'y'} CPCV ${
+                  activeGridMetric === 'total_return'
+                    ? 'Total Return %'
+                    : activeGridMetric === 'max_drawdown'
+                      ? 'Max Drawdown %'
+                      : 'Sharpe'
+                } grid`
               : 'Sensitivity surface unavailable'
           }
           actions={
-            <LensLink
-              lensId="ch4.surface"
-              label="YELLOW · T2"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
+            <>
+              {(hasTotalRetMatrix || hasMaxDdMatrix) && (
+                <div className="flex items-center gap-2.5 border-r border-hairline pr-3">
+                  <ToggleTextButton
+                    active={activeGridMetric === 'sharpe'}
+                    onClick={() => setGridMetric('sharpe')}
+                  >
+                    Sharpe
+                  </ToggleTextButton>
+                  {hasTotalRetMatrix && (
+                    <ToggleTextButton
+                      active={activeGridMetric === 'total_return'}
+                      onClick={() => setGridMetric('total_return')}
+                    >
+                      Total Ret %
+                    </ToggleTextButton>
+                  )}
+                  {hasMaxDdMatrix && (
+                    <ToggleTextButton
+                      active={activeGridMetric === 'max_drawdown'}
+                      onClick={() => setGridMetric('max_drawdown')}
+                    >
+                      Max DD %
+                    </ToggleTextButton>
+                  )}
+                </div>
+              )}
+              <LensLink
+                lensId="ch4.surface"
+                label="YELLOW · T2"
+                lensOn={lensOn}
+                onInspect={onInspectLens}
+              />
+            </>
           }
         >
-          {grid && gridDiag ? (
+          {displayGrid && displayGridDiag ? (
             <div className="space-y-4">
               <Surface3DCanvas
-                grid={grid}
-                diagnostics={gridDiag}
-                seBracket={seBracket}
-                headlineSharpe={p?.sharpe_mean ?? null}
+                grid={displayGrid}
+                diagnostics={displayGridDiag}
+                seBracket={activeGridMetric === 'sharpe' ? seBracket : null}
+                headlineSharpe={activeGridMetric === 'sharpe' ? (p?.sharpe_mean ?? null) : null}
+                zAxisLabel={
+                  activeGridMetric === 'total_return'
+                    ? 'Total Return %'
+                    : activeGridMetric === 'max_drawdown'
+                      ? 'Max Drawdown %'
+                      : 'CPCV Sharpe'
+                }
               />
 
               {(centerDiffersFromHeadline ||
                 inertRobustAnalysis ||
                 (p && p.fragile_parameters.length > 0)) && (
                 <div className="border-t border-hairline pt-4 space-y-2.5">
-                  {centerDiffersFromHeadline && p && (
+                  {centerDiffersFromHeadline && p && baseGridDiag && (
                     <EditorialNote label="Surface center differs from headline Sharpe:">
                       the center grid cell evaluates to{' '}
                       <span className="font-mono text-text tabular-nums">
-                        {gridDiag.center!.toFixed(3)}
+                        {baseGridDiag.center!.toFixed(3)}
                       </span>{' '}
                       ({centerTrades ?? '—'} trades), whereas the passport reports{' '}
                       <span className="font-mono text-text tabular-nums">
@@ -283,7 +1241,7 @@ export function Chapter4Proof({
                     </EditorialNote>
                   )}
 
-                  {inertRobustAnalysis && (
+                  {inertRobustAnalysis && baseGridDiag && (
                     <EditorialNote
                       label="Robustness override — inert parameter inflates headline stability:"
                       tone="warn"
@@ -303,7 +1261,7 @@ export function Chapter4Proof({
                         <>
                           Axis{' '}
                           <span className="font-mono text-text">
-                            {gridDiag.inertParams.join(', ')}
+                            {baseGridDiag.inertParams.join(', ')}
                           </span>{' '}
                           shows zero Sharpe variation across all slices.
                         </>
@@ -354,104 +1312,711 @@ export function Chapter4Proof({
             </p>
           )}
         </EditorialExhibit>
+      </div>
 
-        {/* Right 4 cols: Sticky Evidence Rail (static below lg) */}
-        <aside
-          aria-label="Statistical evidence rail"
-          className="lg:col-span-4 lg:sticky lg:top-6 lg:self-start space-y-10"
-        >
-          {/* Discovery vs Holdout hairline side-by-side numeric block */}
-          <EditorialExhibit
-            title="Discovery vs. Holdout Sharpe"
-            subtitle="Separate rows for CPCV mean, holdout, and bootstrap CI."
-            actions={
+      {/* Exhibit 6: 15-Split CPCV Sharpe Distribution (Histogram + Rug + Sequence Toggle) */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Combinatorial purged cross-validation stitches together{' '}
+            <LiveNum>{cpcvSplits.length}</LiveNum> overlapping out-of-sample paths so no single
+            chronological cut gets lucky. Toggle between the binned distribution, the ordered split
+            sequence, and the exact split table to spot negative paths immediately.
+          </p>
+        </div>
+
+        <EditorialExhibit
+          title={`CPCV split Sharpe distribution across ${cpcvSplits.length} overlapping splits`}
+          subtitle="Bin width 0.25 anchored at 0.00, with individual split rug marks and sequence toggle."
+          actions={
+            <>
+              <div className="flex items-center gap-2.5">
+                <ToggleTextButton
+                  active={cpcvMode === 'hist'}
+                  onClick={() => setCpcvMode('hist')}
+                >
+                  Distribution
+                </ToggleTextButton>
+                <ToggleTextButton
+                  active={cpcvMode === 'sequence'}
+                  onClick={() => setCpcvMode('sequence')}
+                >
+                  Split Sequence
+                </ToggleTextButton>
+                <ToggleTextButton
+                  active={cpcvMode === 'table'}
+                  onClick={() => setCpcvMode('table')}
+                >
+                  Table
+                </ToggleTextButton>
+              </div>
               <LensLink
-                lensId="ch4.holdout"
+                lensId="ch4.cpcv_hist"
                 label="YELLOW · T1"
                 lensOn={lensOn}
                 onInspect={onInspectLens}
               />
-            }
-          >
+            </>
+          }
+          footnote={
+            <>
+              n = {cpcvSplits.length} splits — 15 overlapping splits, not independent (C(
+              {p?.cpcv_n_splits ?? 6},{p?.cpcv_k_groups ?? 2}) = {p?.cpcv_n_paths ?? 15} splits ={' '}
+              {fullCpcvPaths} full paths). Never divide split std ({fmtNum(p?.sharpe_std, 3)}) by
+              √15 as a standard error; interval not available from overlapping splits alone. Zeros
+              in <span className="font-mono text-text">n_trades_per_cpcv_path</span> are a
+              first-split deduplication artifact.
+            </>
+          }
+        >
+          {cpcvSplits.length === 0 ? (
+            <p className="py-8 text-center text-xs text-text-2">
+              No CPCV split Sharpe distribution persisted for this passport.
+            </p>
+          ) : cpcvMode === 'table' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                  <thead className="border-b border-hairline-strong text-text-2">
+                    <tr>
+                      <th className="py-2 pr-3 text-left font-normal">Sharpe Bin (width 0.25)</th>
+                      <th className="py-2 pl-3 text-right font-normal">Splits</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {cpcvBins.map((b) => (
+                      <tr key={b.label}>
+                        <td className="py-1.5 pr-3 text-text">{b.label}</td>
+                        <td className="py-1.5 pl-3 text-right text-text-2">{b.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="max-h-[240px] overflow-auto border-y border-hairline">
+                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
+                  <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
+                    <tr>
+                      <th className="py-2 pr-3 text-left font-normal">Split #</th>
+                      <th className="py-2 px-3 text-right font-normal">Split Sharpe</th>
+                      <th className="py-2 pl-3 text-right font-normal">Deduped Trades</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {cpcvSplits.map((sr, i) => (
+                      <tr key={i}>
+                        <td className="py-1.5 pr-3 text-text-2">Split {i}</td>
+                        <td
+                          className={`py-1.5 px-3 text-right font-medium ${
+                            sr >= 0 ? 'text-mint' : 'text-alert'
+                          }`}
+                        >
+                          {sr.toFixed(3)}
+                        </td>
+                        <td className="py-1.5 pl-3 text-right text-text-2">
+                          {p?.n_trades_per_cpcv_path?.[i] ?? '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : cpcvMode === 'sequence' ? (
+            <div className="h-[235px] w-full">
+              <ResponsiveContainer width="100%" height={235}>
+                <BarChart
+                  data={cpcvSequenceData}
+                  margin={{ top: 12, right: 20, left: 16, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="split"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: 'CPCV Combinatorial Split Index (0 → 14)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => v.toFixed(2)}
+                    label={{
+                      value: 'Split Sharpe',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <ReferenceLine y={0} stroke="var(--text-2)" />
+                  {p && (
+                    <ReferenceLine
+                      y={p.sharpe_mean}
+                      stroke="var(--text)"
+                      strokeDasharray="3 3"
+                      label={{
+                        value: `Mean ${p.sharpe_mean.toFixed(2)}`,
+                        position: 'insideTopRight',
+                        fill: 'var(--text)',
+                        fontSize: 10,
+                      }}
+                    />
+                  )}
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number) => [val.toFixed(3), 'Split Sharpe']}
+                  />
+                  <Bar dataKey="sharpe" isAnimationActive={false} radius={[2, 2, 0, 0]}>
+                    {cpcvSequenceData.map((row) => (
+                      <Cell
+                        key={row.split}
+                        fill={row.sharpe >= 0 ? SERIES_PALETTE.strategy : 'var(--alert)'}
+                        fillOpacity={0.85}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
-                <div className="bg-bg py-3.5 pr-4">
-                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    Discovery CPCV
-                  </div>
-                  <div className="mt-1 text-2xl font-medium text-text">
-                    {fmtNum(p?.sharpe_mean, 3)}
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-text-2">
-                    {p
-                      ? `${p.n_trades_total} trades · ${p.actual_trl_observations.toLocaleString()} b`
-                      : '—'}
-                  </div>
-                </div>
-                <div className="bg-bg py-3.5 pl-4">
-                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-2">
-                    Holdout Mean
-                  </div>
-                  <div className="mt-1 text-2xl font-medium text-text">
-                    {fmtNum(bundle.holdoutSummary?.mean_sharpe, 3)}
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-text-2">
-                    {bundle.holdoutSummary
-                      ? `${bundle.holdoutSummary.trades} trades · ${bundle.holdoutSummary.sessions} b`
-                      : V8_RELABELS.pendingLeg2}
-                  </div>
-                </div>
+              <div className="h-[220px] w-full">
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart
+                    data={cpcvBins}
+                    margin={{ top: 12, right: 20, left: 16, bottom: 26 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      label={{
+                        value: 'CPCV Split Annualized Sharpe (bin width = 0.25)',
+                        position: 'insideBottom',
+                        offset: -16,
+                        style: { fontSize: 10, fill: 'var(--text-2)' },
+                      }}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                      label={{
+                        value: 'Splits (count)',
+                        angle: -90,
+                        position: 'insideLeft',
+                        offset: -4,
+                        style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                      }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--surface)',
+                        borderColor: 'var(--hairline-strong)',
+                        color: 'var(--text)',
+                        fontSize: 11,
+                      }}
+                      formatter={(val: number) => [`${val} split(s)`, 'Count']}
+                    />
+                    <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]}>
+                      {cpcvBins.map((b) => (
+                        <Cell
+                          key={b.label}
+                          fill={b.isNonNegative ? SERIES_PALETTE.strategy : 'var(--alert)'}
+                          fillOpacity={0.85}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
 
-              {bundle.holdoutSummary && (
-                <EditorialNote>
-                  Holdout spans{' '}
-                  <span className="font-mono text-text tabular-nums">
-                    {bundle.holdoutSummary.holdout_start} → {bundle.holdoutSummary.holdout_end}
-                  </span>{' '}
-                  ({bundle.holdoutSummary.sessions} sessions). Annualized Sharpe SE ≈{' '}
-                  <span className="font-mono font-medium text-text tabular-nums">
-                    {holdoutSe != null ? holdoutSe.toFixed(2) : '—'}
-                  </span>{' '}
-                  (√(252/{bundle.holdoutSummary.sessions})), so the discovery-to-holdout gap sits
-                  inside sampling noise. Choosing between strategies on holdout consumes holdout
-                  pristineness.
-                </EditorialNote>
-              )}
-
-              {/* Bootstrap CI as its own distinct row (never an error bar on headline CPCV Sharpe) */}
-              {p && (
-                <div className="border-t border-hairline pt-3 space-y-1">
-                  <div className="flex items-baseline justify-between gap-2 font-mono text-xs tabular-nums">
-                    <span className="text-text-2">Stationary Bootstrap 95% CI</span>
-                    <span className="font-medium text-text">
-                      [{p.bootstrap_sharpe_ci_lower.toFixed(2)},{' '}
-                      {p.bootstrap_sharpe_ci_upper.toFixed(2)}]
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-2 leading-relaxed">
-                    Computed over aligned daily returns — reported separately because its midpoint (
-                    {((p.bootstrap_sharpe_ci_lower + p.bootstrap_sharpe_ci_upper) / 2).toFixed(2)})
-                    is not centered on Mean CPCV Sharpe ({p.sharpe_mean.toFixed(2)}).
-                  </p>
+              {/* Continuous Rug Plot & Exact Mean Line */}
+              <div className="border-t border-hairline pt-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-2 tabular-nums">
+                  <span>Individual split rug ({cpcvSplits.length} splits)</span>
+                  <span className="text-text font-medium">
+                    Mean = {fmtNum(p?.sharpe_mean, 3)} · Std = {fmtNum(p?.sharpe_std, 3)}
+                  </span>
                 </div>
-              )}
+                <svg
+                  viewBox="0 0 600 42"
+                  className="w-full h-10 overflow-visible"
+                  role="img"
+                  aria-label={`Rug plot of ${cpcvSplits.length} CPCV split Sharpes with mean ${fmtNum(p?.sharpe_mean, 3)}`}
+                >
+                  <line
+                    x1={20}
+                    y1={24}
+                    x2={580}
+                    y2={24}
+                    stroke="var(--hairline-strong)"
+                    strokeWidth={1.5}
+                  />
+                  {(() => {
+                    const span = Math.max(0.25, rugBounds.max - rugBounds.min);
+                    const toX = (v: number) => 20 + ((v - rugBounds.min) / span) * 560;
+                    const zeroX = toX(0);
+                    const meanX = p ? toX(p.sharpe_mean) : null;
+                    return (
+                      <>
+                        {rugBounds.min <= 0 && rugBounds.max >= 0 && (
+                          <g>
+                            <line
+                              x1={zeroX}
+                              y1={10}
+                              x2={zeroX}
+                              y2={34}
+                              stroke="var(--text-2)"
+                              strokeDasharray="2 2"
+                              strokeWidth={1}
+                            />
+                            <text
+                              x={zeroX}
+                              y={40}
+                              textAnchor="middle"
+                              fontSize="9"
+                              fill="var(--text-2)"
+                              fontFamily="var(--f-mono)"
+                            >
+                              0.00
+                            </text>
+                          </g>
+                        )}
+                        {cpcvSplits.map((sr, i) => {
+                          const x = toX(sr);
+                          return (
+                            <line
+                              key={i}
+                              x1={x}
+                              y1={15}
+                              x2={x}
+                              y2={31}
+                              stroke={sr >= 0 ? SERIES_PALETTE.strategy : 'var(--alert)'}
+                              strokeWidth={2}
+                            >
+                              <title>{`Split ${i}: Sharpe ${sr.toFixed(3)}`}</title>
+                            </line>
+                          );
+                        })}
+                        {meanX != null && p && (
+                          <g>
+                            <line
+                              x1={meanX}
+                              y1={4}
+                              x2={meanX}
+                              y2={34}
+                              stroke="var(--text)"
+                              strokeWidth={2}
+                            />
+                            <text
+                              x={meanX}
+                              y={9}
+                              textAnchor="middle"
+                              fontSize="9"
+                              fontWeight="600"
+                              fill="var(--text)"
+                              fontFamily="var(--f-mono)"
+                            >
+                              Mean {p.sharpe_mean.toFixed(2)}
+                            </text>
+                          </g>
+                        )}
+                      </>
+                    );
+                  })()}
+                </svg>
+              </div>
             </div>
-          </EditorialExhibit>
+          )}
+        </EditorialExhibit>
+      </div>
 
-          {/* Multiple-Testing & Null Audit hairline table */}
-          <EditorialExhibit
-            title="Multiple-testing and null checks"
-            subtitle="MCS, PBO, SPA, MinTRL, and Monte Carlo null status."
-            actions={
+      {/* Exhibit 7: 10-Metric Return Distribution, Tails & Excursion Ribbon */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Normal-distribution statistics understate risk whenever daily returns exhibit fat tails
+            or sharp negative skew. The ten-metric ribbon below pairs empirical tail risk (VaR-95,
+            CVaR-95, excess kurtosis) with trade-level upside capture and excursion geometry.
+          </p>
+        </div>
+
+        <EditorialExhibit
+          title="Return Distribution, Tails & Excursion Ribbon"
+          subtitle={`Daily return moments across n = ${tailRibbon.nDays.toLocaleString()} sessions paired with n = ${tailRibbon.nTrades} closed trades.`}
+        >
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-px bg-hairline border-y border-hairline">
+            <TailCell
+              label="Expectancy"
+              termKey="expectancy"
+              value={fmtPct(p?.backtest_avg_return ?? scorecard.expectancyPct, 2)}
+              sub="Mean trade return %"
+            />
+            <TailCell
+              label="Daily VaR-95"
+              termKey="var_cvar"
+              value={fmtPct(tailRibbon.var95Pct, 2)}
+              sub="5th percentile day"
+              tone="bad"
+            />
+            <TailCell
+              label="Daily CVaR-95"
+              value={fmtPct(tailRibbon.cvar95Pct, 2)}
+              sub="Mean of worst 5% days"
+              tone="bad"
+            />
+            <TailCell
+              label="P95 Winner"
+              value={fmtPct(tailRibbon.p95WinnerPct, 2)}
+              sub="Top-5% winning trade"
+              tone="good"
+            />
+            <TailCell
+              label="Daily IQR"
+              value={tailRibbon.iqrPct != null ? `${tailRibbon.iqrPct.toFixed(2)}%` : '—'}
+              sub="Middle 50% daily spread"
+            />
+            <TailCell
+              label="Tail Ratio"
+              value={tailRibbon.tailRatio != null ? `${tailRibbon.tailRatio.toFixed(2)}×` : '—'}
+              sub="|P95| / |P05| daily"
+              tone={tailRibbon.tailRatio != null && tailRibbon.tailRatio >= 1 ? 'good' : 'warn'}
+            />
+            <TailCell
+              label="Skewness"
+              value={fmtNum(tailRibbon.skewness, 2)}
+              sub="0 = symmetric"
+              tone={
+                tailRibbon.skewness != null && tailRibbon.skewness < -0.5 ? 'warn' : 'neutral'
+              }
+            />
+            <TailCell
+              label="Excess Kurtosis"
+              value={fmtNum(tailRibbon.excessKurtosis, 2)}
+              sub="0 = normal; >3 fat tails"
+              tone={
+                tailRibbon.excessKurtosis != null && tailRibbon.excessKurtosis > 5
+                  ? 'warn'
+                  : 'neutral'
+              }
+            />
+            <TailCell
+              label="Avg MFE"
+              termKey="mfe"
+              value={fmtPct(tailRibbon.avgMfePct, 2)}
+              sub={tailRibbon.nMfe > 0 ? `n=${tailRibbon.nMfe} trades` : 'Not persisted'}
+            />
+            <TailCell
+              label="Avg MAE"
+              termKey="mae"
+              value={fmtPct(tailRibbon.avgMaePct, 2)}
+              sub={tailRibbon.nMae > 0 ? `n=${tailRibbon.nMae} trades` : 'Not persisted'}
+            />
+          </div>
+        </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 8: Trade Return Portrait (Histogram + Silverman KDE vs. Wins vs. Losses) */}
+      <div className="space-y-4">
+        <div className="er-prose">
+          <p>
+            Looking directly at the histogram of realized trade returns reveals whether winners
+            and losers sit tightly clustered around zero or stretch into an asymmetric right tail.
+          </p>
+        </div>
+
+        <EditorialExhibit
+          title={
+            portraitMode === 'kde'
+              ? 'Trade Return Portrait — Histogram & Silverman KDE'
+              : 'Trade Return Portrait — Wins vs. Losses Split'
+          }
+          subtitle={
+            tradeHistKde.n > 0
+              ? `n = ${tradeHistKde.n} closed trades · ${tradeHistKde.winsCount} wins (mean ${fmtPct(tradeHistKde.winsMean, 2)}) vs. ${tradeHistKde.lossesCount} losses (mean ${fmtPct(tradeHistKde.lossesMean, 2)}).`
+              : 'Trade return distribution unavailable.'
+          }
+          actions={
+            <div className="flex items-center gap-2.5">
+              <ToggleTextButton
+                active={portraitMode === 'kde'}
+                onClick={() => setPortraitMode('kde')}
+              >
+                Histogram + KDE
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={portraitMode === 'split'}
+                onClick={() => setPortraitMode('split')}
+              >
+                Wins vs. Losses
+              </ToggleTextButton>
+            </div>
+          }
+          footnote={
+            tradeHistKde.n > 0 ? (
+              <>
+                Binning rule: <span className="font-mono text-text">{tradeHistKde.ruleUsed}</span>{' '}
+                (width {tradeHistKde.binWidth.toFixed(2)}%); Silverman Gaussian KDE bandwidth h ={' '}
+                {tradeHistKde.bandwidth.toFixed(3)}%.
+              </>
+            ) : undefined
+          }
+        >
+          {tradePortraitData.length === 0 ? (
+            <p className="py-8 text-center text-xs text-text-2">
+              No closed trade percentage returns available.
+            </p>
+          ) : portraitMode === 'kde' ? (
+            <div className="h-[245px] w-full">
+              <ResponsiveContainer width="100%" height={245}>
+                <ComposedChart
+                  data={tradePortraitData}
+                  margin={{ top: 10, right: 20, left: 16, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    interval="preserveStartEnd"
+                    label={{
+                      value: 'Realized Trade Return (%)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => v.toFixed(2)}
+                    label={{
+                      value: 'Density',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number, name: string) => [
+                      val.toFixed(4),
+                      name === 'kde' ? 'Silverman KDE' : 'Empirical Density',
+                    ]}
+                  />
+                  <Bar dataKey="density" isAnimationActive={false}>
+                    {tradePortraitData.map((b) => (
+                      <Cell
+                        key={b.label}
+                        fill={b.isPos ? 'var(--mint)' : 'var(--alert)'}
+                        fillOpacity={0.35}
+                      />
+                    ))}
+                  </Bar>
+                  <Line
+                    type="monotone"
+                    dataKey="kde"
+                    stroke={SERIES_PALETTE.strategy}
+                    strokeWidth={2}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="h-[245px] w-full">
+              <ResponsiveContainer width="100%" height={245}>
+                <BarChart
+                  data={tradePortraitData}
+                  margin={{ top: 10, right: 20, left: 16, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    interval="preserveStartEnd"
+                    label={{
+                      value: 'Realized Trade Return Bin (%)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    label={{
+                      value: 'Trade Count',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -4,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                  />
+                  <Bar dataKey="winCount" name="Winning Trades" fill="var(--mint)" fillOpacity={0.8} isAnimationActive={false} />
+                  <Bar dataKey="lossCount" name="Losing Trades" fill="var(--alert)" fillOpacity={0.8} isAnimationActive={false} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 9: Normal Q-Q Plot + Daily Return Tail Risk vs. Bell Curve Histogram */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        {/* Left 6 cols: Normal Q-Q Plot */}
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title="Normal Q-Q Plot (Gaussian Tail Check)"
+          subtitle={`Acklam normal quantiles vs. standardized empirical returns · R² = ${activeQQ.rSquared != null ? activeQQ.rSquared.toFixed(3) : '—'}.`}
+          actions={
+            <div className="flex items-center gap-2.5">
+              <ToggleTextButton
+                active={qqSource === 'daily'}
+                onClick={() => setQqSource('daily')}
+              >
+                Daily ({qqDaily.n})
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={qqSource === 'trade'}
+                onClick={() => setQqSource('trade')}
+              >
+                Trades ({qqTrade.n})
+              </ToggleTextButton>
+            </div>
+          }
+          footnote="Points peeling away from the dashed 45° normal line in the lower-left or upper-right corners reveal heavier-than-Gaussian tail shocks."
+        >
+          <NormalQQSvg result={activeQQ} />
+        </EditorialExhibit>
+
+        {/* Right 6 cols: Daily Return Tail Risk vs. Bell Curve Histogram */}
+        <EditorialExhibit
+          className="lg:col-span-6"
+          title="Daily Return Tail Risk vs. Gaussian Bell Curve"
+          subtitle="Empirical daily return density vs. matched N(μ, σ²) normal curve; red bars mark ≤ VaR-95 left tail."
+          footnote={
+            <>
+              Daily VaR-95 = {fmtPct(tailRibbon.var95Pct, 2)} · CVaR-95 ={' '}
+              {fmtPct(tailRibbon.cvar95Pct, 2)} · Excess kurtosis ={' '}
+              {fmtNum(tailRibbon.excessKurtosis, 2)}.
+            </>
+          }
+        >
+          {dailyTailChartData.length === 0 ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              Daily return histogram unavailable.
+            </p>
+          ) : (
+            <div className="h-[245px] w-full">
+              <ResponsiveContainer width="100%" height={245}>
+                <ComposedChart
+                  data={dailyTailChartData}
+                  margin={{ top: 10, right: 16, left: 12, bottom: 26 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    interval="preserveStartEnd"
+                    label={{
+                      value: 'Daily Return (%)',
+                      position: 'insideBottom',
+                      offset: -16,
+                      style: { fontSize: 10, fill: 'var(--text-2)' },
+                    }}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                    tickFormatter={(v: number) => v.toFixed(1)}
+                    label={{
+                      value: 'Density',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: -2,
+                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
+                    }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--hairline-strong)',
+                      color: 'var(--text)',
+                      fontSize: 11,
+                    }}
+                    formatter={(val: number, name: string) => [
+                      val.toFixed(4),
+                      name === 'bell' ? 'Gaussian Bell Curve' : 'Empirical Density',
+                    ]}
+                  />
+                  <Bar dataKey="density" isAnimationActive={false}>
+                    {dailyTailChartData.map((b) => (
+                      <Cell
+                        key={b.label}
+                        fill={b.isLeftTail ? 'var(--alert)' : SERIES_PALETTE.strategy}
+                        fillOpacity={b.isLeftTail ? 0.78 : 0.38}
+                      />
+                    ))}
+                  </Bar>
+                  <Line
+                    type="monotone"
+                    dataKey="bell"
+                    stroke="var(--text)"
+                    strokeWidth={1.6}
+                    strokeDasharray="4 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </EditorialExhibit>
+      </div>
+
+      {/* Layer 3: Technical Appendix Drawer (All v9 statistical proofs preserved verbatim) */}
+      <AppendixDrawer
+        title="Technical Appendix · Statistical Proofs, Multiple-Testing Audit & Raw 5×5 Grid"
+        summary="implied_V / κ DSR derivation, MCS/PBO/SPA/MC-Null audit table, and raw sensitivity matrix"
+        countLabel={p ? `PBO ${(p.pbo * 100).toFixed(0)}% · V=${dsrCurve?.impliedV.toFixed(2) ?? '—'}` : undefined}
+        evidenceMode={isEvidence}
+      >
+        <div className="space-y-8">
+          {/* Multiple-Testing & Null Audit Table (zero deletion from v9!) */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
+              <h4 className="font-mono text-[11px] uppercase tracking-[0.06em] text-text">
+                Multiple-Testing &amp; Null Audit (MCS, PBO, SPA, MinTRL, MC Null)
+              </h4>
               <LensLink
                 lensId="ch4.mcs_pbo_spa"
                 label="YELLOW · T1"
                 lensOn={lensOn}
                 onInspect={onInspectLens}
               />
-            }
-          >
+            </div>
+
             {!p ? (
               <p className="text-xs text-text-2">Passport unavailable.</p>
             ) : (
@@ -482,7 +2047,9 @@ export function Chapter4Proof({
                     <td className="py-2.5 pr-3 align-top">
                       <div className="font-medium text-text">PBO (Backtest Overfitting)</div>
                       <div className="text-[11px] text-text-2 mt-0.5 leading-snug">
-                        Discovery gate ≤ 30% across CPCV splits.
+                        Discovery gate ≤ 30% across CPCV splits (equivalent to{' '}
+                        {Math.round(p.pbo * 20)} of 20 splits; observed across {p.cpcv_n_paths}{' '}
+                        combinatorial paths).
                       </div>
                     </td>
                     <td className="py-2.5 pl-3 text-right align-top font-mono tabular-nums">
@@ -550,608 +2117,475 @@ export function Chapter4Proof({
                 </tbody>
               </table>
             )}
-          </EditorialExhibit>
-        </aside>
-      </div>
+          </div>
 
-      {/* Middle Row: 5/7 Grid — Analytical DSR Decay Curve & Resampled Equity Fan (First 252 Bars) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left 5 cols: DSR Decay Curve */}
-        <EditorialExhibit
-          className="lg:col-span-5"
-          title={`Deflated Sharpe decay across N = 1 to ${maxTrials} trials`}
-          subtitle="Anchored analytical curve (Bailey & López de Prado 2014)."
-          actions={
-            <>
-              <ToggleTextButton active={dsrTable} onClick={() => setDsrTable((v) => !v)}>
-                {dsrTable ? 'View as chart' : 'View as table'}
-              </ToggleTextButton>
-              <LensLink
-                lensId="ch4.dsr_curve"
-                label="YELLOW · T1"
-                lensOn={lensOn}
-                onInspect={onInspectLens}
-              />
-            </>
-          }
-          footnote={
-            dsrCurve && p ? (
-              <>
-                Bailey &amp; López de Prado (2014) · n ={' '}
-                {p.actual_trl_observations.toLocaleString()} bars, anchor N₀ = {dsrCurve.anchorN}{' '}
-                trials (PSR {p.psr.toFixed(3)} at N=1 → DSR {p.dsr.toFixed(3)} at N=
-                {dsrCurve.anchorN}; crosses 0.50 at N={dsrCurve.firstNBelowHalf ?? '—'}). Return
-                skewness and kurtosis are not persisted; their combined non-normality factor V ={' '}
-                {dsrCurve.impliedV.toFixed(3)} (κ = {dsrCurve.kappa.toFixed(3)}) is recovered from
-                stored PSR and reproduces MinTRL = {dsrCurve.minTrl.toLocaleString()} bars. Exact
-                analytical curve — no confidence interval on trial-count anchor.
-              </>
-            ) : undefined
-          }
-        >
-          {!dsrCurve || !p ? (
-            <p className="py-10 text-center text-xs text-text-2">
-              Anchored DSR curve unavailable (requires positive Sharpe, valid PSR/DSR in (0,1), and
-              N₀ ≥ 2 trials).
-            </p>
-          ) : dsrTable ? (
-            <div className="overflow-x-auto border-y border-hairline">
-              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                <thead className="border-b border-hairline-strong text-text-2">
-                  <tr>
-                    <th className="py-2 pr-3 text-left font-normal">Trials (N)</th>
-                    <th className="py-2 px-3 text-right font-normal">DSR(N)</th>
-                    <th className="py-2 pl-3 text-right font-normal">Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {dsrMilestones.map((pt) => (
-                    <tr key={pt.n}>
-                      <td className="py-1.5 pr-3 text-text">{pt.n}</td>
-                      <td
-                        className={`py-1.5 px-3 text-right font-medium ${
-                          pt.dsr >= 0.5 ? 'text-mint' : 'text-alert'
-                        }`}
-                      >
-                        {pt.dsr.toFixed(4)}
-                      </td>
-                      <td className="py-1.5 pl-3 text-right text-text-2">
-                        {pt.n === 1
-                          ? 'PSR anchor'
-                          : pt.n === dsrCurve.anchorN
-                            ? 'Current passport N'
-                            : pt.n === dsrCurve.firstNBelowHalf
-                              ? 'First N < 0.50'
-                              : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="h-[265px] w-full">
-              <ResponsiveContainer width="100%" height={265}>
-                <LineChart
-                  data={dsrCurve.points}
-                  margin={{ top: 14, right: 20, left: 16, bottom: 28 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                  <XAxis
-                    dataKey="n"
-                    type="number"
-                    domain={[1, maxTrials]}
-                    ticks={[1, 10, 25, dsrCurve.anchorN, 50, 75, 100, maxTrials]
-                      .filter((v, i, arr) => v <= maxTrials && arr.indexOf(v) === i)
-                      .sort((a, b) => a - b)}
-                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                    label={{
-                      value: 'Cumulative Trials Evaluated (N)',
-                      position: 'insideBottom',
-                      offset: -18,
-                      style: { fontSize: 10, fill: 'var(--text-2)' },
-                    }}
-                  />
-                  <YAxis
-                    domain={[0, 1]}
-                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                    tickFormatter={(v: number) => v.toFixed(1)}
-                    label={{
-                      value: 'Deflated Sharpe Ratio (prob.)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: -6,
-                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                    }}
-                  />
-                  <ReferenceLine
-                    y={0.5}
-                    stroke="var(--alert)"
-                    strokeDasharray="4 4"
-                    label={{
-                      value: '0.50 Gate',
-                      position: 'insideTopRight',
-                      fill: 'var(--alert)',
-                      fontSize: 10,
-                    }}
-                  />
-                  <ReferenceLine
-                    x={dsrCurve.anchorN}
-                    stroke="var(--warn)"
-                    strokeDasharray="3 3"
-                    label={{
-                      value: `N=${dsrCurve.anchorN}`,
-                      position: 'top',
-                      fill: 'var(--text-2)',
-                      fontSize: 10,
-                    }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--hairline-strong)',
-                      color: 'var(--text)',
-                      fontSize: 11,
-                    }}
-                    formatter={(val: number) => [val.toFixed(4), 'DSR(N)']}
-                    labelFormatter={(n) => `Cumulative trials N = ${String(n)}`}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="dsr"
-                    stroke={SERIES_PALETTE.strategy}
-                    strokeWidth={2.2}
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+          {/* Exact implied_V / kappa DSR Derivation */}
+          {dsrCurve && p && (
+            <div className="border-t border-hairline pt-4 space-y-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Exact Bailey &amp; López de Prado (2014) Anchored DSR Derivation
+              </div>
+              <EditorialNote label="Recovered non-normality parameters:">
+                Return skewness and kurtosis are not persisted on legacy passports; their combined
+                non-normality factor{' '}
+                <span className="font-mono text-text">implied_V = {dsrCurve.impliedV.toFixed(4)}</span>{' '}
+                and cross-trial scale{' '}
+                <span className="font-mono text-text">κ = {dsrCurve.kappa.toFixed(4)}</span> are
+                recovered analytically from stored PSR ({p.psr.toFixed(4)},{' '}
+                <span className="font-mono text-text">z_PSR = {dsrCurve.zPsr.toFixed(4)}</span>) and
+                stored DSR ({p.dsr.toFixed(4)} at anchor N₀ = {dsrCurve.anchorN}), reproducing{' '}
+                <span className="font-mono text-text">
+                  MinTRL = {dsrCurve.minTrl.toLocaleString()}
+                </span>{' '}
+                bars.
+              </EditorialNote>
             </div>
           )}
-        </EditorialExhibit>
 
-        {/* Right 7 cols: Resampled Equity Fan — First 252 Bars */}
-        <EditorialExhibit
-          className="lg:col-span-7"
-          title="Resampled equity fan — first 252 bars"
-          subtitle="Pointwise p5–p95 and p25–p75 quantiles beside observed 2019 equity (not a zero-edge null)."
-          actions={
-            <>
-              <ToggleTextButton active={fanTable} onClick={() => setFanTable((v) => !v)}>
-                {fanTable ? 'View as chart' : 'View as table'}
-              </ToggleTextButton>
-              <LensLink
-                lensId="ch4.mc_fan"
-                label="AMBER · T2"
-                lensOn={lensOn}
-                onInspect={onInspectLens}
-              />
-            </>
-          }
-        >
-          <div className="space-y-4">
-            {fanChartData.length === 0 ? (
-              <p className="py-10 text-center text-xs text-text-2">
-                No resampled equity fan data attached to this run.
-              </p>
-            ) : fanTable ? (
-              <div className="max-h-[265px] overflow-auto border-y border-hairline">
-                <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                  <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
-                    <tr>
-                      <th className="py-1.5 pr-2 text-left font-normal">Bar (0–251)</th>
-                      <th className="py-1.5 px-2 text-right font-normal">p5</th>
-                      <th className="py-1.5 px-2 text-right font-normal">p25</th>
-                      <th className="py-1.5 px-2 text-right font-normal">p50</th>
-                      <th className="py-1.5 px-2 text-right font-normal">p75</th>
-                      <th className="py-1.5 px-2 text-right font-normal">p95</th>
-                      <th className="py-1.5 pl-2 text-right font-normal">Observed</th>
+          {/* Raw 5x5 Sensitivity Grid Table */}
+          {grid && (
+            <div className="border-t border-hairline pt-4 space-y-2.5">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Raw 5×5 Parameter Sensitivity Table ({grid.param_names[1] ?? 'y'} ↓ \{' '}
+                {grid.param_names[0] ?? 'x'} →)
+              </div>
+              <div className="overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline-strong text-text-2">
+                      <th className="py-2 pr-3 font-normal">
+                        {grid.param_names[1] ?? 'y'} \ {grid.param_names[0] ?? 'x'}
+                      </th>
+                      {grid.x_values.map((xv, xi) => (
+                        <th key={xi} className="px-2 py-2 text-right font-normal">
+                          {formatAxisTick(xv)}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
-                    {fanTableRows.map((row) => (
-                      <tr key={row.bar}>
-                        <td className="py-1.5 pr-2 text-text">{row.bar}</td>
-                        <td className="py-1.5 px-2 text-right text-text-2">{row.p5.toFixed(4)}</td>
-                        <td className="py-1.5 px-2 text-right text-text-2">
-                          {row.p25.toFixed(4)}
-                        </td>
-                        <td className="py-1.5 px-2 text-right text-text">{row.p50.toFixed(4)}</td>
-                        <td className="py-1.5 px-2 text-right text-text-2">
-                          {row.p75.toFixed(4)}
-                        </td>
-                        <td className="py-1.5 px-2 text-right text-text-2">
-                          {row.p95.toFixed(4)}
-                        </td>
-                        <td className="py-1.5 pl-2 text-right font-medium text-text">
-                          {row.observed.toFixed(4)}
-                        </td>
+                    {grid.y_values.map((yv, yi) => (
+                      <tr key={yi}>
+                        <th scope="row" className="py-1.5 pr-3 font-medium text-text-2">
+                          {formatAxisTick(yv)}
+                        </th>
+                        {grid.x_values.map((_, xi) => {
+                          const sr = grid.sharpe_matrix[yi]?.[xi] ?? null;
+                          const tr = grid.trade_count_matrix[yi]?.[xi] ?? null;
+                          const ret = grid.total_return_matrix?.[yi]?.[xi] ?? null;
+                          const dd = grid.max_drawdown_matrix?.[yi]?.[xi] ?? null;
+                          return (
+                            <td key={xi} className="px-2 py-1.5 text-right text-text">
+                              <div>{sr != null && Number.isFinite(sr) ? sr.toFixed(3) : '—'}</div>
+                              <div className="text-[9.5px] text-text-3">
+                                n={tr ?? '—'}
+                                {ret != null && Number.isFinite(ret)
+                                  ? ` · ${ret.toFixed(1)}%`
+                                  : ''}
+                                {dd != null && Number.isFinite(dd)
+                                  ? ` · DD ${dd.toFixed(1)}%`
+                                  : ''}
+                              </div>
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-            ) : (
-              <>
-                {/* Quiet flat visual legend */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 font-mono text-[11px] text-text-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-2.5 w-3.5"
-                      style={{ backgroundColor: SERIES_PALETTE.strategy, opacity: 0.18 }}
-                      aria-hidden="true"
-                    />
-                    p5–p95 pointwise
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-2.5 w-3.5"
-                      style={{ backgroundColor: SERIES_PALETTE.strategy, opacity: 0.34 }}
-                      aria-hidden="true"
-                    />
-                    p25–p75 IQR
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <svg
-                      width="16"
-                      height="4"
-                      viewBox="0 0 16 4"
-                      aria-hidden="true"
-                      className="text-text-2"
-                    >
-                      <line
-                        x1="0"
-                        y1="2"
-                        x2="16"
-                        y2="2"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeDasharray="3 2"
-                      />
-                    </svg>
-                    p50 median
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-0.5 w-4"
-                      style={{ backgroundColor: SERIES_PALETTE.strategy }}
-                      aria-hidden="true"
-                    />
-                    Observed equity
-                  </span>
-                </div>
+            </div>
+          )}
+        </div>
+      </AppendixDrawer>
+    </div>
+  );
+}
 
-                <div className="h-[245px] w-full">
-                  <ResponsiveContainer width="100%" height={245}>
-                    <ComposedChart
-                      data={fanChartData}
-                      margin={{ top: 10, right: 18, left: 20, bottom: 26 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                      <XAxis
-                        dataKey="bar"
-                        type="number"
-                        domain={[0, Math.max(251, fanChartData.length - 1)]}
-                        ticks={[0, 50, 100, 150, 200, 251]}
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        label={{
-                          value: 'Trading bar (0–251)',
-                          position: 'insideBottom',
-                          offset: -16,
-                          style: { fontSize: 10, fill: 'var(--text-2)' },
-                        }}
-                      />
-                      <YAxis
-                        domain={fanDomain}
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        tickFormatter={(v: number) => v.toFixed(3)}
-                        label={{
-                          value: 'Equity (start = 1.0)',
-                          angle: -90,
-                          position: 'insideLeft',
-                          offset: -10,
-                          style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                        }}
-                      />
-                      <ReferenceLine y={1.0} stroke="var(--text-2)" strokeDasharray="2 2" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          color: 'var(--text)',
-                          fontSize: 11,
-                        }}
-                        formatter={(val: number | [number, number], name: string) => {
-                          if (Array.isArray(val)) {
-                            const label = name === 'band90' ? 'p5–p95' : 'p25–p75';
-                            return [`[${val[0].toFixed(4)}, ${val[1].toFixed(4)}]`, label];
-                          }
-                          const label = name === 'p50' ? 'p50 median' : 'Observed';
-                          return [val.toFixed(4), label];
-                        }}
-                        labelFormatter={(bar) => `Trading bar ${String(bar)}`}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="band90"
-                        stroke="none"
-                        fill={SERIES_PALETTE.strategy}
-                        fillOpacity={0.14}
-                        isAnimationActive={false}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="band50"
-                        stroke="none"
-                        fill={SERIES_PALETTE.strategy}
-                        fillOpacity={0.28}
-                        isAnimationActive={false}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="p50"
-                        stroke="var(--text-2)"
-                        strokeWidth={1.5}
-                        strokeDasharray="4 3"
-                        dot={false}
-                        isAnimationActive={false}
-                      />
-                      <Line
-                        type="monotone"
-                        dataKey="observed"
-                        stroke={SERIES_PALETTE.strategy}
-                        strokeWidth={2.2}
-                        dot={false}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                </div>
-              </>
-            )}
+function BootstrapScaleBar({
+  observedSharpe,
+  ciLower,
+  ciUpper,
+}: {
+  observedSharpe: number;
+  ciLower: number;
+  ciUpper: number;
+}) {
+  const midpoint = (ciLower + ciUpper) / 2;
+  const width = ciUpper - ciLower;
+  const gap = observedSharpe - midpoint;
+  const crossesZero = ciLower <= 0;
 
-            <EditorialNote label="Scope caveat:" tone="warn">
-              n = {bundle.mcFan.length} trading bars (2019 only — first {bundle.mcFan.length} of{' '}
-              {p?.actual_trl_observations.toLocaleString() ?? '1,686'} bars). Bands are pointwise
-              quantiles from a resample of the strategy&apos;s own returns rather than a zero-edge
-              null distribution; no skill claim is made from this fan.
-            </EditorialNote>
+  const domLo = Math.min(-0.6, ciLower - 0.25, observedSharpe - 0.25);
+  const domHi = Math.max(1.2, ciUpper + 0.25, observedSharpe + 0.25);
+  const span = Math.max(0.5, domHi - domLo);
+
+  const w = 400;
+  const h = 88;
+  const padL = 22;
+  const padR = 22;
+  const innerW = w - padL - padR;
+  const toX = (v: number) => padL + ((v - domLo) / span) * innerW;
+
+  const zeroX = toX(0);
+  const loX = toX(ciLower);
+  const hiX = toX(ciUpper);
+  const midX = toX(midpoint);
+  const obsX = toX(observedSharpe);
+
+  return (
+    <div className="space-y-4">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-[88px] block overflow-visible"
+        role="img"
+        aria-label={`Block-bootstrap 95% Sharpe confidence interval from ${ciLower.toFixed(2)} to ${ciUpper.toFixed(2)}`}
+      >
+        {/* Horizontal axis track */}
+        <line
+          x1={padL}
+          x2={w - padR}
+          y1={46}
+          y2={46}
+          stroke="var(--hairline-strong)"
+          strokeWidth={1.25}
+        />
+
+        {/* Zero vertical reference line */}
+        <line
+          x1={zeroX}
+          x2={zeroX}
+          y1={16}
+          y2={68}
+          stroke="var(--alert)"
+          strokeDasharray="3 3"
+          strokeWidth={1.2}
+        />
+        <text
+          x={zeroX}
+          y={82}
+          textAnchor="middle"
+          fontSize="9.5"
+          fill="var(--alert)"
+          fontFamily="var(--f-mono)"
+        >
+          0.00
+        </text>
+
+        {/* 95% CI horizontal bar */}
+        <rect
+          x={Math.min(loX, hiX)}
+          y={38}
+          width={Math.max(4, Math.abs(hiX - loX))}
+          height={16}
+          fill={SERIES_PALETTE.strategy}
+          fillOpacity={0.22}
+          stroke={SERIES_PALETTE.strategy}
+          strokeWidth={1.5}
+        />
+
+        {/* Lower & Upper end labels */}
+        <text
+          x={loX}
+          y={31}
+          textAnchor="middle"
+          fontSize="9.5"
+          fill="var(--text-2)"
+          fontFamily="var(--f-mono)"
+        >
+          {ciLower.toFixed(2)}
+        </text>
+        <text
+          x={hiX}
+          y={31}
+          textAnchor="middle"
+          fontSize="9.5"
+          fill="var(--text-2)"
+          fontFamily="var(--f-mono)"
+        >
+          {ciUpper.toFixed(2)}
+        </text>
+
+        {/* Bootstrap Midpoint vertical tick */}
+        <line
+          x1={midX}
+          x2={midX}
+          y1={36}
+          y2={56}
+          stroke="var(--text-2)"
+          strokeWidth={1.6}
+          strokeDasharray="2 2"
+        />
+
+        {/* Observed CPCV Mean distinct square marker */}
+        <rect
+          x={obsX - 4}
+          y={42}
+          width={8}
+          height={8}
+          fill="var(--text)"
+        />
+        <text
+          x={obsX}
+          y={14}
+          textAnchor="middle"
+          fontSize="9.5"
+          fontWeight="600"
+          fill="var(--text)"
+          fontFamily="var(--f-mono)"
+        >
+          Obs {observedSharpe.toFixed(2)}
+        </text>
+      </svg>
+
+      {/* 4-column readout strip */}
+      <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Observed CPCV</div>
+          <div className="text-text font-medium mt-0.5">{observedSharpe.toFixed(3)}</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Boot Midpoint</div>
+          <div className="text-text font-medium mt-0.5">{midpoint.toFixed(3)}</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Obs − Mid Gap</div>
+          <div className="text-text-2 mt-0.5">
+            {gap >= 0 ? '+' : ''}
+            {gap.toFixed(3)}
           </div>
-        </EditorialExhibit>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">95% CI Width</div>
+          <div className="flex items-baseline justify-between gap-2 mt-0.5">
+            <span className="text-text">{width.toFixed(2)}</span>
+            <StatusWord tone={crossesZero ? 'bad' : 'good'}>
+              {crossesZero ? 'Crosses 0' : '> 0'}
+            </StatusWord>
+          </div>
+        </div>
       </div>
 
-      {/* Bottom Row: CPCV Split Sharpe Histogram */}
-      <EditorialExhibit
-        title={`CPCV split Sharpe distribution across ${cpcvSplits.length} overlapping splits`}
-        subtitle="Bin width 0.25 anchored at 0.00, with individual split rug marks and mean line."
-        actions={
-          <>
-            <ToggleTextButton active={histTable} onClick={() => setHistTable((v) => !v)}>
-              {histTable ? 'View as chart' : 'View as table'}
-            </ToggleTextButton>
-            <LensLink
-              lensId="ch4.cpcv_hist"
-              label="YELLOW · T1"
-              lensOn={lensOn}
-              onInspect={onInspectLens}
-            />
-          </>
-        }
-        footnote={
-          <>
-            n = {cpcvSplits.length} splits — 15 overlapping splits, not independent (C(
-            {p?.cpcv_n_splits ?? 6},{p?.cpcv_k_groups ?? 2}) = {p?.cpcv_n_paths ?? 15} splits ={' '}
-            {fullCpcvPaths} full paths). Never divide split std ({fmtNum(p?.sharpe_std, 3)}) by √15
-            as a standard error; interval not available from overlapping splits alone. Zeros in{' '}
-            <span className="font-mono text-text">n_trades_per_cpcv_path</span> are a first-split
-            deduplication artifact.
-          </>
-        }
-      >
-        {cpcvSplits.length === 0 ? (
-          <p className="py-8 text-center text-xs text-text-2">
-            No CPCV split Sharpe distribution persisted for this passport.
-          </p>
-        ) : histTable ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="overflow-x-auto border-y border-hairline">
-              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                <thead className="border-b border-hairline-strong text-text-2">
-                  <tr>
-                    <th className="py-2 pr-3 text-left font-normal">Sharpe Bin (width 0.25)</th>
-                    <th className="py-2 pl-3 text-right font-normal">Splits</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {cpcvBins.map((b) => (
-                    <tr key={b.label}>
-                      <td className="py-1.5 pr-3 text-text">{b.label}</td>
-                      <td className="py-1.5 pl-3 text-right text-text-2">{b.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="max-h-[240px] overflow-auto border-y border-hairline">
-              <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
-                <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
-                  <tr>
-                    <th className="py-2 pr-3 text-left font-normal">Split #</th>
-                    <th className="py-2 px-3 text-right font-normal">Split Sharpe</th>
-                    <th className="py-2 pl-3 text-right font-normal">Deduped Trades</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline">
-                  {cpcvSplits.map((sr, i) => (
-                    <tr key={i}>
-                      <td className="py-1.5 pr-3 text-text-2">Split {i}</td>
-                      <td
-                        className={`py-1.5 px-3 text-right font-medium ${
-                          sr >= 0 ? 'text-mint' : 'text-alert'
-                        }`}
-                      >
-                        {sr.toFixed(3)}
-                      </td>
-                      <td className="py-1.5 pl-3 text-right text-text-2">
-                        {p?.n_trades_per_cpcv_path?.[i] ?? '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="h-[220px] w-full">
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart
-                  data={cpcvBins}
-                  margin={{ top: 12, right: 20, left: 16, bottom: 26 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                    label={{
-                      value: 'CPCV Split Annualized Sharpe (bin width = 0.25)',
-                      position: 'insideBottom',
-                      offset: -16,
-                      style: { fontSize: 10, fill: 'var(--text-2)' },
-                    }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                    label={{
-                      value: 'Splits (count)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      offset: -4,
-                      style: { fontSize: 10, fill: 'var(--text-2)', textAnchor: 'middle' },
-                    }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--hairline-strong)',
-                      color: 'var(--text)',
-                      fontSize: 11,
-                    }}
-                    formatter={(val: number) => [`${val} split(s)`, 'Count']}
-                  />
-                  <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]}>
-                    {cpcvBins.map((b) => (
-                      <Cell
-                        key={b.label}
-                        fill={b.isNonNegative ? SERIES_PALETTE.strategy : 'var(--alert)'}
-                        fillOpacity={0.85}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+      <p className="text-[11px] text-text-2 leading-relaxed">
+        Computed over aligned daily returns — reported separately because its midpoint (
+        {midpoint.toFixed(2)}) is not centered on Mean CPCV Sharpe ({observedSharpe.toFixed(2)}).
+      </p>
+    </div>
+  );
+}
 
-            {/* Continuous Rug Plot & Exact Mean Line — frameless hairline divider */}
-            <div className="border-t border-hairline pt-3 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-2 tabular-nums">
-                <span>Individual split rug ({cpcvSplits.length} splits)</span>
-                <span className="text-text font-medium">
-                  Mean = {fmtNum(p?.sharpe_mean, 3)} · Std = {fmtNum(p?.sharpe_std, 3)}
-                </span>
-              </div>
-              <svg
-                viewBox="0 0 600 42"
-                className="w-full h-10 overflow-visible"
-                role="img"
-                aria-label={`Rug plot of ${cpcvSplits.length} CPCV split Sharpes with mean ${fmtNum(p?.sharpe_mean, 3)}`}
-              >
-                <line
-                  x1={20}
-                  y1={24}
-                  x2={580}
-                  y2={24}
-                  stroke="var(--hairline-strong)"
-                  strokeWidth={1.5}
-                />
-                {(() => {
-                  const span = Math.max(0.25, rugBounds.max - rugBounds.min);
-                  const toX = (v: number) => 20 + ((v - rugBounds.min) / span) * 560;
-                  const zeroX = toX(0);
-                  const meanX = p ? toX(p.sharpe_mean) : null;
-                  return (
-                    <>
-                      {rugBounds.min <= 0 && rugBounds.max >= 0 && (
-                        <g>
-                          <line
-                            x1={zeroX}
-                            y1={10}
-                            x2={zeroX}
-                            y2={34}
-                            stroke="var(--text-2)"
-                            strokeDasharray="2 2"
-                            strokeWidth={1}
-                          />
-                          <text
-                            x={zeroX}
-                            y={40}
-                            textAnchor="middle"
-                            fontSize="9"
-                            fill="var(--text-2)"
-                            fontFamily="var(--f-mono)"
-                          >
-                            0.00
-                          </text>
-                        </g>
-                      )}
-                      {cpcvSplits.map((sr, i) => {
-                        const x = toX(sr);
-                        return (
-                          <line
-                            key={i}
-                            x1={x}
-                            y1={15}
-                            x2={x}
-                            y2={31}
-                            stroke={sr >= 0 ? SERIES_PALETTE.strategy : 'var(--alert)'}
-                            strokeWidth={2}
-                          >
-                            <title>{`Split ${i}: Sharpe ${sr.toFixed(3)}`}</title>
-                          </line>
-                        );
-                      })}
-                      {meanX != null && p && (
-                        <g>
-                          <line
-                            x1={meanX}
-                            y1={4}
-                            x2={meanX}
-                            y2={34}
-                            stroke="var(--text)"
-                            strokeWidth={2}
-                          />
-                          <text
-                            x={meanX}
-                            y={9}
-                            textAnchor="middle"
-                            fontSize="9"
-                            fontWeight="600"
-                            fill="var(--text)"
-                            fontFamily="var(--f-mono)"
-                          >
-                            Mean {p.sharpe_mean.toFixed(2)}
-                          </text>
-                        </g>
-                      )}
-                    </>
-                  );
-                })()}
-              </svg>
-            </div>
-          </div>
-        )}
-      </EditorialExhibit>
+function NormalQQSvg({ result }: { result: NormalQQResult }) {
+  // Downsample symmetrically if > 240 points for crisp SVG performance while preserving extreme tails
+  const pts = useMemo(() => {
+    const all = result.points;
+    if (all.length <= 240) return all;
+    const out: typeof all = [];
+    const tailKeep = 20;
+    for (let i = 0; i < tailKeep; i++) out.push(all[i]);
+    const midCount = all.length - 2 * tailKeep;
+    const step = midCount / 180;
+    for (let k = 0; k < 180; k++) {
+      out.push(all[tailKeep + Math.floor(k * step)]);
+    }
+    for (let i = all.length - tailKeep; i < all.length; i++) out.push(all[i]);
+    return out;
+  }, [result.points]);
+
+  if (pts.length < 2) {
+    return (
+      <p className="py-10 text-center text-xs text-text-2">
+        Insufficient observations to render a Normal Q-Q plot.
+      </p>
+    );
+  }
+
+  const xs = pts.map((p) => p.theoretical);
+  const ys = pts.map((p) => p.sampleStandardized);
+  const minX = Math.min(-3, ...xs);
+  const maxX = Math.max(3, ...xs);
+  const minY = Math.min(-3, ...ys);
+  const maxY = Math.max(3, ...ys);
+  const padX = (maxX - minX) * 0.06;
+  const padY = (maxY - minY) * 0.08;
+  const xLo = minX - padX;
+  const xHi = maxX + padX;
+  const yLo = minY - padY;
+  const yHi = maxY + padY;
+
+  const w = 440;
+  const h = 245;
+  const pL = 42;
+  const pR = 16;
+  const pT = 14;
+  const pB = 30;
+  const iW = w - pL - pR;
+  const iH = h - pT - pB;
+
+  const toX = (v: number) => pL + ((v - xLo) / (xHi - xLo)) * iW;
+  const toY = (v: number) => pT + ((yHi - v) / (yHi - yLo)) * iH;
+
+  // Clip 45-degree normal reference line y = x to box
+  const refStart = Math.max(xLo, yLo);
+  const refEnd = Math.min(xHi, yHi);
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-full h-[245px] block"
+      role="img"
+      aria-label={`Normal Q-Q plot across ${result.n} observations with R squared ${result.rSquared?.toFixed(3) ?? 'unavailable'}`}
+    >
+      {/* Box border */}
+      <rect
+        x={pL}
+        y={pT}
+        width={iW}
+        height={iH}
+        fill="none"
+        stroke="var(--hairline-strong)"
+        strokeWidth={0.8}
+      />
+
+      {/* Zero axes */}
+      <line
+        x1={toX(0)}
+        x2={toX(0)}
+        y1={pT}
+        y2={pT + iH}
+        stroke="var(--hairline)"
+        strokeDasharray="2 3"
+      />
+      <line
+        x1={pL}
+        x2={pL + iW}
+        y1={toY(0)}
+        y2={toY(0)}
+        stroke="var(--hairline)"
+        strokeDasharray="2 3"
+      />
+
+      {/* 45-degree Normal reference line */}
+      {refEnd > refStart && (
+        <line
+          x1={toX(refStart)}
+          y1={toY(refStart)}
+          x2={toX(refEnd)}
+          y2={toY(refEnd)}
+          stroke="var(--alert)"
+          strokeDasharray="4 3"
+          strokeWidth={1.3}
+        />
+      )}
+
+      {/* Empirical Q-Q dots */}
+      {pts.map((pt, i) => (
+        <circle
+          key={i}
+          cx={toX(pt.theoretical)}
+          cy={toY(pt.sampleStandardized)}
+          r={2}
+          fill={SERIES_PALETTE.strategy}
+          fillOpacity={0.72}
+        />
+      ))}
+
+      {/* Axis ticks & labels */}
+      <text
+        x={pL}
+        y={h - 14}
+        textAnchor="start"
+        fontSize="9"
+        fill="var(--text-3)"
+        fontFamily="var(--f-mono)"
+      >
+        {xLo.toFixed(1)}σ
+      </text>
+      <text
+        x={pL + iW / 2}
+        y={h - 4}
+        textAnchor="middle"
+        fontSize="9.5"
+        fill="var(--text-2)"
+        fontFamily="var(--f-mono)"
+      >
+        Theoretical Normal Quantile (z)
+      </text>
+      <text
+        x={pL + iW}
+        y={h - 14}
+        textAnchor="end"
+        fontSize="9"
+        fill="var(--text-3)"
+        fontFamily="var(--f-mono)"
+      >
+        +{xHi.toFixed(1)}σ
+      </text>
+
+      <text
+        x={pL - 6}
+        y={pT + 6}
+        textAnchor="end"
+        fontSize="9"
+        fill="var(--text-3)"
+        fontFamily="var(--f-mono)"
+      >
+        +{yHi.toFixed(1)}
+      </text>
+      <text
+        x={pL - 6}
+        y={toY(0) + 3}
+        textAnchor="end"
+        fontSize="9"
+        fill="var(--text-3)"
+        fontFamily="var(--f-mono)"
+      >
+        0
+      </text>
+      <text
+        x={pL - 6}
+        y={pT + iH}
+        textAnchor="end"
+        fontSize="9"
+        fill="var(--text-3)"
+        fontFamily="var(--f-mono)"
+      >
+        {yLo.toFixed(1)}
+      </text>
+    </svg>
+  );
+}
+
+function TailCell({
+  label,
+  termKey,
+  value,
+  sub,
+  tone = 'neutral',
+}: {
+  label: string;
+  termKey?: string;
+  value: string;
+  sub: string;
+  tone?: 'neutral' | 'good' | 'warn' | 'bad';
+}) {
+  const color =
+    tone === 'good'
+      ? 'text-mint'
+      : tone === 'warn'
+        ? 'text-warn'
+        : tone === 'bad'
+          ? 'text-alert'
+          : 'text-text';
+  return (
+    <div className="bg-surface p-3.5 space-y-1 min-w-0">
+      <div className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">
+        <span className="truncate">{label}</span>
+        {termKey && <GlossaryTerm termKey={termKey} iconOnly liveValue={value} />}
+      </div>
+      <div className={`font-mono text-lg font-medium tabular-nums leading-tight ${color}`}>
+        {value}
+      </div>
+      <div className="font-mono text-[10.5px] text-text-2 truncate">{sub}</div>
     </div>
   );
 }

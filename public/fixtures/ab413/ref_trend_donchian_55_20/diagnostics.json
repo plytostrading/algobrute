@@ -1,5 +1,5 @@
 {
-  "job_id": "60f915bf-5816-42a7-9669-c69e8ccddcd6",
+  "job_id": "b753c346-92ba-4e17-af82-56268db1cbc3",
   "status": "complete",
   "strategy_id": "ref_trend_donchian_55_20",
   "strategy_name": "Reference Trend Donchian 55/20 (Long-Only)",
@@ -7,19 +7,34 @@
   "profile": "standard",
   "progress_phase": null,
   "diagnostics_ref": null,
-  "generated_at": "2026-12-25T23:47:13.146912Z",
+  "generated_at": "2026-12-26T08:28:49.944778Z",
   "stage_timings_seconds": {
-    "total": 203.93
+    "total": 173.537
   },
   "stage_cpu_seconds": {},
   "output_summary": {
-    "trades": 103,
-    "non_null_exit_reasons": 103,
-    "setup_attributions": 681,
+    "trades": 34,
+    "non_null_exit_reasons": 34,
+    "distinct_exit_reasons": [
+      "HoldingHorizon",
+      "SignalExit",
+      "StopLoss",
+      "TakeProfit"
+    ],
+    "mfe_non_null": 34,
+    "mae_non_null": 34,
+    "pnl_path_non_null": 34,
+    "hier_context_non_null": 34,
+    "setup_attributions": 59,
+    "setup_attribution_state_counts": {
+      "TriggeredFilled": 59
+    },
     "daily_returns_rows": 1686,
     "sensitivity_grid_2d": true,
-    "cost_pct_per_trade": 0.060887,
-    "artifact_manifest_sha256": "d53c10c82a8ee4d6f7fba66d2b700c56653fce45f565a2a6e454a77c68905725"
+    "warped_stress_branches": 24,
+    "breakeven_slippage_bps": 100.0,
+    "cost_pct_per_trade": 0.056657,
+    "artifact_manifest_sha256": "1a51ea53a34bf422acecc953db6b1d253cc0eaf46da15c80442c328c5ed0ae5c"
   },
   "weak_signal": null,
   "findings": []

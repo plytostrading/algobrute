@@ -92,7 +92,7 @@ describe('EquityReportShell (Wave 2 — Chapters 3–8, AB-417..AB-422)', () => 
     vi.unstubAllGlobals();
   });
 
-  it('navigates Chapters 3-5 with Donchian flat-axis guard, 12-cell shadow matrix, and setup dedupe', async () => {
+  it('navigates Chapters 3-5 with Donchian 3D surface default, 12-cell shadow matrix, multi-reason exits, and setup dedupe', async () => {
     const user = userEvent.setup();
     renderShell('ref_trend_donchian_55_20');
     await screen.findByRole('heading', {
@@ -104,26 +104,44 @@ describe('EquityReportShell (Wave 2 — Chapters 3–8, AB-417..AB-422)', () => 
     expect(await screen.findByTestId('chapter-3-weather')).toBeInTheDocument();
     expect(screen.getAllByText(/v2\.5 Shadow, not used by live bots/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Raw p01 hazard score, uncalibrated/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Not captured in AB-413/i)).toBeInTheDocument();
+    expect(screen.getByText(/Uncalibrated v2\.5 hazard reading/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/bear\.normal/i).length).toBeGreaterThan(0);
 
-    // Ch. 4 · The Proof — inert exit_band_atr defaults to 2D slice with 3D toggle
+    // Ch. 4 · The Proof — Donchian Tier 1 has NO inert axis so 3D surface renders by default
     await user.click(screen.getByRole('button', { name: /4 · Proof/i }));
     expect(await screen.findByTestId('chapter-4-proof')).toBeInTheDocument();
     expect(screen.getAllByText(/exit_band_atr/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Bailey & López de Prado 2014/i)).toBeInTheDocument();
     expect(screen.getByText(/Resampled equity fan/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Not evaluated/i).length).toBeGreaterThanOrEqual(2);
+    expect(await screen.findByTestId('surface-3d-canvas')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Show 2D Slice/i })).toBeInTheDocument();
+
+    // Ch. 5 · The Trade — waterfall, deduplicated funnel, multi-reason exits, what-if
+    await user.click(screen.getByRole('button', { name: /5 · Trade/i }));
+    expect(await screen.findByTestId('chapter-5-trade')).toBeInTheDocument();
+    expect(screen.getAllByText(/HoldingHorizon/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/StopLoss/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/SignalExit/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/TakeProfit/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Linear Ex-Post Preview/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/59 of 59/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$8,993\.52/).length).toBeGreaterThan(0);
+  });
+
+  it('loads Dual SMA 50/200 and enforces the Ch. 4 flat-axis guard on inert exit_spread_pct', async () => {
+    const user = userEvent.setup();
+    renderShell('ref_mom_dual_sma_50_200');
+    await screen.findByRole('heading', {
+      name: 'Reference Momentum Dual SMA 50/200 (Long-Only)',
+    });
+
+    await user.click(screen.getByRole('button', { name: /4 · Proof/i }));
+    expect(await screen.findByTestId('chapter-4-proof')).toBeInTheDocument();
+    expect(screen.getAllByText(/exit_spread_pct/i).length).toBeGreaterThan(0);
     const toggle3d = screen.getByRole('button', { name: /Show 3D Surface/i });
     await user.click(toggle3d);
     expect(await screen.findByTestId('surface-3d-canvas')).toBeInTheDocument();
-
-    // Ch. 5 · The Trade — waterfall, deduplicated funnel, single exit reason, what-if
-    await user.click(screen.getByRole('button', { name: /5 · Trade/i }));
-    expect(await screen.findByTestId('chapter-5-trade')).toBeInTheDocument();
-    expect(screen.getByText(/HoldingHorizon/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Linear Ex-Post Preview/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/500/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\$1,205\.73/).length).toBeGreaterThan(0);
   });
 
   it('renders Connors 3D surface by default, interactive Ch. 6 scaling, Ch. 7 cockpit, and Ch. 8 peer handoff & exports', async () => {

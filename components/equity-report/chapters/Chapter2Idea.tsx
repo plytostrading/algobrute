@@ -2,28 +2,34 @@
 
 import { useMemo } from 'react';
 import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ReferenceLine,
-} from 'recharts';
-import {
-  ChapterLead,
+  AppendixDrawer,
+  ChapterMasthead,
   EditorialExhibit,
   EditorialNote,
+  GlossaryTerm,
   LensLink,
+  LiveNum,
   StatusWord,
+  useEquityReportScenario,
 } from '@/components/equity-report/EditorialPrimitives';
+import {
+  closedTradesByExit,
+  computeExitReasons,
+  REGIME_PALETTE,
+  SERIES_PALETTE,
+  type RegimeId,
+} from '@/lib/equityReportAnalytics';
 import {
   fmtPct,
   fmtUsd,
-  renderChapter2Narrative,
   selectMedianTrade,
 } from '@/lib/speed1Prose';
-import type { EquityReportBundle, ReportViewMode } from '@/types/equityReport';
+import type {
+  EquityReportBundle,
+  EquityTradeRecord,
+  ReportViewMode,
+  StrategyPassportSnapshot,
+} from '@/types/equityReport';
 
 interface Chapter2IdeaProps {
   bundle: EquityReportBundle;
@@ -32,15 +38,148 @@ interface Chapter2IdeaProps {
   onInspectLens: (lensId: string) => void;
 }
 
+interface StrategyBlueprintCopy {
+  headline: string;
+  economicBet: string;
+  entryPlain: string;
+  exitPlain: string;
+  invalidation: string;
+}
+
+const PARAM_PLAIN_LABELS: Record<string, string> = {
+  entry_band_atr: 'Breakout buffer above channel high (ATR multiple)',
+  exit_band_atr: 'Trailing exit band buffer (ATR multiple)',
+  rsi_entry_threshold: '2-day RSI oversold entry cutoff',
+  trend_buffer_pct: 'Distance required above long-term trend average (%)',
+  fast_period: 'Short moving-average lookback (sessions)',
+  slow_period: 'Long moving-average lookback (sessions)',
+};
+
+function describeStrategyBlueprint(
+  bundle: EquityReportBundle,
+  p: StrategyPassportSnapshot | null,
+  dominantExit: string | null,
+  medianHold: number | null,
+): StrategyBlueprintCopy {
+  const id = (p?.strategy_id ?? bundle.summary.strategy_id).toLowerCase();
+  const cls = (p?.strategy_class ?? '').toLowerCase();
+  const ticker = p?.ticker ?? bundle.summary.ticker;
+  const params = p?.strategy_parameters ?? {};
+  const holdText =
+    medianHold != null ? `${medianHold} trading ${medianHold === 1 ? 'session' : 'sessions'}` : 'a short fixed window';
+
+  if (id.includes('donchian') || cls.includes('donchian')) {
+    const entryAtr = params.entry_band_atr != null ? String(params.entry_band_atr) : '0.25';
+    return {
+      headline: `Long-only breakout trend following on ${ticker}, buying fresh highs to capture persistent momentum`,
+      economicBet: `Trend-following breakouts bet that when ${ticker} pushes past its recent multi-week price ceiling, institutional flows and slow-moving news digestion carry price further in the same direction rather than snapping straight back.`,
+      entryPlain: `Opens a long position when ${ticker} breaks above its 55-session upper Donchian channel plus a ${entryAtr}× ATR confirmation buffer.`,
+      exitPlain:
+        dominantExit === 'HoldingHorizon'
+          ? `Closes positions via a fixed holding-horizon rule (median ${holdText}); the configured exit band parameter did not bind before horizon expiry in discovery.`
+          : `Exits when price retreats through the lower 20-session channel or reaches the holding-horizon cap (median ${holdText}).`,
+      invalidation: `This thesis breaks in choppy, range-bound markets where breakouts repeatedly stall and reverse before covering transaction friction, or if volatility spikes compress the reward-to-cost ratio below break-even.`,
+    };
+  }
+
+  if (id.includes('connors') || id.includes('rsi') || cls.includes('meanreversion')) {
+    const rsiCut = params.rsi_entry_threshold != null ? String(params.rsi_entry_threshold) : '15';
+    const trendBuf = params.trend_buffer_pct != null ? String(params.trend_buffer_pct) : '2.0';
+    return {
+      headline: `Short-horizon mean reversion on ${ticker}, buying sharp oversold dips inside an intact uptrend`,
+      economicBet: `Short-term mean reversion bets that sudden two-day selloffs in an otherwise healthy uptrend on ${ticker} reflect temporary liquidity panic rather than permanent value loss, creating quick snap-back rallies.`,
+      entryPlain: `Buys ${ticker} when 2-period RSI drops below ${rsiCut} while price remains at least ${trendBuf}% above its long-term trend filter.`,
+      exitPlain:
+        dominantExit === 'HoldingHorizon'
+          ? `Exits once the short-term rebound plays out or hits the fixed holding horizon (median ${holdText}).`
+          : `Closes on short-term overbought recovery or holding-horizon cap (median ${holdText}).`,
+      invalidation: `This thesis breaks during structural bear transitions or earnings regime breaks where oversold dips keep falling instead of bouncing — catching falling knives while volatility jumps.`,
+    };
+  }
+
+  if (id.includes('sma') || id.includes('mom')) {
+    return {
+      headline: `Long-horizon moving-average momentum on ${ticker}, staying invested only while intermediate trend leads`,
+      economicBet: `Dual moving-average momentum bets that major directional cycles on ${ticker} persist over quarters, allowing the portfolio to participate in sustained expansions while stepping into cash during prolonged bear markets.`,
+      entryPlain: `Enters long when the faster moving average crosses above the slower structural average.`,
+      exitPlain: `Exits to cash when the faster trend rolls back underneath the slower average (median hold ${holdText}).`,
+      invalidation: `This thesis breaks during extended sideways markets or V-shaped selloffs where lagging crossovers enter late and step aside only after a sharp drawdown has already occurred.`,
+    };
+  }
+
+  return {
+    headline: `${bundle.summary.strategy_name ?? p?.strategy_class ?? bundle.summary.strategy_id} — systematic single-name equity strategy on ${ticker}`,
+    economicBet: `This systematic rule set trades ${ticker} strictly from historical price and regime signals without discretionary overrides, aiming for positive net expectancy after Tier 0–2 execution friction.`,
+    entryPlain: `Triggered deterministically from the frozen strategy parameters recorded in the passport.`,
+    exitPlain: `Closed automatically on rule exit or holding horizon (median ${holdText}; primary observed reason: ${dominantExit ?? 'unspecified'}).`,
+    invalidation: `Invalidated if realized win rate or payoff ratio degrades below round-trip transaction costs, or if market microstructure shifts away from discovery conditions.`,
+  };
+}
+
+function regimeLabel(
+  regime: number | null | undefined,
+  stress: string | null | undefined,
+): string {
+  if (stress && stress.trim().length > 0) {
+    return stress.toUpperCase();
+  }
+  if (regime === 0 || regime === 1 || regime === 2 || regime === 3) {
+    return REGIME_PALETTE[regime as RegimeId].name;
+  }
+  return 'Unspecified';
+}
+
+function priceToReturnPct(
+  targetPrice: number | null | undefined,
+  entryPrice: number,
+  side: string,
+): number | null {
+  if (
+    targetPrice == null ||
+    !Number.isFinite(targetPrice) ||
+    !Number.isFinite(entryPrice) ||
+    entryPrice <= 0
+  ) {
+    return null;
+  }
+  const raw = ((targetPrice - entryPrice) / entryPrice) * 100;
+  return side.toLowerCase() === 'short' ? -raw : raw;
+}
+
 export function Chapter2Idea({
   bundle,
   viewMode,
   lensOn,
   onInspectLens,
 }: Chapter2IdeaProps) {
-  const narrative = useMemo(() => renderChapter2Narrative(bundle), [bundle]);
-  const medianTrade = useMemo(() => selectMedianTrade(bundle.trades), [bundle.trades]);
+  const { scenario } = useEquityReportScenario();
+  const isEvidence = viewMode === 'evidence';
+  const capitalScale = scenario.capitalUsd / 100_000;
+
   const p = bundle.passport;
+  const closedTrades = useMemo(() => closedTradesByExit(bundle.trades), [bundle.trades]);
+  const medianTrade = useMemo(() => selectMedianTrade(bundle.trades), [bundle.trades]);
+  const exitReasons = useMemo(() => computeExitReasons(bundle.trades), [bundle.trades]);
+
+  const holdStats = useMemo(() => {
+    const bars = closedTrades
+      .map((t) => t.holding_bars)
+      .filter((v): v is number => v != null && Number.isFinite(v))
+      .sort((a, b) => a - b);
+    if (bars.length === 0) return { median: null, avg: null, min: null, max: null };
+    const mid = Math.floor(bars.length / 2);
+    const median =
+      bars.length % 2 === 1 ? bars[mid] : Math.round((bars[mid - 1] + bars[mid]) / 2);
+    const avg = bars.reduce((a, b) => a + b, 0) / bars.length;
+    return { median, avg, min: bars[0], max: bars[bars.length - 1] };
+  }, [closedTrades]);
+
+  const dominantExit = exitReasons[0]?.reason ?? null;
+  const blueprint = useMemo(
+    () => describeStrategyBlueprint(bundle, p, dominantExit, holdStats.median),
+    [bundle, p, dominantExit, holdStats.median],
+  );
+
   const manifestSha =
     bundle.receiptStrategy?.artifact_manifest_sha256 ??
     bundle.diagnostics?.output_summary?.artifact_manifest_sha256 ??
@@ -53,31 +192,108 @@ export function Chapter2Idea({
       (medianTrade.borrow_cost_usd ?? 0)
     : 0;
 
-  const sparkPoints = useMemo(() => {
-    if (!medianTrade?.pnl_path_pct || medianTrade.pnl_path_pct.length === 0) return [];
-    return medianTrade.pnl_path_pct.map((val, idx) => ({ bar: idx, pnlPct: val }));
-  }, [medianTrade]);
+  const scaledGrossUsd =
+    medianTrade?.gross_pnl_usd != null ? medianTrade.gross_pnl_usd * capitalScale : null;
+  const scaledNetUsd =
+    medianTrade?.realized_pnl != null ? medianTrade.realized_pnl * capitalScale : null;
+  const scaledTotalCostUsd = totalCostUsd * capitalScale;
+  const costShareOfGross =
+    scaledGrossUsd != null && Math.abs(scaledGrossUsd) > 1e-6
+      ? (scaledTotalCostUsd / Math.abs(scaledGrossUsd)) * 100
+      : null;
+
+  const stopPct = medianTrade
+    ? priceToReturnPct(medianTrade.stop_price, medianTrade.entry_price, medianTrade.side)
+    : null;
+  const targetPct = medianTrade
+    ? priceToReturnPct(medianTrade.target_price, medianTrade.entry_price, medianTrade.side)
+    : null;
 
   const riskEntries = p ? Object.entries(p.risk_rules) : [];
   const paramEntries = p ? Object.entries(p.strategy_parameters) : [];
   const regimeEntries = p ? Object.entries(p.n_trades_per_regime) : [];
 
+  const ticker = p?.ticker ?? bundle.summary.ticker;
+  const scaledQty = medianTrade ? Math.round(medianTrade.quantity * capitalScale) : null;
+
   return (
     <div className="space-y-10" data-testid="chapter-2-idea">
-      {/* Editorial thesis lead */}
-      <ChapterLead
+      {/* Chapter 2 Masthead — Sable Heron */}
+      <ChapterMasthead
+        chapterId={2}
         eyebrow="Chapter 02 · The Idea — What am I betting on?"
-        headline={p?.strategy_class ?? bundle.summary.strategy_name ?? bundle.summary.strategy_id}
-        narrative={narrative}
-      />
+        headline={blueprint.headline}
+        meta={
+          p ? (
+            <span className="tabular-nums">
+              {ticker} · {p.data_start_date} → {p.data_end_date} · {p.n_trades_total} trades
+            </span>
+          ) : undefined
+        }
+        lens={{
+          id: 'ch2.strategy_dna',
+          label: 'YELLOW · T1',
+          onInspect: onInspectLens,
+          lensOn,
+        }}
+        evidenceMode={isEvidence}
+        evidenceStrip={
+          isEvidence && p ? (
+            <>
+              <span>strategy_id={p.strategy_id}</span>
+              <span>
+                cpcv={p.cpcv_n_splits}s/k={p.cpcv_k_groups}/{p.cpcv_n_paths}p
+              </span>
+              <span>cost_pct={p.backtest_cost_pct_per_trade.toFixed(4)}%</span>
+              <span>risk_rules_count={riskEntries.length}</span>
+            </>
+          ) : undefined
+        }
+      >
+        <p>{blueprint.economicBet}</p>
+        <p>
+          In practice, the rule set enters on a deterministic price signal ({blueprint.entryPlain.replace(/\.$/, '')})
+          and exits without human discretion ({blueprint.exitPlain.replace(/\.$/, '')}). Across{' '}
+          <LiveNum>{p?.cpcv_n_paths ?? 15}</LiveNum>{' '}
+          <GlossaryTerm termKey="cpcv" label="CPCV" /> out-of-sample combinations spanning{' '}
+          <LiveNum>{p?.data_start_date ?? bundle.summary.start_date}</LiveNum> through{' '}
+          <LiveNum>{p?.data_end_date ?? bundle.summary.end_date}</LiveNum>, each trade earned an
+          average net{' '}
+          <GlossaryTerm
+            termKey="expectancy"
+            label="expectancy"
+            liveValue={p ? fmtPct(p.backtest_avg_return, 2) : '—'}
+          />{' '}
+          of <LiveNum>{p ? fmtPct(p.backtest_avg_return, 2) : '—'}</LiveNum> after{' '}
+          <LiveNum>{p ? `${p.backtest_cost_pct_per_trade.toFixed(3)}%` : '—'}</LiveNum> round-trip
+          costs.
+          {riskEntries.length === 0
+            ? ' Because this is an early discovery snapshot, no automated stop-loss or live position-sizing cap is embedded yet — guardrails must be added before live deployment.'
+            : ` This passport embeds ${riskEntries.length} explicit automated risk guardrail${riskEntries.length === 1 ? '' : 's'}.`}
+        </p>
+        <p>
+          <strong className="font-medium text-text">What would invalidate this bet:</strong>{' '}
+          {blueprint.invalidation}
+        </p>
+      </ChapterMasthead>
 
-      {/* Asymmetric hairline 2-column layout: Strategy DNA + Worked Median Trade */}
+      {/* Bridging prose before Strategy DNA & Worked Median Trade */}
+      <div className="er-prose">
+        <p>
+          Below left is the frozen rule sheet locked into the strategy passport — the exact
+          knobs, holding rhythm, and data boundaries that generated every result in this dossier.
+          Beside it, we walk through a single typical trade (selected at the exact median net P&amp;L)
+          so you can see how a raw price move turns into net dollars after spreads and market impact.
+        </p>
+      </div>
+
+      {/* Asymmetric 2-column layout: Strategy DNA + Worked Median Trade */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
-        {/* Left 5 cols: Blueprint / Strategy DNA */}
+        {/* Left 5 cols: Strategy DNA & Plain-English Rule Sheet */}
         <EditorialExhibit
           className="xl:col-span-5"
-          title="Strategy DNA & Read-Only Rule Sheet"
-          subtitle="Frozen passport parameters, risk rules, and CPCV fold structure."
+          title="Strategy DNA & Plain-English Rule Sheet"
+          subtitle="Frozen entry/exit logic, holding horizon, stop rules, and discovery universe."
           actions={
             <LensLink
               lensId="ch2.strategy_dna"
@@ -88,46 +304,91 @@ export function Chapter2Idea({
           }
         >
           <div className="space-y-6">
-            {/* Parameters as clean hairline dl */}
+            {/* Plain-English Mechanics */}
+            <dl className="divide-y divide-hairline border-y border-hairline text-xs">
+              <div className="py-2.5 space-y-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Strategy Class
+                </dt>
+                <dd className="font-mono text-xs font-medium text-text">
+                  {p?.strategy_class ?? bundle.summary.strategy_name ?? bundle.summary.strategy_id}
+                </dd>
+              </div>
+              <div className="py-2.5 space-y-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Entry Rule
+                </dt>
+                <dd className="text-text-2 leading-relaxed">{blueprint.entryPlain}</dd>
+              </div>
+              <div className="py-2.5 space-y-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Exit Rule
+                </dt>
+                <dd className="text-text-2 leading-relaxed">{blueprint.exitPlain}</dd>
+              </div>
+              <div className="py-2.5 flex items-baseline justify-between gap-4">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Holding Horizon
+                </dt>
+                <dd className="font-mono text-xs text-text tabular-nums text-right">
+                  {holdStats.median != null
+                    ? `Median ${holdStats.median}d · Avg ${holdStats.avg!.toFixed(1)}d (${holdStats.min}–${holdStats.max}d)`
+                    : '—'}
+                </dd>
+              </div>
+              <div className="py-2.5 space-y-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Stop / Target Guardrails
+                </dt>
+                <dd className="text-text-2 leading-relaxed">
+                  {riskEntries.length > 0 ? (
+                    <span className="font-mono text-[11px] text-text">
+                      {riskEntries.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(' · ')}
+                    </span>
+                  ) : (
+                    <span>
+                      None embedded in this discovery snapshot (no autonomous stop-loss or sizing
+                      cap attached yet; inspect Chapter 5 for stop/target previews).
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="py-2.5 space-y-1">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Universe &amp; Split Honesty
+                </dt>
+                <dd className="text-text-2 leading-relaxed">
+                  Long-only single equity (<span className="font-mono text-text">{ticker}</span>).
+                  Discovery covers{' '}
+                  <span className="font-mono text-text tabular-nums">
+                    {p?.data_start_date ?? bundle.summary.start_date} →{' '}
+                    {p?.data_end_date ?? bundle.summary.end_date}
+                  </span>
+                  {bundle.holdoutSummary
+                    ? `; reserved out-of-sample holdout begins ${bundle.holdoutSummary.holdout_start} (${bundle.holdoutSummary.sessions} sessions).`
+                    : '.'}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Frozen Parameters */}
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2 mb-2">
-                Parameters (Frozen in Passport)
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3 mb-2">
+                Frozen Passport Parameters
               </div>
               {paramEntries.length === 0 ? (
                 <p className="text-xs text-text-2">No strategy parameters recorded.</p>
               ) : (
                 <dl className="divide-y divide-hairline border-y border-hairline">
                   {paramEntries.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="py-2 flex items-baseline justify-between gap-4 font-mono text-xs"
-                    >
-                      <dt className="text-text-2">{k}</dt>
-                      <dd className="font-medium text-text tabular-nums">{String(v)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-
-            {/* Risk Rules caveat as plain EditorialNote */}
-            <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Risk Rules
-              </div>
-              {riskEntries.length === 0 ? (
-                <EditorialNote label="No risk_rules embedded ({}):" tone="warn">
-                  this discovery snapshot does not attach autonomous stop or sizing caps.
-                </EditorialNote>
-              ) : (
-                <dl className="divide-y divide-hairline border-y border-hairline">
-                  {riskEntries.map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="py-2 flex items-baseline justify-between gap-4 font-mono text-xs"
-                    >
-                      <dt className="text-text-2">{k}</dt>
-                      <dd className="text-text tabular-nums">{JSON.stringify(v)}</dd>
+                    <div key={k} className="py-2 space-y-0.5">
+                      <div className="flex items-baseline justify-between gap-4 font-mono text-xs">
+                        <dt className="text-text">{k}</dt>
+                        <dd className="font-medium text-text tabular-nums">{String(v)}</dd>
+                      </div>
+                      {PARAM_PLAIN_LABELS[k] && (
+                        <div className="text-[11px] text-text-2">{PARAM_PLAIN_LABELS[k]}</div>
+                      )}
                     </div>
                   ))}
                 </dl>
@@ -136,7 +397,7 @@ export function Chapter2Idea({
 
             {/* Discovery Trade Counts by Regime */}
             <div className="space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
                 Discovery Trade Counts by Regime
               </div>
               {regimeEntries.length === 0 ? (
@@ -160,7 +421,7 @@ export function Chapter2Idea({
             {p && (
               <div className="border-t border-hairline pt-4 grid grid-cols-3 gap-4 font-mono text-xs tabular-nums">
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-2 block">
+                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-3 block">
                     CPCV Splits
                   </span>
                   <span className="text-text font-medium mt-0.5 block">
@@ -168,13 +429,13 @@ export function Chapter2Idea({
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-2 block">
+                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-3 block">
                     Paths
                   </span>
                   <span className="text-text font-medium mt-0.5 block">{p.cpcv_n_paths}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-2 block">
+                  <span className="text-[10px] uppercase tracking-[0.05em] text-text-3 block">
                     Duplication
                   </span>
                   <span className="text-text font-medium mt-0.5 block">
@@ -190,7 +451,7 @@ export function Chapter2Idea({
         <EditorialExhibit
           className="xl:col-span-7"
           title="Worked Median-P&L Trade Walkthrough"
-          subtitle="Single realized trade selected at the median of closed-trade net P&L."
+          subtitle={`Single realized trade selected at the median of closed-trade net P&L${capitalScale !== 1 ? ` (scaled linearly to ${fmtUsd(scenario.capitalUsd)} account)` : ''}.`}
           actions={
             <LensLink
               lensId="ch2.worked_trade"
@@ -204,12 +465,20 @@ export function Chapter2Idea({
             <p className="text-xs text-text-2">No closed trades available to walk through.</p>
           ) : (
             <div className="space-y-5">
-              {/* Quiet mono trade metadata line */}
+              {/* Quiet mono trade context line */}
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs text-text-2 pb-3 border-b border-hairline tabular-nums">
                 <span className="uppercase font-medium text-text">{medianTrade.side}</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-text">
-                  {medianTrade.ticker} · {medianTrade.quantity} sh
+                  {medianTrade.ticker} ·{' '}
+                  <LiveNum flashKey={scaledQty ?? medianTrade.quantity}>
+                    {scaledQty ?? medianTrade.quantity} sh
+                  </LiveNum>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Regime: {regimeLabel(medianTrade.entry_regime, medianTrade.entry_stress)} →{' '}
+                  {regimeLabel(medianTrade.exit_regime, medianTrade.exit_stress)}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>Exit: {medianTrade.exit_reason ?? 'Unspecified'}</span>
@@ -220,162 +489,167 @@ export function Chapter2Idea({
                 </span>
               </div>
 
-              {/* 4-column key figures separated by hairline */}
+              {/* 4-column key figures */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pb-5 border-b border-hairline">
                 <TradeFigure
-                  label="Entry"
+                  label="Entry Fill"
                   value={fmtUsd(medianTrade.entry_price)}
                   sub={medianTrade.entry_date}
                 />
                 <TradeFigure
-                  label="Exit"
+                  label="Exit Fill"
                   value={fmtUsd(medianTrade.exit_price)}
                   sub={medianTrade.exit_date ?? '—'}
                 />
                 <TradeFigure
                   label="Gross P&L"
-                  value={fmtUsd(medianTrade.gross_pnl_usd, true)}
-                  sub="Before fees & impact"
+                  value={fmtUsd(scaledGrossUsd, true)}
+                  sub="Before Tier 0–2 drag"
                 />
                 <TradeFigure
                   label="Net P&L"
-                  value={fmtUsd(medianTrade.realized_pnl, true)}
+                  value={fmtUsd(scaledNetUsd, true)}
                   sub={fmtPct(medianTrade.realized_pnl_pct, 2)}
-                  tone={(medianTrade.realized_pnl ?? 0) >= 0 ? 'mint' : 'alert'}
+                  tone={(scaledNetUsd ?? 0) >= 0 ? 'mint' : 'alert'}
                 />
               </div>
 
-              {/* Tier 0-2 Cost breakdown */}
+              {/* Itemized Gross -> Tier 0/1/2 Costs -> Net P&L */}
               <div className="space-y-3 pb-5 border-b border-hairline">
-                <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                    Transaction Cost Breakdown (Tier 0–2)
+                <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    Itemized Friction Bridge (Gross → Tier 0/1/2 → Net)
                   </span>
                   <span className="font-mono text-xs text-text tabular-nums">
-                    Total: {fmtUsd(totalCostUsd)}
+                    Total Friction:{' '}
+                    <LiveNum flashKey={scaledTotalCostUsd.toFixed(2)}>
+                      {fmtUsd(scaledTotalCostUsd)}
+                    </LiveNum>
+                    {costShareOfGross != null && (
+                      <span className="text-text-2"> ({costShareOfGross.toFixed(1)}% of gross)</span>
+                    )}
                   </span>
                 </div>
+
+                {/* Proportional Tier 0/1/2 hairline bar */}
+                {totalCostUsd > 0 && (
+                  <div className="space-y-1">
+                    <div
+                      className="h-2 w-full flex overflow-hidden border border-hairline bg-bg-2"
+                      aria-hidden="true"
+                    >
+                      <span
+                        style={{
+                          width: `${(((medianTrade.tier0_regulatory_usd ?? 0) / totalCostUsd) * 100).toFixed(1)}%`,
+                          backgroundColor: REGIME_PALETTE[0].color,
+                        }}
+                      />
+                      <span
+                        style={{
+                          width: `${(((medianTrade.tier1_spread_usd ?? 0) / totalCostUsd) * 100).toFixed(1)}%`,
+                          backgroundColor: REGIME_PALETTE[2].color,
+                        }}
+                      />
+                      <span
+                        style={{
+                          width: `${(((medianTrade.tier2_impact_usd ?? 0) / totalCostUsd) * 100).toFixed(1)}%`,
+                          backgroundColor: REGIME_PALETTE[3].color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-xs tabular-nums">
                   <div>
-                    <span className="text-text-2 text-[10px] block">Tier 0 Reg</span>
+                    <span className="text-text-3 text-[10px] block">Tier 0 Regulatory</span>
                     <span className="text-text mt-0.5 block">
-                      {fmtUsd(medianTrade.tier0_regulatory_usd ?? 0)}
+                      {fmtUsd((medianTrade.tier0_regulatory_usd ?? 0) * capitalScale)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-2 text-[10px] block">Tier 1 Spread</span>
+                    <span className="text-text-3 text-[10px] block">Tier 1 Bid-Ask Spread</span>
                     <span className="text-text mt-0.5 block">
-                      {fmtUsd(medianTrade.tier1_spread_usd ?? 0)}
+                      {fmtUsd((medianTrade.tier1_spread_usd ?? 0) * capitalScale)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-2 text-[10px] block">Tier 2 Impact</span>
+                    <span className="text-text-3 text-[10px] block">Tier 2 Market Impact</span>
                     <span className="text-text mt-0.5 block">
-                      {fmtUsd(medianTrade.tier2_impact_usd ?? 0)}
+                      {fmtUsd((medianTrade.tier2_impact_usd ?? 0) * capitalScale)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-text-2 text-[10px] block">Borrow / Div</span>
+                    <span className="text-text-3 text-[10px] block">Borrow / Dividend</span>
                     <span className="text-text mt-0.5 block">
-                      {fmtUsd(medianTrade.borrow_cost_usd ?? 0)} /{' '}
-                      {fmtUsd(medianTrade.dividend_usd ?? 0)}
+                      {fmtUsd((medianTrade.borrow_cost_usd ?? 0) * capitalScale)} /{' '}
+                      {fmtUsd((medianTrade.dividend_usd ?? 0) * capitalScale)}
                     </span>
                   </div>
                 </div>
-                {viewMode === 'evidence' && (
-                  <div className="border-t border-hairline pt-2.5 font-mono text-[11px] text-text-2 break-all">
-                    trade_id={medianTrade.trade_id} · setup_id={medianTrade.setup_id ?? '—'} ·
-                    entry_fees={fmtUsd(medianTrade.entry_fees_usd)} · exit_fees=
-                    {fmtUsd(medianTrade.exit_fees_usd)} · entry_stress=
-                    {medianTrade.entry_stress ?? '—'} · exit_stress=
-                    {medianTrade.exit_stress ?? '—'}
-                  </div>
-                )}
               </div>
 
-              {/* In-trade P&L path sparkline */}
-              <div className="space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                  In-Trade P&L Path (pnl_path_pct)
-                </div>
-                {sparkPoints.length >= 2 ? (
-                  <div className="h-[110px] w-full">
-                    <ResponsiveContainer width="100%" height={110}>
-                      <LineChart
-                        data={sparkPoints}
-                        margin={{ top: 6, right: 12, left: 6, bottom: 18 }}
-                      >
-                        <XAxis
-                          dataKey="bar"
-                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                          label={{
-                            value: 'Bar Offset',
-                            position: 'insideBottom',
-                            offset: -12,
-                            style: { fontSize: 9, fill: 'var(--text-2)' },
-                          }}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                          tickFormatter={(v: number) => `${v.toFixed(1)}%`}
-                          label={{
-                            value: 'Return %',
-                            angle: -90,
-                            position: 'insideLeft',
-                            style: { fontSize: 9, fill: 'var(--text-2)' },
-                          }}
-                        />
-                        <ReferenceLine y={0} stroke="var(--text-2)" />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--hairline-strong)',
-                            color: 'var(--text)',
-                            fontSize: 11,
-                          }}
-                          formatter={(v: number) => [`${v.toFixed(2)}%`, 'P&L']}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="pnlPct"
-                          stroke="var(--mint)"
-                          strokeWidth={2}
-                          dot={false}
-                        />
-                      </LineChart>
-                    </ResponsiveContainer>
+              {/* In-trade P&L Path SVG Sparkline (with Stop / Target lines when populated) */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    In-Trade P&amp;L Path Sparkline
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[10.5px] text-text-2 tabular-nums">
+                    {medianTrade.mfe_pct != null && (
+                      <span>
+                        <GlossaryTerm termKey="mfe" label="MFE" /> {fmtPct(medianTrade.mfe_pct, 2)}
+                      </span>
+                    )}
+                    {medianTrade.mae_pct != null && (
+                      <span>
+                        <GlossaryTerm termKey="mae" label="MAE" /> {fmtPct(medianTrade.mae_pct, 2)}
+                      </span>
+                    )}
+                    {stopPct != null && (
+                      <span className="text-alert">Stop {fmtPct(stopPct, 2)}</span>
+                    )}
+                    {targetPct != null && (
+                      <span className="text-mint">Target {fmtPct(targetPct, 2)}</span>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-xs text-text-2 leading-relaxed">
-                    Bar-by-bar in-trade path (pnl_path_pct) is not persisted for this run; only
-                    realized entry/exit and Tier 0–2 cost totals are shown above.
-                  </p>
-                )}
+                </div>
+
+                <TradePathSparkline
+                  trade={medianTrade}
+                  stopPct={stopPct}
+                  targetPct={targetPct}
+                />
               </div>
             </div>
           )}
         </EditorialExhibit>
       </div>
 
-      {/* Data-Integrity & Provenance footer exhibit */}
-      <EditorialExhibit
-        title="Data-Integrity & Provenance"
-        subtitle="Cryptographic hashes, custody isolation, and execution fill-mode disclosure."
-        actions={
-          <LensLink
-            lensId="ch2.provenance"
-            label="GREEN · T1"
-            lensOn={lensOn}
-            onInspect={onInspectLens}
-          />
-        }
+      {/* Layer 3: Technical Appendix Drawer (Data Integrity, TouchDiagnostic, Split Note, Hashes) */}
+      <AppendixDrawer
+        title="Technical Appendix · Data Integrity, Execution Fill Mode & Provenance"
+        summary="0400 custody isolation, TouchDiagnostic fill-mode disclosure, pre-2020 split basis, and SHA-256 hashes"
+        countLabel={manifestSha ? `sha ${manifestSha.slice(0, 8)}` : undefined}
+        evidenceMode={isEvidence}
       >
         <div className="space-y-5">
-          {/* Isolation & fill mode hairline strip */}
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-hairline">
+            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+              Custody &amp; Execution Isolation Audit
+            </span>
+            <LensLink
+              lensId="ch2.provenance"
+              label="GREEN · T1"
+              lensOn={lensOn}
+              onInspect={onInspectLens}
+            />
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-5 border-b border-hairline">
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                0400 Custody Touched
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                0400 Custody Touched (custody_0400_touched)
               </div>
               <div className="mt-1">
                 <StatusWord tone="good" className="text-sm">
@@ -384,8 +658,8 @@ export function Chapter2Idea({
               </div>
             </div>
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Options Dependencies
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                Options Dependencies (options_dependencies)
               </div>
               <div className="mt-1">
                 <StatusWord tone="good" className="text-sm">
@@ -394,7 +668,7 @@ export function Chapter2Idea({
               </div>
             </div>
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
                 Stress Fill Mode
               </div>
               <div className="mt-1">
@@ -406,12 +680,34 @@ export function Chapter2Idea({
           </div>
 
           {bundle.receipt?.stress_fill_mode_note && (
-            <EditorialNote label="Honest Disclosure:" tone="warn">
+            <EditorialNote label="Fill-Mode Disclosure:" tone="warn">
               {bundle.receipt.stress_fill_mode_note}
             </EditorialNote>
           )}
 
-          {/* Quiet mono provenance hash footer */}
+          <EditorialNote label="Pre-2020 Split Price Basis:">
+            Historical underlying quotes prior to August 2020 reflect pre-4:1 split share prices in
+            the point-in-time archive; percentage returns, equity growth curves, and position
+            notionals are split-consistent and unaffected.
+          </EditorialNote>
+
+          {riskEntries.length === 0 && (
+            <EditorialNote label="Raw Passport risk_rules:" tone="warn">
+              Embedded <span className="font-mono text-text">risk_rules</span> object is empty (
+              <span className="font-mono text-text">{'{}'}</span>) on this discovery passport.
+            </EditorialNote>
+          )}
+
+          {isEvidence && medianTrade && (
+            <div className="border-t border-hairline pt-3 font-mono text-[11px] text-text-2 break-all">
+              Worked trade raw telemetry: trade_id={medianTrade.trade_id} · setup_id=
+              {medianTrade.setup_id ?? '—'} · entry_fees={fmtUsd(medianTrade.entry_fees_usd)} ·
+              exit_fees={fmtUsd(medianTrade.exit_fees_usd)} · entry_stress=
+              {medianTrade.entry_stress ?? '—'} · exit_stress={medianTrade.exit_stress ?? '—'}
+            </div>
+          )}
+
+          {/* Cryptographic Provenance Hashes */}
           <dl className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-2.5 border-t border-hairline pt-4 font-mono text-[11px]">
             <HashRow label="data_hash" value={p?.data_hash ?? '—'} />
             <HashRow label="artifact_manifest_sha256" value={manifestSha ?? '—'} />
@@ -433,15 +729,237 @@ export function Chapter2Idea({
                 </span>
                 )
               </span>
-              {viewMode === 'evidence' && (
-                <span className="font-mono text-[11px] text-text-2">
-                  {bundle.holdoutSummary.note}
-                </span>
-              )}
+              <span className="font-mono text-[11px] text-text-3">
+                {bundle.holdoutSummary.note}
+              </span>
             </div>
           )}
         </div>
-      </EditorialExhibit>
+      </AppendixDrawer>
+    </div>
+  );
+}
+
+function TradePathSparkline({
+  trade,
+  stopPct,
+  targetPct,
+}: {
+  trade: EquityTradeRecord;
+  stopPct: number | null;
+  targetPct: number | null;
+}) {
+  const path = trade.pnl_path_pct;
+
+  if (!path || path.length < 2) {
+    const realized = trade.realized_pnl_pct ?? 0;
+    const isPos = realized >= 0;
+    return (
+      <div className="space-y-2">
+        <div className="border-y border-hairline py-3 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] tabular-nums">
+          <span className="text-text-2">Entry 0.00% ({trade.entry_date})</span>
+          <div className="flex-1 min-w-[120px] h-1.5 bg-bg-2 relative overflow-hidden">
+            <div
+              className="h-full"
+              style={{
+                width: `${Math.min(100, Math.max(8, Math.abs(realized) * 14))}%`,
+                backgroundColor: isPos ? 'var(--mint)' : 'var(--alert)',
+              }}
+            />
+          </div>
+          <span className={isPos ? 'text-mint font-medium' : 'text-alert font-medium'}>
+            Exit {fmtPct(trade.realized_pnl_pct, 2)} ({trade.exit_date ?? '—'})
+          </span>
+        </div>
+        <p className="text-xs text-text-2 leading-relaxed">
+          Bar-by-bar in-trade path (<span className="font-mono text-text">pnl_path_pct</span>) is
+          not persisted for this snapshot; no intermediate path points are fabricated.
+        </p>
+      </div>
+    );
+  }
+
+  const w = 520;
+  const h = 128;
+  const padL = 44;
+  const padR = 18;
+  const padT = 14;
+  const padB = 22;
+  const innerW = w - padL - padR;
+  const innerH = h - padT - padB;
+
+  const allVals = [...path, 0];
+  if (stopPct != null) allVals.push(stopPct);
+  if (targetPct != null) allVals.push(targetPct);
+  const rawMin = Math.min(...allVals);
+  const rawMax = Math.max(...allVals);
+  const span = Math.max(0.5, rawMax - rawMin);
+  const lo = rawMin - span * 0.1;
+  const hi = rawMax + span * 0.1;
+
+  const toX = (i: number) => padL + (i / (path.length - 1)) * innerW;
+  const toY = (v: number) => padT + ((hi - v) / (hi - lo)) * innerH;
+
+  const lineD = path
+    .map((v, i) => `${i === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(v).toFixed(1)}`)
+    .join(' ');
+  const zeroY = toY(0);
+  const lastVal = path[path.length - 1];
+  const strokeColor = lastVal >= 0 ? 'var(--mint)' : 'var(--alert)';
+
+  const peakVal = Math.max(...path);
+  const troughVal = Math.min(...path);
+
+  return (
+    <div className="space-y-1.5">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-[132px] block overflow-visible"
+        role="img"
+        aria-label={`In-trade P&L path across ${path.length} bars ending at ${lastVal.toFixed(2)}%`}
+      >
+        {/* Y-axis min / zero / max ticks */}
+        <line
+          x1={padL}
+          x2={w - padR}
+          y1={zeroY}
+          y2={zeroY}
+          stroke="var(--hairline-strong)"
+          strokeWidth={1}
+        />
+        <text
+          x={padL - 6}
+          y={zeroY + 3}
+          textAnchor="end"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          0.0%
+        </text>
+        <text
+          x={padL - 6}
+          y={padT + 4}
+          textAnchor="end"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          {hi >= 0 ? `+${hi.toFixed(1)}%` : `${hi.toFixed(1)}%`}
+        </text>
+        <text
+          x={padL - 6}
+          y={h - padB}
+          textAnchor="end"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          {lo >= 0 ? `+${lo.toFixed(1)}%` : `${lo.toFixed(1)}%`}
+        </text>
+
+        {/* Stop dashed line when populated */}
+        {stopPct != null && (
+          <g>
+            <line
+              x1={padL}
+              x2={w - padR}
+              y1={toY(stopPct)}
+              y2={toY(stopPct)}
+              stroke="var(--alert)"
+              strokeWidth={1.1}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={w - padR}
+              y={toY(stopPct) - 3}
+              textAnchor="end"
+              fontSize="9"
+              fill="var(--alert)"
+              fontFamily="var(--f-mono)"
+            >
+              Stop {fmtPct(stopPct, 1)}
+            </text>
+          </g>
+        )}
+
+        {/* Target dashed line when populated */}
+        {targetPct != null && (
+          <g>
+            <line
+              x1={padL}
+              x2={w - padR}
+              y1={toY(targetPct)}
+              y2={toY(targetPct)}
+              stroke="var(--mint)"
+              strokeWidth={1.1}
+              strokeDasharray="4 3"
+            />
+            <text
+              x={w - padR}
+              y={toY(targetPct) - 3}
+              textAnchor="end"
+              fontSize="9"
+              fill="var(--mint)"
+              fontFamily="var(--f-mono)"
+            >
+              Target {fmtPct(targetPct, 1)}
+            </text>
+          </g>
+        )}
+
+        {/* Path stroke */}
+        <path
+          d={lineD}
+          fill="none"
+          stroke={SERIES_PALETTE.strategy}
+          strokeWidth={2}
+        />
+
+        {/* Entry and exit square markers */}
+        <rect
+          x={toX(0) - 2.5}
+          y={toY(path[0]) - 2.5}
+          width={5}
+          height={5}
+          fill="var(--text)"
+        />
+        <rect
+          x={toX(path.length - 1) - 3}
+          y={toY(lastVal) - 3}
+          width={6}
+          height={6}
+          fill={strokeColor}
+        />
+
+        {/* X-axis endpoints */}
+        <text
+          x={padL}
+          y={h - 4}
+          textAnchor="start"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          Bar 0 ({trade.entry_date})
+        </text>
+        <text
+          x={w - padR}
+          y={h - 4}
+          textAnchor="end"
+          fontSize="9"
+          fill="var(--text-3)"
+          fontFamily="var(--f-mono)"
+        >
+          Bar {path.length - 1} ({trade.exit_date ?? 'Exit'})
+        </text>
+      </svg>
+
+      <div className="flex flex-wrap justify-between gap-2 font-mono text-[10.5px] text-text-3 tabular-nums">
+        <span>Peak path excursion: {fmtPct(peakVal, 2)}</span>
+        <span>Deepest path dip: {fmtPct(troughVal, 2)}</span>
+        <span>Final close: {fmtPct(lastVal, 2)}</span>
+      </div>
     </div>
   );
 }
@@ -461,7 +979,7 @@ function TradeFigure({
     tone === 'mint' ? 'text-mint' : tone === 'alert' ? 'text-alert' : 'text-text';
   return (
     <div>
-      <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">{label}</div>
+      <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">{label}</div>
       <div className={`font-mono text-base font-medium tabular-nums mt-0.5 ${color}`}>{value}</div>
       <div className="font-mono text-[11px] text-text-2 mt-0.5 tabular-nums">{sub}</div>
     </div>
@@ -471,7 +989,7 @@ function TradeFigure({
 function HashRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[10px] uppercase tracking-[0.05em] text-text-2">{label}</dt>
+      <dt className="text-[10px] uppercase tracking-[0.05em] text-text-3">{label}</dt>
       <dd className="text-[11px] text-text break-all">{value}</dd>
     </div>
   );

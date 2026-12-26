@@ -13,10 +13,12 @@ import type {
   BacktestRunWithLineageRequest,
   CompareJobsRequest,
   CompareJobsResponse,
+  DailyReturnPoint,
   DeltaPacket,
   DeltaPacketRequest,
   EquityReportBundle,
   EquityTradeRecord,
+  HoldoutReplaySnapshot,
   HoldoutStatusResponse,
   HoldoutSummarySnapshot,
   KnobRegistryEntry,
@@ -26,6 +28,10 @@ import type {
   SetupAttributionEntry,
   SetupAttributionResponse,
   StrategyPassportSnapshot,
+  StressBranchesSnapshot,
+  V25ClimateLatestState,
+  V25ClimateSeriesPoint,
+  V25ClimateSnapshot,
   WaitOverlapPolicy,
 } from '@/types/equityReport';
 
@@ -385,6 +391,111 @@ export async function postRunBacktestWithLineage(
 // AB-413 Fixture Preview Loader (/public/fixtures/ab413/)
 // ---------------------------------------------------------------------------
 
+interface RawColumnarV25Climate {
+  schema_version?: string | null;
+  ticker?: string | null;
+  as_of_date?: string | null;
+  current_cell?: string | null;
+  market_regime?: string | (string | null)[] | null;
+  stress_level?: string | (string | null)[] | null;
+  transition_phase?: string | (string | null)[] | null;
+  hazard_p01?: number | null;
+  cell_occupancy?: Record<string, number> | null;
+  transition_matrix?: Record<string, Record<string, number>> | null;
+  empirical_transition_matrix?: Record<string, Record<string, number>> | null;
+  latest_state?: V25ClimateLatestState | null;
+  dates?: string[] | null;
+  p01_10d?: (number | null)[] | null;
+  label?: string | null;
+  series?: V25ClimateSeriesPoint[] | null;
+  note?: string | null;
+}
+
+/**
+ * Hydrates columnar `v25_climate.json` payloads (`dates[]`, `market_regime[]`,
+ * `stress_level[]`, `transition_phase[]`, `p01_10d[]`, `latest_state`) into
+ * normalized `V25ClimateSnapshot` objects while remaining backward-compatible
+ * with pre-hydrated `series[]` snapshots.
+ */
+export function hydrateV25Climate(
+  raw: RawColumnarV25Climate | V25ClimateSnapshot | null | undefined,
+): V25ClimateSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const r = raw as RawColumnarV25Climate;
+  const latest = r.latest_state ?? null;
+
+  let series: V25ClimateSeriesPoint[] | null = Array.isArray(r.series) ? r.series : null;
+  if (!series && Array.isArray(r.dates)) {
+    const marketArr = Array.isArray(r.market_regime) ? r.market_regime : [];
+    const stressArr = Array.isArray(r.stress_level) ? r.stress_level : [];
+    const phaseArr = Array.isArray(r.transition_phase) ? r.transition_phase : [];
+    const p01Arr = Array.isArray(r.p01_10d) ? r.p01_10d : [];
+
+    series = r.dates.map((date, idx) => {
+      const m = typeof marketArr[idx] === 'string' ? marketArr[idx] : null;
+      const s = typeof stressArr[idx] === 'string' ? stressArr[idx] : null;
+      const p = typeof phaseArr[idx] === 'string' ? phaseArr[idx] : null;
+      const hRaw = p01Arr[idx];
+      const h = typeof hRaw === 'number' && Number.isFinite(hRaw) ? hRaw : null;
+      const cellKey = m && s ? `${m}.${s}` : (m ?? s ?? null);
+      return {
+        date: String(date),
+        market_regime: m,
+        stress_level: s,
+        cell_key: cellKey,
+        transition_phase: p,
+        hazard_p01: h,
+      };
+    });
+  }
+
+  const lastPoint = series && series.length > 0 ? series[series.length - 1] : null;
+  const scalarMarketRegime =
+    typeof r.market_regime === 'string'
+      ? r.market_regime
+      : (latest?.market_regime ?? lastPoint?.market_regime ?? null);
+  const scalarStressLevel =
+    typeof r.stress_level === 'string'
+      ? r.stress_level
+      : (latest?.stress_level ?? lastPoint?.stress_level ?? null);
+  const scalarTransitionPhase =
+    typeof r.transition_phase === 'string'
+      ? r.transition_phase
+      : (latest?.transition_phase ?? lastPoint?.transition_phase ?? null);
+
+  const currentCell =
+    r.current_cell ??
+    latest?.composite_key ??
+    (scalarMarketRegime && scalarStressLevel
+      ? `${scalarMarketRegime}.${scalarStressLevel}`
+      : (lastPoint?.cell_key ?? null));
+
+  const latestP01 =
+    typeof latest?.p01_10d === 'number' && Number.isFinite(latest.p01_10d)
+      ? latest.p01_10d
+      : null;
+  const hazardP01 =
+    typeof r.hazard_p01 === 'number' && Number.isFinite(r.hazard_p01)
+      ? r.hazard_p01
+      : (latestP01 ?? lastPoint?.hazard_p01 ?? null);
+
+  const transitionMatrix = r.transition_matrix ?? r.empirical_transition_matrix ?? null;
+
+  return {
+    ...r,
+    as_of_date: r.as_of_date ?? latest?.date ?? lastPoint?.date ?? null,
+    current_cell: currentCell,
+    market_regime: scalarMarketRegime,
+    stress_level: scalarStressLevel,
+    transition_phase: scalarTransitionPhase,
+    hazard_p01: hazardP01,
+    transition_matrix: transitionMatrix,
+    series,
+    note: r.note ?? r.label ?? null,
+  };
+}
+
 export async function fetchAB413Receipt(): Promise<AB413Receipt> {
   const res = await fetch('/fixtures/ab413/ab413_receipt.json');
   if (!res.ok) {
@@ -402,6 +513,15 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     }
     return (await res.json()) as T;
   };
+  const loadOptional = async <T>(file: string): Promise<T | null> => {
+    try {
+      const res = await fetch(`${base}/${file}`);
+      if (!res.ok) return null;
+      return (await res.json()) as T;
+    } catch {
+      return null;
+    }
+  };
 
   const [
     receipt,
@@ -415,6 +535,10 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     sensitivityGrid,
     matrix12,
     holdoutSummary,
+    dailyReturns,
+    v25ClimateRaw,
+    holdoutReplay,
+    stressBranches,
   ] = await Promise.all([
     fetchAB413Receipt(),
     load<BacktestJobSummary>('by_passport.json'),
@@ -425,9 +549,15 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     load<BacktestDiagnosticsSnapshot>('diagnostics.json'),
     load<SetupAttributionEntry[]>('setup_attribution.json'),
     load<SensitivityGridData>('sensitivity_grid.json'),
-    load<Passport12CellMatrix>('passport_12cell_matrix.json').catch(() => null),
+    loadOptional<Passport12CellMatrix>('passport_12cell_matrix.json'),
     load<HoldoutSummarySnapshot>('holdout_summary.json'),
+    loadOptional<DailyReturnPoint[]>('daily_returns.json'),
+    loadOptional<RawColumnarV25Climate>('v25_climate.json'),
+    loadOptional<HoldoutReplaySnapshot>('holdout_replay.json'),
+    loadOptional<StressBranchesSnapshot>('stress_branches.json'),
   ]);
+
+  const v25Climate = hydrateV25Climate(v25ClimateRaw);
 
   const receiptStrategy =
     receipt.strategies.find((s) => s.strategy_id === strategyId) ?? null;
@@ -467,6 +597,10 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     receiptStrategy,
     receipt,
     holdoutStatus: syntheticHoldoutStatus,
+    dailyReturns,
+    v25Climate,
+    holdoutReplay,
+    stressBranches,
   };
 }
 

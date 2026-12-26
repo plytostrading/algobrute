@@ -1,5 +1,5 @@
 {
-  "job_id": "04abf107-eba2-473f-8bee-e9b7cb0c4355",
+  "job_id": "27774667-745f-40a5-b6f3-f73f58fda106",
   "status": "complete",
   "strategy_id": "ref_mr_connors_rsi2",
   "strategy_name": "Reference Mean-Reversion Connors RSI(2) (Long-Only)",
@@ -7,19 +7,34 @@
   "profile": "standard",
   "progress_phase": null,
   "diagnostics_ref": null,
-  "generated_at": "2026-12-25T23:50:36.034755Z",
+  "generated_at": "2026-12-26T08:31:53.625055Z",
   "stage_timings_seconds": {
-    "total": 202.875
+    "total": 183.533
   },
   "stage_cpu_seconds": {},
   "output_summary": {
-    "trades": 104,
-    "non_null_exit_reasons": 104,
-    "setup_attributions": 636,
+    "trades": 91,
+    "non_null_exit_reasons": 91,
+    "distinct_exit_reasons": [
+      "HoldingHorizon",
+      "SignalExit",
+      "StopLoss",
+      "TakeProfit"
+    ],
+    "mfe_non_null": 91,
+    "mae_non_null": 91,
+    "pnl_path_non_null": 91,
+    "hier_context_non_null": 91,
+    "setup_attributions": 178,
+    "setup_attribution_state_counts": {
+      "TriggeredFilled": 178
+    },
     "daily_returns_rows": 1686,
     "sensitivity_grid_2d": true,
-    "cost_pct_per_trade": 0.042534,
-    "artifact_manifest_sha256": "f66d625b1850fdad09eab61f57a80ba6dccffa2cd2850813ed945062cccdb7d4"
+    "warped_stress_branches": 24,
+    "breakeven_slippage_bps": 12.6873,
+    "cost_pct_per_trade": 0.044944,
+    "artifact_manifest_sha256": "2ee723d9cc1bf7fcb4d02edab9b3b89c82de06a186ce900ce8ec11f75d1567c0"
   },
   "weak_signal": null,
   "findings": []
