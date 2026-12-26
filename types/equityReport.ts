@@ -1,0 +1,505 @@
+import type {
+  BacktestJobSummary,
+  BacktestRequest,
+  CPCVChartData,
+  EquityFanPoint,
+  TradeRecord,
+} from '@/types/api';
+
+// ---------------------------------------------------------------------------
+// Step 1C extended TradeRecord (all cost/attribution fields optional for
+// backward compatibility with legacy API responses)
+// ---------------------------------------------------------------------------
+
+export interface EquityTradeRecord extends TradeRecord {
+  entry_stress?: string | null;
+  exit_stress?: string | null;
+  setup_id?: number | null;
+  realized_wait_bars?: number | null;
+  gross_pnl_usd?: number | null;
+  entry_fees_usd?: number | null;
+  exit_fees_usd?: number | null;
+  borrow_cost_usd?: number | null;
+  dividend_usd?: number | null;
+  tier0_regulatory_usd?: number | null;
+  tier1_spread_usd?: number | null;
+  tier2_impact_usd?: number | null;
+  entry_target_price?: number | null;
+  stop_price?: number | null;
+  target_price?: number | null;
+  time_stop_bars?: number | null;
+  protective_stop_order_id?: string | null;
+  exit_order_id?: string | null;
+  entry_order_id?: string | null;
+  pnl_path_pct?: number[] | null;
+}
+
+// ---------------------------------------------------------------------------
+// Backend contracts mirroring algobrute/contracts/delta_packet.py
+// ---------------------------------------------------------------------------
+
+export type KnobValueType = 'int' | 'float' | 'enum' | 'bool';
+
+export interface KnobRegistryEntry {
+  knob_id: string;
+  label: string;
+  category: string;
+  value_type: KnobValueType;
+  default_value: string | number | boolean;
+  min_value?: number | null;
+  max_value?: number | null;
+  allowed_values: string[];
+  requires_rebacktest: boolean;
+  description: string;
+}
+
+export interface MetricDelta {
+  metric_name: string;
+  baseline: number | null;
+  candidate: number | null;
+  delta: number | null;
+  delta_ci95: [number, number] | null;
+  distinguishable: boolean;
+  n_aligned_obs: number;
+  note?: string | null;
+}
+
+export interface TradeDiffSummary {
+  baseline_trade_count: number;
+  candidate_trade_count: number;
+  matched_trades: number;
+  added_trades: number;
+  removed_trades: number;
+  exit_reason_changes: number | null;
+  net_pnl_delta_usd: number;
+  total_cost_delta_usd: number | null;
+  mean_hold_bars_delta: number;
+}
+
+export interface CausalChainEdge {
+  source: string;
+  target: string;
+  factor: string;
+  direction: 'increase' | 'decrease' | 'shift' | 'unchanged';
+  magnitude: number | null;
+  detail: string;
+}
+
+export interface GateFlip {
+  gate_name: string;
+  baseline_passed: boolean | null;
+  candidate_passed: boolean | null;
+  direction: 'flipped_pass' | 'flipped_fail' | 'unchanged';
+}
+
+export interface BotImpactSummary {
+  sizing_scale_delta_pct: number | null;
+  qualified_regime_added: string[];
+  qualified_regime_removed: string[];
+  deployment_approval_changed: boolean;
+  requires_passport_swap: boolean;
+  summary: string;
+}
+
+export interface AbandonedLessonSummary {
+  job_id: string;
+  strategy_id: string | null;
+  abandoned_at: string;
+  lesson: string;
+}
+
+export interface DeltaPacket {
+  baseline_job_id: string;
+  candidate_job_id: string;
+  baseline_passport_id: string | null;
+  candidate_passport_id: string | null;
+  strategy_id: string | null;
+  ticker: string | null;
+  parameter_diffs: Record<string, Record<string, unknown>>;
+  metric_deltas: MetricDelta[];
+  distinguishable: boolean;
+  trade_diff: TradeDiffSummary;
+  passport_diff: Record<string, Record<string, unknown>>;
+  gate_flips: GateFlip[];
+  causal_chain: CausalChainEdge[];
+  bot_impact: BotImpactSummary;
+  packet_hash: string;
+  generated_at: string;
+}
+
+export interface DeltaPacketRequest {
+  baseline_job_id: string;
+  candidate_job_id: string;
+  n_bootstrap?: number;
+  seed?: number;
+}
+
+export interface CompareJobsRequest {
+  job_ids: string[];
+  n_bootstrap?: number;
+  seed?: number;
+}
+
+export interface CompareJobsResponse {
+  baseline_job_id: string;
+  comparisons: DeltaPacket[];
+}
+
+export type HoldoutContaminationStatus = 'pristine' | 'reused' | 'blind_hunt';
+
+export interface HoldoutStatusResponse {
+  job_id: string;
+  strategy_id: string | null;
+  status: HoldoutContaminationStatus;
+  cumulative_trials: number;
+  abandoned_trials: number;
+  blind_hunt: boolean;
+  parent_passport_id: string | null;
+  passport_version: number | null;
+  abandoned_at: string | null;
+  abandon_lesson: string | null;
+  recent_lessons: AbandonedLessonSummary[];
+}
+
+export interface AbandonJobRequest {
+  lesson: string;
+}
+
+export interface AbandonJobResponse {
+  job_id: string;
+  abandoned_at: string;
+  lesson: string;
+  cumulative_trials: number;
+  abandoned_trials: number;
+}
+
+export interface SetupAttributionEntry {
+  setup_id: number;
+  opportunity_id: number;
+  symbol: string;
+  permanent_security_id: string;
+  original_t0_session_date: string;
+  t0_idx: number;
+  initial_t0_idx: number;
+  effective_n_max: number;
+  resolved_idx: number;
+  realized_wait_bars: number | null;
+  state: string;
+  capital_committed_cents: number;
+  baseline_capital_cents: number;
+  realized_pnl_cents: number;
+  net_economic_pnl_cents: number;
+  baseline_net_economic_pnl_cents: number;
+  cash_sweep_cents: number;
+  baseline_cash_sweep_cents: number;
+  purge_horizon_bars: number;
+  ex_ante_risk_denom_cents: number;
+  baseline_held_bars: number;
+  adaptive_held_bars: number;
+  backtest_path_id: number | null;
+}
+
+export interface SetupAttributionResponse {
+  job_id: string;
+  total_available: number;
+  returned_count: number;
+  offset?: number;
+  captured?: boolean;
+  entries: SetupAttributionEntry[];
+}
+
+export interface SensitivityGridData {
+  param_names: string[];
+  sharpe_matrix: number[][];
+  trade_count_matrix: number[][];
+  x_values: number[];
+  y_values: number[];
+}
+
+export interface SensitivityGridResponse extends SensitivityGridData {
+  job_id: string;
+}
+
+export type WaitOverlapPolicy =
+  | 'IgnoreWhilePending'
+  | 'RefreshTimer'
+  | 'CancelAndReplace';
+
+export interface BacktestRunWithLineageRequest extends BacktestRequest {
+  walk_forward_days?: number;
+  skip_walk_forward?: boolean;
+  refit_interval_days?: number;
+  max_wait_bars?: number;
+  wait_overlap_policy?: WaitOverlapPolicy;
+  parent_passport_id?: string | null;
+  parent_run_id?: string | null;
+  blind_hunt?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Passport, Diagnostics & AB-413 Fixture Snapshot types
+// ---------------------------------------------------------------------------
+
+export interface AssuranceEvidenceRef {
+  evidence_type: string;
+  artifact_uri_or_path: string;
+  generated_at: string;
+  covers_method_version: string;
+  summary: string;
+  blocking_findings: string[];
+}
+
+export interface AssuranceDecision {
+  method_key: string;
+  status: string;
+  severity: string;
+  approved_scope: string[];
+  blocking_reasons: string[];
+  required_actions: string[];
+  review_deadline: string | null;
+  evidence_refs: AssuranceEvidenceRef[];
+}
+
+export interface StrategyPassportSnapshot {
+  passport_id: string;
+  passport_version: number;
+  strategy_id: string;
+  strategy_class: string;
+  ticker: string;
+  created_at: string;
+  discovery_run_id: string;
+  parent_passport_id: string | null;
+  data_hash: string;
+  data_start_date: string;
+  data_end_date: string;
+  strategy_parameters: Record<string, string | number | boolean>;
+  regime_model_version: string;
+  regime_labels_hash: string;
+  n_regime_states: number;
+  regime_names: Record<string, string>;
+  cpcv_n_splits: number;
+  cpcv_k_groups: number;
+  cpcv_n_paths: number;
+  sharpe_distribution: number[];
+  sharpe_mean: number;
+  sharpe_std: number;
+  pbo: number;
+  n_trades_total: number;
+  n_observation_duplication_factor: number;
+  time_in_market_pct: number | null;
+  n_effective_observations: number;
+  n_trades_per_regime: Record<string, number>;
+  n_trades_per_cpcv_path: number[];
+  backtest_win_rate: number;
+  backtest_payoff_ratio: number;
+  backtest_avg_return: number;
+  backtest_return_std: number;
+  backtest_avg_loss_pct: number;
+  backtest_payoff_std: number;
+  backtest_cost_pct_per_trade: number;
+  backtest_cell_verdicts_costed: boolean;
+  mc_variant_a_p_value: number;
+  mc_variant_b_p_value: number;
+  mc_variant_c_p_value: number;
+  mc_variant_d_p_value: number;
+  mc_null_sharpe_95th: number;
+  mc_strategy_sharpe_rank: number;
+  psr: number;
+  dsr: number;
+  mcs_included: boolean;
+  bootstrap_sharpe_ci_lower: number;
+  bootstrap_sharpe_ci_upper: number;
+  bootstrap_max_dd_ci_upper: number;
+  reliability_overall: number;
+  reliability_passed: boolean;
+  reliability_layer_scores: Record<string, number>;
+  reliability_hard_failures: string[];
+  risk_rules: Record<string, unknown>;
+  assurance_decisions: AssuranceDecision[];
+  sensitivity_scores: Record<string, number>;
+  fragile_parameters: string[];
+  robust_parameters: string[];
+  sensitivity_overall_robustness: number;
+  detected_regimes: string[];
+  regime_degraded: boolean;
+  qualified_regime_coverage_pct: number;
+  qualified_regime_coverage_health: string;
+  median_trade_notional: number;
+  sizing_health: string;
+  paper_sizing_health: string;
+  deployment_approved: boolean;
+  deployment_approved_at: string | null;
+  deployment_notes: string;
+  breakeven_slippage_bps: number;
+  slippage_sensitivity_ran: boolean;
+  spa_p_value: number;
+  spa_benchmark_ticker: string;
+  spa_ran: boolean;
+  min_trl_observations: number;
+  actual_trl_observations: number;
+  min_trl_passed: boolean;
+  passport_schema_version: string;
+  certification_state: string;
+  stage2_certification_verdict: string | null;
+  warped_stress_branches_evaluated: number | null;
+  warped_stress_passed: boolean | null;
+  content_hash: string;
+}
+
+export interface BacktestDiagnosticsSnapshot {
+  job_id: string;
+  status: string;
+  strategy_id: string;
+  strategy_name: string | null;
+  ticker: string;
+  profile: string;
+  progress_phase: string | null;
+  diagnostics_ref: string | null;
+  generated_at: string;
+  stage_timings_seconds: Record<string, number>;
+  stage_cpu_seconds: Record<string, number>;
+  output_summary: {
+    trades?: number;
+    non_null_exit_reasons?: number;
+    setup_attributions?: number;
+    daily_returns_rows?: number;
+    sensitivity_grid_2d?: boolean;
+    cost_pct_per_trade?: number;
+    artifact_manifest_sha256?: string;
+    [key: string]: unknown;
+  };
+  weak_signal: unknown;
+  findings: Array<Record<string, unknown>>;
+}
+
+export interface HoldoutSummarySnapshot {
+  ticker: string;
+  holdout_start: string;
+  holdout_end: string;
+  sessions: number;
+  trades: number;
+  mean_sharpe: number;
+  cost_pct_per_trade: number;
+  note: string;
+}
+
+export interface AB413ReceiptStrategy {
+  index: number;
+  strategy_id: string;
+  job_id: string;
+  passport_id: string;
+  artifact_root_uri: string;
+  artifact_manifest_sha256: string;
+  disc_trades: number;
+  non_null_exit_reasons: number;
+  setup_attributions: number;
+  daily_returns_rows: number;
+  has_2d_grid: boolean;
+  cost_pct_per_trade: number;
+  mean_sharpe: number;
+  psr: number;
+  dsr: number;
+  dsr_trials: number;
+  holdout_sharpe: number;
+  wall_seconds: number;
+  files: string[];
+}
+
+export interface AB413Receipt {
+  generated_at_utc: string;
+  ticker: string;
+  total_wall_seconds: number;
+  custody_0400_touched: boolean;
+  options_dependencies: number;
+  stress_fill_mode: string;
+  stress_fill_mode_note: string;
+  strategies: AB413ReceiptStrategy[];
+}
+
+export interface EquityReportBundle {
+  dataSource: 'fixture' | 'live';
+  summary: BacktestJobSummary;
+  passport: StrategyPassportSnapshot | null;
+  trades: EquityTradeRecord[];
+  chartData: CPCVChartData | null;
+  mcFan: EquityFanPoint[];
+  diagnostics: BacktestDiagnosticsSnapshot | null;
+  setupAttribution: SetupAttributionEntry[];
+  sensitivityGrid: SensitivityGridData | null;
+  holdoutSummary: HoldoutSummarySnapshot | null;
+  receiptStrategy: AB413ReceiptStrategy | null;
+  receipt: AB413Receipt | null;
+  holdoutStatus: HoldoutStatusResponse | null;
+}
+
+// ---------------------------------------------------------------------------
+// UI Shell, Chapters, Reality Lens & Draft Shortlist
+// ---------------------------------------------------------------------------
+
+export type ReportViewMode = 'story' | 'evidence';
+export type ReportTrustState = 'Signed' | 'Draft' | 'Live';
+export type ReportChapterId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export interface ReportChapterMeta {
+  id: ReportChapterId;
+  slug: string;
+  shortLabel: string;
+  title: string;
+  question: string;
+  wave: 1 | 2;
+  ticket?: string;
+}
+
+export type RealityLensLevel = 'GREEN' | 'YELLOW' | 'AMBER';
+
+export interface RealityLensEntry {
+  id: string;
+  widget: string;
+  chapter: ReportChapterId;
+  level: RealityLensLevel;
+  precisionTier: 'T1' | 'T2' | 'T3';
+  sourcePaths: string[];
+  caveat: string;
+  relabelApplied?: string;
+  ticket?: string;
+}
+
+export interface DraftShortlistItem {
+  id: string;
+  createdAt: string;
+  label: string;
+  baseStrategyId: string;
+  baseJobId: string;
+  basePassportId: string | null;
+  ticker: string;
+  knobValues: Record<string, string | number | boolean>;
+  blindHunt: boolean;
+  notes: string;
+}
+
+export interface ComputedWallMetric {
+  id: string;
+  label: string;
+  value: string;
+  sub: string;
+  tone: 'neutral' | 'mint' | 'warn' | 'alert';
+  lensId: string;
+}
+
+export interface DropBestKRow {
+  k: number;
+  remainingTrades: number;
+  netPnlUsd: number;
+  pctOfTotalPnl: number | null;
+  avgTradePct: number | null;
+  droppedTickersOrDates: string[];
+}
+
+export interface GateCheckRow {
+  id: string;
+  label: string;
+  group: 'evidence' | 'promotion';
+  passed: boolean | null;
+  displayValue: string;
+  detail: string;
+}

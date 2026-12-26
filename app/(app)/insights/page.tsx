@@ -366,6 +366,23 @@ export default function InsightsPage() {
 
   return (
     <div className="ir-page">
+      <div
+        className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-mint/30 bg-mint/5 px-4 py-2.5"
+        role="region"
+        aria-label="New Equities Interactive Report"
+      >
+        <div className="text-xs text-text-2">
+          <span className="font-mono uppercase text-[10px] text-mint mr-2">New · Wave 1</span>
+          Try the 8-chapter Equities Research Report with real AB-413 AAPL snapshots,
+          Story/Evidence modes, Reality Lens, and lineage resubmission.
+        </div>
+        <Link
+          href="/insights/equity-report?source=ab413"
+          className="shrink-0 rounded-md border border-mint/50 bg-mint/10 px-3 py-1 font-mono text-[11px] text-mint hover:bg-mint/20 transition-colors"
+        >
+          Open Equities Report →
+        </Link>
+      </div>
       <header className="vr-hero">
         <div>
           <div className="eyebrow">Insights · {strategyLabel}</div>

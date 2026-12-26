@@ -1,0 +1,69 @@
+{
+  "generated_at_utc": "2026-12-25T23:50:36.048973+00:00",
+  "ticker": "AAPL",
+  "total_wall_seconds": 407.11,
+  "custody_0400_touched": false,
+  "options_dependencies": 0,
+  "stress_fill_mode": "TouchDiagnostic",
+  "stress_fill_mode_note": "equities_pit.parquet omits transactions; TouchDiagnostic avoids fabricating transaction counts.",
+  "strategies": [
+    {
+      "index": 1,
+      "strategy_id": "ref_trend_donchian_55_20",
+      "job_id": "60f915bf-5816-42a7-9669-c69e8ccddcd6",
+      "passport_id": "6abce565-90a7-424e-88e1-d7a876a6954f",
+      "artifact_root_uri": "/home/smalik/.gemini/antigravity/brain/edb8aba0-cdc3-45df-be85-e14c601b2749/scratch/ab413_snapshots/artifacts/60f915bf-5816-42a7-9669-c69e8ccddcd6",
+      "artifact_manifest_sha256": "d53c10c82a8ee4d6f7fba66d2b700c56653fce45f565a2a6e454a77c68905725",
+      "disc_trades": 103,
+      "non_null_exit_reasons": 103,
+      "setup_attributions": 681,
+      "daily_returns_rows": 1686,
+      "has_2d_grid": true,
+      "cost_pct_per_trade": 0.06089,
+      "mean_sharpe": 0.2251,
+      "psr": 0.7185,
+      "dsr": 0.0156,
+      "dsr_trials": 37,
+      "holdout_sharpe": 0.3489,
+      "wall_seconds": 203.93,
+      "files": [
+        "cpcv_fans.arrow",
+        "daily_returns.parquet",
+        "sensitivity_grid.json",
+        "setup_attribution.parquet",
+        "stress_branches.parquet",
+        "trades.parquet",
+        "wf_labels.parquet"
+      ]
+    },
+    {
+      "index": 2,
+      "strategy_id": "ref_mr_connors_rsi2",
+      "job_id": "04abf107-eba2-473f-8bee-e9b7cb0c4355",
+      "passport_id": "28dfa953-68dd-4910-8f15-eebb9ae3f972",
+      "artifact_root_uri": "/home/smalik/.gemini/antigravity/brain/edb8aba0-cdc3-45df-be85-e14c601b2749/scratch/ab413_snapshots/artifacts/04abf107-eba2-473f-8bee-e9b7cb0c4355",
+      "artifact_manifest_sha256": "f66d625b1850fdad09eab61f57a80ba6dccffa2cd2850813ed945062cccdb7d4",
+      "disc_trades": 104,
+      "non_null_exit_reasons": 104,
+      "setup_attributions": 636,
+      "daily_returns_rows": 1686,
+      "has_2d_grid": true,
+      "cost_pct_per_trade": 0.04253,
+      "mean_sharpe": 0.5145,
+      "psr": 0.8984,
+      "dsr": 0.0164,
+      "dsr_trials": 37,
+      "holdout_sharpe": 0.0633,
+      "wall_seconds": 202.87,
+      "files": [
+        "cpcv_fans.arrow",
+        "daily_returns.parquet",
+        "sensitivity_grid.json",
+        "setup_attribution.parquet",
+        "stress_branches.parquet",
+        "trades.parquet",
+        "wf_labels.parquet"
+      ]
+    }
+  ]
+}

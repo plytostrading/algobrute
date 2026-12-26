@@ -1,0 +1,10 @@
+{
+  "ticker": "AAPL",
+  "holdout_start": "2025-09-17",
+  "holdout_end": "2026-12-17",
+  "sessions": 316,
+  "trades": 35,
+  "mean_sharpe": 0.06326561652429834,
+  "cost_pct_per_trade": 0.03112334318646572,
+  "note": "Real Stage 2 CPU float64 holdout diagnostic; DB-backed TwoLegReport requires API validation run."
+}

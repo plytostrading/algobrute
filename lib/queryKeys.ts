@@ -105,6 +105,28 @@ export const queryKeys = {
       ['backtest', jobId, 'regime-labels'] as const,
     insight: (jobId: string | null | undefined, sectionKey: string) =>
       ['backtest', jobId, 'insight', sectionKey] as const,
+    equityReport: {
+      knobs: ['backtest', 'knobs'] as const,
+      ab413Receipt: ['backtest', 'ab413', 'receipt'] as const,
+      ab413Bundle: (strategyId: string) =>
+        ['backtest', 'ab413', 'bundle', strategyId] as const,
+      holdoutStatus: (jobId: string | null | undefined) =>
+        ['backtest', jobId, 'holdout-status'] as const,
+      diffParent: (jobId: string | null | undefined) =>
+        ['backtest', jobId, 'diff-parent'] as const,
+      setupAttribution: (jobId: string | null | undefined, limit = 500) =>
+        ['backtest', jobId, 'setup-attribution', limit] as const,
+      sensitivityGrid: (jobId: string | null | undefined) =>
+        ['backtest', jobId, 'sensitivity-grid'] as const,
+      deltaPacket: (
+        baselineJobId: string | null | undefined,
+        candidateJobId: string | null | undefined,
+      ) => ['backtest', 'delta-packet', baselineJobId, candidateJobId] as const,
+      byPassport: (passportId: string | null | undefined) =>
+        ['backtest', 'by-passport', passportId] as const,
+      diagnostics: (jobId: string | null | undefined) =>
+        ['backtest', jobId, 'diagnostics'] as const,
+    },
     validation: {
       overview: (jobId: string | null | undefined) =>
         ['backtest', jobId, 'validation-simulation'] as const,

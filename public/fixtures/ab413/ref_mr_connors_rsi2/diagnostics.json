@@ -1,0 +1,26 @@
+{
+  "job_id": "04abf107-eba2-473f-8bee-e9b7cb0c4355",
+  "status": "complete",
+  "strategy_id": "ref_mr_connors_rsi2",
+  "strategy_name": "Reference Mean-Reversion Connors RSI(2) (Long-Only)",
+  "ticker": "AAPL",
+  "profile": "standard",
+  "progress_phase": null,
+  "diagnostics_ref": null,
+  "generated_at": "2026-12-25T23:50:36.034755Z",
+  "stage_timings_seconds": {
+    "total": 202.875
+  },
+  "stage_cpu_seconds": {},
+  "output_summary": {
+    "trades": 104,
+    "non_null_exit_reasons": 104,
+    "setup_attributions": 636,
+    "daily_returns_rows": 1686,
+    "sensitivity_grid_2d": true,
+    "cost_pct_per_trade": 0.042534,
+    "artifact_manifest_sha256": "f66d625b1850fdad09eab61f57a80ba6dccffa2cd2850813ed945062cccdb7d4"
+  },
+  "weak_signal": null,
+  "findings": []
+}

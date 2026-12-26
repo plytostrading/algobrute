@@ -1,0 +1,22 @@
+{
+  "job_id": "60f915bf-5816-42a7-9669-c69e8ccddcd6",
+  "status": "complete",
+  "strategy_id": "ref_trend_donchian_55_20",
+  "strategy_name": "Reference Trend Donchian 55/20 (Long-Only)",
+  "display_label": "Reference Trend Donchian 55/20 (Long-Only) (AAPL)",
+  "ticker": "AAPL",
+  "start_date": "2019-01-02",
+  "end_date": "2025-09-16",
+  "passport_id": "6abce565-90a7-424e-88e1-d7a876a6954f",
+  "sharpe_ratio": 0.2250933938948905,
+  "total_return_pct": 1.1469129339999995,
+  "validation_window": null,
+  "validation_ready": false,
+  "chart_data_available": true,
+  "diagnostics_ref": null,
+  "compute_wall_seconds": 203.93,
+  "compute_cpu_seconds": null,
+  "progress_phase": null,
+  "created_at": "2026-12-25T23:47:13.146912Z",
+  "updated_at": "2026-12-25T23:47:13.146912Z"
+}

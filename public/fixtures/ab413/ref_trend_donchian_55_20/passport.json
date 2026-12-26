@@ -1,0 +1,221 @@
+{
+  "passport_id": "6abce565-90a7-424e-88e1-d7a876a6954f",
+  "passport_version": 1,
+  "strategy_id": "ref_trend_donchian_55_20",
+  "strategy_class": "RefTrendDonchianStrategy",
+  "ticker": "AAPL",
+  "created_at": "2026-12-25T23:47:12.899455Z",
+  "discovery_run_id": "60f915bf-5816-42a7-9669-c69e8ccddcd6",
+  "parent_passport_id": null,
+  "data_hash": "2e535ba3d029ad05f83994cb69997cd2484fb2e0882085d8cd69a3d73a3f101d",
+  "data_start_date": "2019-01-02",
+  "data_end_date": "2025-09-16",
+  "strategy_parameters": {
+    "entry_band_atr": 0.25,
+    "exit_band_atr": 0.25
+  },
+  "regime_model_version": "1.0.0",
+  "regime_labels_hash": "",
+  "n_regime_states": 4,
+  "regime_names": {
+    "0": "CALM",
+    "1": "NORMAL",
+    "2": "ELEVATED",
+    "3": "CRISIS"
+  },
+  "regime_conviction_mean": 0.0,
+  "voter_weights": {},
+  "regime_transition_matrix": {},
+  "cpcv_n_splits": 6,
+  "cpcv_k_groups": 2,
+  "cpcv_n_paths": 15,
+  "sharpe_distribution": [
+    0.4384899455377573,
+    0.3363829378971062,
+    0.3429217960161513,
+    0.1920896971115575,
+    0.3693643138365775,
+    0.3389090034646394,
+    0.3525751206540691,
+    0.2011205398646591,
+    0.37925464735715375,
+    0.15535237389585566,
+    -0.0423209291002639,
+    0.2722986310151982,
+    0.0696316996714581,
+    0.280195599599014,
+    -0.309864468397575
+  ],
+  "sharpe_mean": 0.2250933938948905,
+  "sharpe_std": 0.1962584610155011,
+  "pbo": 0.0,
+  "parameter_stability": {},
+  "n_trades_total": 103,
+  "n_observation_duplication_factor": 1.0,
+  "time_in_market_pct": null,
+  "n_effective_observations": 103,
+  "n_trades_per_regime": {
+    "CALM": 72,
+    "NORMAL": 29,
+    "CRISIS": 2
+  },
+  "n_trades_per_cpcv_path": [
+    55,
+    8,
+    18,
+    11,
+    11,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "cpcv_trade_records_ref": "cpcv:ref_trend_donchian_55_20:AAPL:60f915bf-5816-42a7-9669-c69e8ccddcd6",
+  "backtest_win_rate": 0.5728155339805825,
+  "backtest_payoff_ratio": 0.9108799920832681,
+  "backtest_avg_return": 0.1177648301528904,
+  "backtest_return_std": 1.613645589591826,
+  "backtest_avg_loss_pct": 1.2451116502007213,
+  "backtest_payoff_std": 0.8736830459830297,
+  "backtest_cost_pct_per_trade": 0.06088670110421785,
+  "backtest_cell_verdicts_costed": true,
+  "mc_variant_a_p_value": 1.0,
+  "mc_variant_b_p_value": 1.0,
+  "mc_variant_c_p_value": 1.0,
+  "mc_variant_d_p_value": 1.0,
+  "mc_null_sharpe_95th": 0.0,
+  "mc_strategy_sharpe_rank": 0.0,
+  "psr": 0.7184731831480738,
+  "dsr": 0.015620550207522005,
+  "mcs_included": false,
+  "bootstrap_sharpe_ci_lower": -0.40117143718390724,
+  "bootstrap_sharpe_ci_upper": 1.0488570822182355,
+  "bootstrap_max_dd_ci_upper": 0.0,
+  "reliability_overall": 0.0,
+  "reliability_passed": false,
+  "reliability_layer_scores": {},
+  "reliability_hard_failures": [],
+  "risk_rules": {},
+  "hierarchical_execution_policy": null,
+  "assurance_decisions": [
+    {
+      "method_key": "bootstrap_statistical_confidence",
+      "method_card": {
+        "method_key": "bootstrap_statistical_confidence",
+        "method_version": "v1",
+        "purpose": "Summarize offline statistical confidence for passport promotion.",
+        "formal_definition": "Combine bootstrap confidence bounds with PSR/DSR/MCS evidence to bound deployment confidence for a discovery candidate.",
+        "assumptions": [
+          "walk_forward_labels_are_causal",
+          "bootstrap_and_statistical_tests_use_oos_inputs"
+        ],
+        "failure_modes": [
+          "bootstrap_sharpe_ci_crosses_zero",
+          "psr_below_threshold",
+          "dsr_below_threshold",
+          "excluded_from_mcs"
+        ],
+        "reference_sources": [
+          "docs/architecture/regime/2026-03-09_quantitative_method_assurance_and_graph_verification_framework.md",
+          "src/algobrute/backtest/reliability.py"
+        ]
+      },
+      "implementation_binding": {
+        "method_key": "bootstrap_statistical_confidence",
+        "source_module": "algobrute.backtest.reliability",
+        "callable_name": "ReliabilityScoreComputer.compute",
+        "config_dependencies": [],
+        "upstream_inputs": [
+          "BootstrapResult",
+          "PSRResult",
+          "DSRResult",
+          "MCSResult",
+          "ReliabilityScore"
+        ],
+        "downstream_consumers": [
+          "StrategyPassport.deployment_approved",
+          "StrategyPassport.assurance_decisions"
+        ]
+      },
+      "evidence_refs": [
+        {
+          "evidence_type": "differential",
+          "artifact_uri_or_path": "passport://bootstrap-statistics",
+          "generated_at": "2026-12-25T23:47:12.899455Z",
+          "covers_method_version": "v1",
+          "summary": "Offline bootstrap/statistical evidence assembled from discovery outputs; deployment_approved=False.",
+          "blocking_findings": [
+            "bootstrap_sharpe_ci_crosses_zero",
+            "dsr_below_0.50"
+          ]
+        }
+      ],
+      "status": "degraded",
+      "severity": "warning",
+      "approved_scope": [],
+      "blocking_reasons": [
+        "bootstrap_sharpe_ci_crosses_zero",
+        "dsr_below_0.50"
+      ],
+      "required_actions": [
+        "re-run_statistical_validation"
+      ],
+      "review_deadline": null
+    }
+  ],
+  "sensitivity_scores": {
+    "entry_band_atr": 0.46607907976000734,
+    "exit_band_atr": 0.0
+  },
+  "fragile_parameters": [],
+  "robust_parameters": [
+    "exit_band_atr"
+  ],
+  "sensitivity_overall_robustness": 0.7669604601199963,
+  "detected_regimes": [],
+  "regime_degraded": false,
+  "qualified_regime_coverage_pct": 0.0,
+  "qualified_regime_coverage_health": "inadequate",
+  "median_trade_notional": 0.0,
+  "sizing_health": "inadequate",
+  "paper_sizing_health": "inadequate",
+  "deployment_approved": false,
+  "deployment_approved_at": null,
+  "deployment_notes": "Reliability: FAILED (threshold); No fragile parameters detected; qualified_regime_coverage=0.0000 band=inadequate; median_trade_notional=0.00 band=inadequate",
+  "autonomy_policy_id": null,
+  "autonomy_policy_mode": null,
+  "autonomy_policy_version": null,
+  "breakeven_slippage_bps": 0.0,
+  "slippage_sensitivity_ran": false,
+  "spa_p_value": 1.0,
+  "spa_benchmark_ticker": "",
+  "spa_ran": false,
+  "min_trl_observations": 13633,
+  "actual_trl_observations": 1686,
+  "min_trl_passed": false,
+  "model_artifact_ref": null,
+  "model_artifact_hash": null,
+  "green_zone_map_ref": null,
+  "green_zone_map_hash": null,
+  "hypothesis_id": null,
+  "hypothesis_hash": null,
+  "monitoring_thresholds": null,
+  "hypothesis_compliance": null,
+  "passport_schema_version": "2.0",
+  "certification_state": "pending_certification",
+  "oos_evidence_digest": null,
+  "provenance_version": null,
+  "stage2_certification_verdict": null,
+  "common_sense_summary": null,
+  "discovery_provenance_verified": null,
+  "discovery_provenance_sha256": null,
+  "warped_stress_branches_evaluated": null,
+  "warped_stress_passed": null,
+  "content_hash": "cb10d668766fc81ccb66f4835a158d128f9d938215835aed0503b8154c18e5bb"
+}
