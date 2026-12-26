@@ -83,13 +83,13 @@ export const SECTION_KEY_OPTIONS: readonly {
   label: string;
 }[] = [
   { key: 'kpi_overview', label: 'Executive Summary' },
-  { key: 'detailed_metrics', label: 'Strategy & Trade Metrics' },
-  { key: 'regime_distribution', label: 'Market Weather & Regimes' },
-  { key: 'skill_vs_luck', label: 'Skill vs. Luck Proof' },
-  { key: 'return_distribution', label: 'Returns & Cost Friction' },
-  { key: 'bootstrap_ci', label: 'Sizing & Bootstrap Bounds' },
-  { key: 'monte_carlo', label: 'Monte Carlo & Bot Replay' },
-  { key: 'skill_vs_luck_regime', label: 'Regime Skill & Comparison' },
+  { key: 'detailed_metrics', label: 'Strategy Metrics' },
+  { key: 'regime_distribution', label: 'Weather & Regimes' },
+  { key: 'skill_vs_luck', label: 'Skill vs. Luck' },
+  { key: 'return_distribution', label: 'Returns & Costs' },
+  { key: 'bootstrap_ci', label: 'Sizing & Bounds' },
+  { key: 'monte_carlo', label: 'Bot Replay & MC' },
+  { key: 'skill_vs_luck_regime', label: 'Regime Skill & Diff' },
 ];
 
 const SENTIMENT_STYLES: Record<
@@ -404,7 +404,7 @@ export function Speed2NarrativePanel({
           >
             <SelectTrigger
               aria-label="Narration section topic"
-              className={`${compact ? 'w-[210px]' : 'w-full sm:w-[190px]'} h-7 text-[11px] font-mono`}
+              className={`${compact ? 'w-[220px]' : 'w-full sm:w-[200px]'} h-7 text-[11px] font-mono`}
             >
               <SelectValue placeholder="Choose topic">{activeOptionLabel}</SelectValue>
             </SelectTrigger>
@@ -433,7 +433,7 @@ export function Speed2NarrativePanel({
           <div className="space-y-2" data-testid="speed2-fixture-mode">
             <Badge
               variant="outline"
-              className="border-warn/50 bg-warn/10 font-mono text-[10px] text-text"
+              className="border-warn/50 bg-warn/10 font-mono text-[10px] text-text whitespace-normal h-auto py-1 text-left leading-snug max-w-full"
             >
               Deterministic Speed-1 · Connect Live API for gpt_luna Speed-2
             </Badge>

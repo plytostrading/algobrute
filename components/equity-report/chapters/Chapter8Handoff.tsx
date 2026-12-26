@@ -624,6 +624,8 @@ export function Chapter8Handoff({
                               ]}
                             />
                             <Legend
+                              verticalAlign="top"
+                              height={28}
                               wrapperStyle={{ fontSize: 10, fontFamily: 'var(--f-mono)' }}
                               formatter={(value: string) =>
                                 value === 'baseline' ? baselineLabel : candidateLabel

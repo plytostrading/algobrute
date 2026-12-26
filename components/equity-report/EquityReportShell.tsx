@@ -526,8 +526,8 @@ export function EquityReportShell({
         </nav>
       </header>
 
-      {/* Main content area */}
-      <main>
+      {/* Main content area (section avoids nesting <main> inside app shell <main>) */}
+      <section aria-label="Equity report chapter content">
         {activeChapter === 0 && (
           <div className="space-y-6" data-testid="overview-wall">
             {/* Speed-1 narrative lead + Speed-2 insight hook */}
@@ -719,7 +719,7 @@ export function EquityReportShell({
             onPacketChange={setActiveDeltaPacket}
           />
         )}
-      </main>
+      </section>
 
       <DraftShortlistDrawer
         open={shortlistOpen}

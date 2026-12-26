@@ -1088,8 +1088,8 @@ export function Surface3DCanvas({
         </div>
 
         {seBracket != null && Number.isFinite(seBracket) && (
-          <div className="border-t border-hairline pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 font-mono text-[11px] text-text">
+          <div className="border-t border-hairline pt-2 flex flex-col gap-1.5 text-xs">
+            <div className="flex items-center gap-2 font-mono text-[11px] text-text shrink-0">
               <span className="inline-flex items-center gap-1">
                 <span className="inline-block h-2.5 w-6 border-x-2 border-y border-text-2 bg-surface" />
                 ±1 SE = ±{seBracket.toFixed(2)} (width {(2 * seBracket).toFixed(2)})
