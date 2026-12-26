@@ -1,11 +1,11 @@
 {
-  "passport_id": "eda39dbc-70fa-449f-9e60-469f88681149",
+  "passport_id": "50d60424-e086-49c0-b198-8605bd14d65d",
   "passport_version": 1,
   "strategy_id": "ref_mom_dual_sma_50_200",
   "strategy_class": "RefMomentumSmaCrossStrategy",
   "ticker": "AAPL",
-  "created_at": "2026-12-26T08:34:38.716429Z",
-  "discovery_run_id": "88e4560a-651b-4785-ab56-c3f6595716ba",
+  "created_at": "2026-12-26T10:03:22.498170Z",
+  "discovery_run_id": "ec4a8bf8-ddc8-4160-9dbc-107ea730b778",
   "parent_passport_id": null,
   "data_hash": "2e535ba3d029ad05f83994cb69997cd2484fb2e0882085d8cd69a3d73a3f101d",
   "data_start_date": "2019-01-02",
@@ -77,7 +77,7 @@
     0,
     3
   ],
-  "cpcv_trade_records_ref": "cpcv:ref_mom_dual_sma_50_200:AAPL:88e4560a-651b-4785-ab56-c3f6595716ba",
+  "cpcv_trade_records_ref": "cpcv:ref_mom_dual_sma_50_200:AAPL:ec4a8bf8-ddc8-4160-9dbc-107ea730b778",
   "backtest_win_rate": 0.47368421052631576,
   "backtest_payoff_ratio": 1.7642419443264192,
   "backtest_avg_return": 1.9893874294929332,
@@ -577,7 +577,7 @@
         {
           "evidence_type": "invariant",
           "artifact_uri_or_path": "passport://hierarchical-governance",
-          "generated_at": "2026-12-26T08:34:38.716429Z",
+          "generated_at": "2026-12-26T10:03:22.498170Z",
           "covers_method_version": "wf_v1",
           "summary": "Observed 0 governance packets during walk-forward policy inference.",
           "blocking_findings": []
@@ -635,7 +635,7 @@
         {
           "evidence_type": "differential",
           "artifact_uri_or_path": "passport://bootstrap-statistics",
-          "generated_at": "2026-12-26T08:34:38.716429Z",
+          "generated_at": "2026-12-26T10:03:22.498170Z",
           "covers_method_version": "v1",
           "summary": "Offline bootstrap/statistical evidence assembled from discovery outputs; deployment_approved=False.",
           "blocking_findings": [
@@ -706,5 +706,5 @@
   "discovery_provenance_sha256": null,
   "warped_stress_branches_evaluated": 24,
   "warped_stress_passed": true,
-  "content_hash": "b006a10fdbadb5cbe2080d851fc8169b999d44bae665da60beb55c121ff6ec95"
+  "content_hash": "6a007ae237d0e0b134595112ac46905e783a30b65571407d0b4fa6bbd488c83a"
 }

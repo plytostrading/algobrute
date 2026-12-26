@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -78,6 +78,32 @@ interface ContiguousBand {
   endEquity: number | null;
 }
 
+interface UnifiedCrashEpisode {
+  id: string;
+  label: string;
+  startDate: string;
+  troughDate: string | null;
+  endDate: string;
+  inCoverage: boolean;
+  nSessions: number;
+  strategyCurve: DatedValue[];
+  benchmarkCurve: DatedValue[];
+  episodeReturnPct: number | null;
+  benchmarkReturnPct: number | null;
+  excessReturnPct: number | null;
+  episodeMaxDdPct: number | null;
+  benchmarkMaxDdPct: number | null;
+  recoveryDays: number | null;
+  tradesActive: number;
+  pctSessionsFlatInCash: number | null;
+  netFrictionUsd: number | null;
+  isFreshCapitalReplay: boolean;
+  sourceLabel: string;
+  note: string;
+}
+
+const CLIMATE_STATE_ORDER = ['calm', 'normal', 'elevated', 'crisis'] as const;
+
 const REGIME_IDS: readonly RegimeId[] = [0, 1, 2, 3];
 
 const HATCHED_BG_STYLE = {
@@ -126,7 +152,7 @@ export function Chapter3Weather({
 
   const [horizonTable, setHorizonTable] = useState(false);
   const [metricsTable, setMetricsTable] = useState(false);
-  const [selectedCrashId, setSelectedCrashId] = useState<CrashEpisodeSlice['id']>('covid_2020');
+  const [selectedCrashId, setSelectedCrashId] = useState<string>('rate_shock_2022');
 
   const p = bundle.passport;
   const bars = useMemo(() => buildWeatherSeries(bundle.chartData), [bundle.chartData]);
@@ -146,7 +172,7 @@ export function Chapter3Weather({
     return dailyReturns(bundle.chartData);
   }, [bundle.dailyReturns, bundle.chartData]);
 
-  // Equity curve input for Crash Episode Slices
+  // Equity curve input for fallback Crash Episode Slices
   const crashEquityCurve = useMemo<EquityCurvePoint[]>(() => {
     if (bundle.dailyReturns && bundle.dailyReturns.length >= 2) {
       let eq = 1.0;
@@ -165,7 +191,7 @@ export function Chapter3Weather({
     return bundle.chartData?.paths?.[0]?.points ?? [];
   }, [bundle.dailyReturns, bundle.chartData]);
 
-  const crashSlices = useMemo(
+  const fallbackCrashSlices = useMemo(
     () =>
       computeCrashEpisodeSlices(
         crashEquityCurve,
@@ -175,11 +201,100 @@ export function Chapter3Weather({
     [crashEquityCurve, bundle.chartData?.market_price_curve, activeTrades],
   );
 
+  const hasFreshCapitalReplay = Boolean(
+    bundle.stressEpisodes &&
+      bundle.stressEpisodes.mode === 'fresh_capital_kernel_replay' &&
+      bundle.stressEpisodes.episodes.length > 0,
+  );
+
+  const crashEpisodes = useMemo<UnifiedCrashEpisode[]>(() => {
+    const engine = bundle.stressEpisodes;
+    if (engine && engine.episodes.length > 0) {
+      return engine.episodes.map((ep) => {
+        const isFresh = ep.mode === 'fresh_capital_kernel_replay';
+        return {
+          id: ep.episode_id,
+          label: ep.label,
+          startDate: ep.start_date,
+          troughDate: ep.trough_date,
+          endDate: ep.end_date,
+          inCoverage: ep.covered,
+          nSessions: ep.n_sessions,
+          strategyCurve: ep.strategy_curve.map((pt) => ({ date: pt.date, value: pt.equity })),
+          benchmarkCurve: ep.benchmark_curve.map((pt) => ({ date: pt.date, value: pt.equity })),
+          episodeReturnPct: Number.isFinite(ep.episode_return_pct) ? ep.episode_return_pct : null,
+          benchmarkReturnPct: Number.isFinite(ep.benchmark_return_pct)
+            ? ep.benchmark_return_pct
+            : null,
+          excessReturnPct: Number.isFinite(ep.excess_protection_pct)
+            ? ep.excess_protection_pct
+            : null,
+          episodeMaxDdPct: Number.isFinite(ep.max_dd_pct) ? ep.max_dd_pct : null,
+          benchmarkMaxDdPct: Number.isFinite(ep.benchmark_max_dd_pct)
+            ? ep.benchmark_max_dd_pct
+            : null,
+          recoveryDays: ep.recovery_days,
+          tradesActive: ep.trades_active,
+          pctSessionsFlatInCash: Number.isFinite(ep.pct_sessions_flat_cash)
+            ? ep.pct_sessions_flat_cash
+            : null,
+          netFrictionUsd: Number.isFinite(ep.net_friction_usd) ? ep.net_friction_usd : null,
+          isFreshCapitalReplay: isFresh,
+          sourceLabel: isFresh
+            ? 'Fresh-capital $100K kernel replay'
+            : 'Daily-returns CPCV slice',
+          note: isFresh
+            ? `Fresh-capital $100K kernel replay (${ep.start_date} → ${ep.end_date}, trough ${ep.trough_date}, n = ${ep.n_sessions} sessions, net friction $${ep.net_friction_usd.toFixed(2)}). Causal Rust bar-by-bar execution starting flat in $100K cash.`
+            : `Daily-returns CPCV slice (${ep.start_date} → ${ep.end_date}, n = ${ep.n_sessions} sessions) re-indexed to 1.00 at episode onset.`,
+        };
+      });
+    }
+
+    return fallbackCrashSlices.map((s: CrashEpisodeSlice) => ({
+      id: s.id,
+      label: s.label,
+      startDate: s.startDate,
+      troughDate: null,
+      endDate: s.endDate,
+      inCoverage: s.inCoverage,
+      nSessions: s.nSessions,
+      strategyCurve: s.strategyCurve,
+      benchmarkCurve: s.benchmarkCurve,
+      episodeReturnPct: s.episodeReturnPct,
+      benchmarkReturnPct: s.benchmarkReturnPct,
+      excessReturnPct: s.excessReturnPct,
+      episodeMaxDdPct: s.episodeMaxDdPct,
+      benchmarkMaxDdPct: s.benchmarkMaxDdPct,
+      recoveryDays: s.recoveryDays,
+      tradesActive: s.tradesActive,
+      pctSessionsFlatInCash: s.pctSessionsFlatInCash,
+      netFrictionUsd: null,
+      isFreshCapitalReplay: false,
+      sourceLabel: 'Daily-returns CPCV slice',
+      note: `Daily-returns CPCV slice · ${s.note}`,
+    }));
+  }, [bundle.stressEpisodes, fallbackCrashSlices]);
+
+  useEffect(() => {
+    if (crashEpisodes.length === 0) return;
+    if (crashEpisodes.some((ep) => ep.id === selectedCrashId)) return;
+    const preferred =
+      crashEpisodes.find((ep) => ep.id === 'rate_shock_2022' || ep.id === 'rate_bear_2022') ??
+      crashEpisodes.find((ep) => ep.inCoverage) ??
+      crashEpisodes[0];
+    if (preferred) setSelectedCrashId(preferred.id);
+  }, [crashEpisodes, selectedCrashId]);
+
   const activeCrashSlice = useMemo(() => {
-    const exact = crashSlices.find((s) => s.id === selectedCrashId);
+    const exact = crashEpisodes.find((s) => s.id === selectedCrashId);
     if (exact) return exact;
-    return crashSlices.find((s) => s.inCoverage) ?? crashSlices[0] ?? null;
-  }, [crashSlices, selectedCrashId]);
+    return (
+      crashEpisodes.find((s) => s.id === 'rate_shock_2022' || s.id === 'rate_bear_2022') ??
+      crashEpisodes.find((s) => s.inCoverage) ??
+      crashEpisodes[0] ??
+      null
+    );
+  }, [crashEpisodes, selectedCrashId]);
 
   const crashChartData = useMemo(() => {
     if (!activeCrashSlice || !activeCrashSlice.inCoverage) return [];
@@ -362,13 +477,36 @@ export function Chapter3Weather({
   }, [bundle.matrix12]);
 
   const anyCountMismatch = regimeMetrics.some((r) => r.nTrades !== r.passportCount);
+  const engineClimate = bundle.climateOutlook ?? null;
+  const engineMarkovScenario =
+    engineClimate?.scenarios.find((s) => s.name.toLowerCase().includes('markov')) ?? null;
+  const engineAdverseScenario =
+    engineClimate?.scenarios.find((s) => s.name.toLowerCase().includes('adverse')) ?? null;
   const markov1YMix =
     forwardClimate.mixes.find((m) => m.id === 'markov_1y') ?? null;
   const adverseMix =
     forwardClimate.mixes.find((m) => m.id === 'adverse_bear_stress') ?? null;
+  const mastheadCurrentState =
+    bundle.v25Climate?.current_cell ??
+    (engineClimate && engineClimate.current_market_regime && engineClimate.current_stress_level
+      ? `${engineClimate.current_market_regime}.${engineClimate.current_stress_level}`
+      : (forwardClimate.currentStateKey ?? '—'));
+  const climateOutlookState =
+    engineClimate && engineClimate.current_market_regime && engineClimate.current_stress_level
+      ? `${engineClimate.current_market_regime}.${engineClimate.current_stress_level}`
+      : mastheadCurrentState;
+  const mastheadMarkovRetPct =
+    engineMarkovScenario?.expected_annualized_return_pct ??
+    markov1YMix?.expectedAnnReturnPct ??
+    null;
+  const mastheadAdverseRetPct =
+    engineAdverseScenario?.expected_annualized_return_pct ??
+    adverseMix?.expectedAnnReturnPct ??
+    null;
 
   const hasV25Hazard =
     bundle.v25Climate?.hazard_p01 != null ||
+    engineClimate?.current_p01_raw != null ||
     Boolean(bundle.v25Climate?.series?.some((s) => s.hazard_p01 != null));
 
   return (
@@ -431,12 +569,10 @@ export function Chapter3Weather({
 
         <p>
           At the trailing edge of the sample, the market sits in{' '}
-          <LiveNum>
-            {bundle.v25Climate?.current_cell ?? forwardClimate.currentStateKey ?? '—'}
-          </LiveNum>
+          <LiveNum>{mastheadCurrentState}</LiveNum>
           . Weighting conditional daily performance by a 1-year Markov transition forecast projects{' '}
-          <LiveNum>{fmtPct(markov1YMix?.expectedAnnReturnPct, 2)}</LiveNum> annualized return (
-          <LiveNum>{fmtPct(adverseMix?.expectedAnnReturnPct, 2)}</LiveNum> under an adverse 2×
+          <LiveNum>{fmtPct(mastheadMarkovRetPct, 2)}</LiveNum> annualized return (
+          <LiveNum>{fmtPct(mastheadAdverseRetPct, 2)}</LiveNum> under an adverse 2×
           bear-stress mix). Any 12-cell composite regime diagnostics below are strictly{' '}
           <strong className="font-medium text-text">v2.5 Shadow (not live authority)</strong> —
           read-only telemetry not consumed by production bots.
@@ -456,10 +592,14 @@ export function Chapter3Weather({
 
         <EditorialExhibit
           title="Historical Crash Protection Replay"
-          subtitle="Re-indexed strategy return vs. unlevered underlying across major historical drawdowns."
+          subtitle={
+            hasFreshCapitalReplay
+              ? 'Fresh-capital $100K kernel replay vs. unlevered underlying across major historical drawdowns.'
+              : 'Daily-returns CPCV slice re-indexed vs. unlevered underlying across major historical drawdowns.'
+          }
           actions={
             <div className="flex flex-wrap items-center gap-3">
-              {crashSlices.map((ep) => (
+              {crashEpisodes.map((ep) => (
                 <ToggleTextButton
                   key={ep.id}
                   active={activeCrashSlice?.id === ep.id}
@@ -479,7 +619,23 @@ export function Chapter3Weather({
               outside the covered discovery window for this snapshot.
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4" data-testid="ch3-crash-replay">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px] text-text-2">
+                <span>
+                  Replay basis:{' '}
+                  <StatusWord tone={activeCrashSlice.isFreshCapitalReplay ? 'good' : 'muted'}>
+                    {activeCrashSlice.sourceLabel}
+                  </StatusWord>
+                </span>
+                <span className="tabular-nums text-text-3">
+                  {activeCrashSlice.startDate} → {activeCrashSlice.endDate}
+                  {activeCrashSlice.troughDate ? ` · Trough ${activeCrashSlice.troughDate}` : ''}
+                  {activeCrashSlice.netFrictionUsd != null
+                    ? ` · Net friction $${activeCrashSlice.netFrictionUsd.toFixed(2)}`
+                    : ''}
+                </span>
+              </div>
+
               {/* 5-metric crash episode hairline strip */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono text-xs tabular-nums">
                 <div className="bg-surface p-3">
@@ -875,19 +1031,133 @@ export function Chapter3Weather({
         <EditorialExhibit
           title="Forward Climate-Mix Expectancy"
           subtitle={
-            v25ClimateObs.length > 0
-              ? 'Conditional daily return expectations under v2.5 Shadow climate states (not live authority).'
-              : 'Conditional daily return expectations across four stress-regime occupancy mixes.'
+            engineClimate
+              ? `Engine-native climate outlook (${engineClimate.label_source}, n = ${engineClimate.total_sessions.toLocaleString()} sessions, as of ${engineClimate.current_date ?? '—'}).`
+              : v25ClimateObs.length > 0
+                ? 'Conditional daily return expectations under v2.5 Shadow climate states (not live authority).'
+                : 'Conditional daily return expectations across four stress-regime occupancy mixes.'
           }
           footnote={
-            <>
-              Computed across n = {forwardClimate.nAlignedDays.toLocaleString()} aligned trading
-              sessions via law of total variance. Conditional expectations assume stationary
-              within-regime distributions and do not include live execution slippage drift.
-            </>
+            engineClimate ? (
+              <>
+                Engine-native climate attribution across n ={' '}
+                {engineClimate.total_sessions.toLocaleString()} discovery sessions and{' '}
+                {engineClimate.total_trades} trades ({engineClimate.label_source}). Conditional
+                forecasts assume stationary within-regime distributions and exclude live slippage
+                drift.
+              </>
+            ) : (
+              <>
+                Computed across n = {forwardClimate.nAlignedDays.toLocaleString()} aligned trading
+                sessions via law of total variance. Conditional expectations assume stationary
+                within-regime distributions and do not include live execution slippage drift.
+              </>
+            )
           }
         >
-          {forwardClimate.mixes.length === 0 ? (
+          {engineClimate && engineClimate.scenarios.length > 0 ? (
+            <div className="space-y-4" data-testid="ch3-climate-outlook">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                      <th className="py-2 pr-3 font-normal">Climate Mix Scenario</th>
+                      <th className="py-2 px-3 font-normal">Regime Weights</th>
+                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Ret</th>
+                      <th className="py-2 px-3 text-right font-normal">Exp. Ann Vol</th>
+                      <th className="py-2 pl-3 text-right font-normal">Exp. Sharpe</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {engineClimate.scenarios.map((sc) => {
+                      const orderedKeys = [
+                        ...CLIMATE_STATE_ORDER.filter((k) => k in sc.regime_weights),
+                        ...Object.keys(sc.regime_weights).filter(
+                          (k) => !(CLIMATE_STATE_ORDER as readonly string[]).includes(k),
+                        ),
+                      ];
+                      return (
+                        <tr key={sc.name}>
+                          <td className="py-2.5 pr-3 align-top">
+                            <div className="font-medium text-text">{sc.name}</div>
+                          </td>
+                          <td className="py-2.5 px-3 align-middle min-w-[170px]">
+                            <div
+                              className="h-2.5 w-full flex overflow-hidden border border-hairline bg-bg-2"
+                              aria-label={`Regime mix weights for ${sc.name}`}
+                            >
+                              {orderedKeys.map((k) => {
+                                const w = sc.regime_weights[k] ?? 0;
+                                if (w <= 0.001) return null;
+                                return (
+                                  <span
+                                    key={k}
+                                    title={`${k}: ${(w * 100).toFixed(1)}%`}
+                                    style={{
+                                      width: `${(w * 100).toFixed(1)}%`,
+                                      backgroundColor: colorForStateKey(k),
+                                    }}
+                                    className="h-full block opacity-80"
+                                  />
+                                );
+                              })}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[9.5px] text-text-3 tabular-nums">
+                              {orderedKeys.map((k) => {
+                                const w = sc.regime_weights[k] ?? 0;
+                                if (w < 0.005) return null;
+                                return (
+                                  <span key={k}>
+                                    {k.slice(0, 4)} {(w * 100).toFixed(0)}%
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 text-right align-top font-mono tabular-nums font-medium ${
+                              sc.expected_annualized_return_pct >= 0 ? 'text-mint' : 'text-alert'
+                            }`}
+                          >
+                            {fmtPct(sc.expected_annualized_return_pct, 2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right align-top font-mono tabular-nums text-text-2">
+                            {`${sc.expected_annualized_vol_pct.toFixed(2)}%`}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right align-top font-mono tabular-nums text-text">
+                            {fmtNum(sc.expected_sharpe, 2)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Break-even crisis share readout */}
+              <div className="border-t border-hairline pt-3 flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs tabular-nums">
+                <span className="text-text-2">Break-even Crisis occupancy share (E[ret] = 0%):</span>
+                <span className="font-medium text-text">
+                  {engineClimate.breakeven_crisis_share != null
+                    ? `${(engineClimate.breakeven_crisis_share * 100).toFixed(1)}% of trading days in Crisis`
+                    : 'No zero crossing inside 0–100% Crisis occupancy'}
+                </span>
+              </div>
+
+              {/* Advisor verdict & exact p01 calibration warning (plain editorial typography — zero tinted boxes) */}
+              <div className="border-t border-hairline pt-3 space-y-2">
+                <EditorialNote label="Advisor verdict:">
+                  {engineClimate.advisor_verdict}
+                </EditorialNote>
+                <EditorialNote label="Hazard calibration warning:" tone="warn">
+                  {engineClimate.p01_calibration_warning}
+                  {engineClimate.current_p01_raw != null
+                    ? ` · Latest raw p01 = ${engineClimate.current_p01_raw.toFixed(4)} (${climateOutlookState} on ${engineClimate.current_date ?? '—'}).`
+                    : ''}
+                </EditorialNote>
+              </div>
+            </div>
+          ) : forwardClimate.mixes.length === 0 ? (
             <p className="py-8 text-center text-xs text-text-2">
               Insufficient aligned regime and daily return observations to model forward climate
               mixes.

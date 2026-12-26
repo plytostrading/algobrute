@@ -53,6 +53,8 @@ import {
 } from '@/lib/equityReportAnalytics';
 import { fmtPct, fmtUsd, renderChapter7Narrative, V8_RELABELS } from '@/lib/speed1Prose';
 import type {
+  BrakeCounterfactualLeg,
+  BrakeCounterfactualLegLabel,
   EquityReportBundle,
   EquityTradeRecord,
   HoldoutReplayBar,
@@ -186,6 +188,179 @@ function psiTone(status: 'stable' | 'moderate' | 'severe' | 'unavailable'): Stat
   if (status === 'moderate') return 'warn';
   if (status === 'severe') return 'bad';
   return 'muted';
+}
+
+const BRAKE_LEG_META: Record<
+  BrakeCounterfactualLegLabel,
+  { subtitle: string; color: string; dashed?: boolean }
+> = {
+  raw_unbraked: {
+    subtitle: 'Unbraked baseline',
+    color: SERIES_PALETTE.strategy,
+  },
+  live_braked_latch: {
+    subtitle: 'Permanent DD/streak latch',
+    color: '#009E73',
+  },
+  live_braked_cooldown: {
+    subtitle: 'Cooldown auto-resume',
+    color: '#D55E00',
+    dashed: true,
+  },
+};
+
+function formatBlockReasons(
+  counts: Record<string, number>,
+  ddHaltPct: number,
+  legLabel?: BrakeCounterfactualLeg['label'],
+): string {
+  if (legLabel === 'raw_unbraked') {
+    return 'Halts disabled (unbraked baseline)';
+  }
+  const entries = Object.entries(counts).filter(([, count]) => count > 0);
+  if (entries.length === 0) {
+    return `No halt tripped — max DD stayed below ${(ddHaltPct * 100).toFixed(0)}% threshold`;
+  }
+  return entries.map(([reason, count]) => `${reason}: ${count}`).join(', ');
+}
+
+function BrakeCounterfactualSvg({ legs }: { legs: readonly BrakeCounterfactualLeg[] }) {
+  const validLegs = legs.filter((l) => l.equity_checkpoints.length >= 2);
+  if (validLegs.length === 0) return null;
+
+  const w = 680;
+  const h = 196;
+  const pad = { top: 14, right: 18, bottom: 30, left: 56 };
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+
+  const allVals = validLegs.flatMap((l) => l.equity_checkpoints.map((c) => c.equity));
+  allVals.push(1.0);
+  const rawMin = Math.min(...allVals);
+  const rawMax = Math.max(...allVals);
+  const span = rawMax - rawMin > 1e-6 ? rawMax - rawMin : 0.02;
+  const yMin = rawMin - span * 0.08;
+  const yMax = rawMax + span * 0.08;
+
+  const refCheckpoints = validLegs[0].equity_checkpoints;
+  const nPts = refCheckpoints.length;
+  const xToSvg = (i: number) =>
+    nPts <= 1 ? pad.left + plotW / 2 : pad.left + (i / (nPts - 1)) * plotW;
+  const yToSvg = (val: number) => pad.top + ((yMax - val) / (yMax - yMin)) * plotH;
+
+  const yTicks = [yMin, yMin + (yMax - yMin) * 0.5, yMax];
+  const xTickIdx = Array.from(
+    new Set([0, Math.floor((nPts - 1) * 0.33), Math.floor((nPts - 1) * 0.67), nPts - 1]),
+  );
+
+  return (
+    <div className="space-y-2" data-testid="ch7-brake-counterfactual-svg">
+      <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-text-2">
+        {validLegs.map((leg) => {
+          const meta = BRAKE_LEG_META[leg.label];
+          return (
+            <span key={leg.label} className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block w-3.5 h-0.5"
+                style={{
+                  backgroundColor: meta.dashed ? 'transparent' : meta.color,
+                  borderTop: meta.dashed ? `2px dashed ${meta.color}` : undefined,
+                }}
+              />
+              <span className="text-text">{leg.label}</span>
+            </span>
+          );
+        })}
+      </div>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="w-full h-auto block select-none"
+        role="img"
+        aria-label="Engine-native paired live-brake counterfactual normalized equity curves"
+      >
+        {yTicks.map((tick, idx) => {
+          const py = yToSvg(tick);
+          return (
+            <g key={idx}>
+              <line
+                x1={pad.left}
+                x2={w - pad.right}
+                y1={py}
+                y2={py}
+                stroke="var(--hairline)"
+                strokeDasharray="2 3"
+              />
+              <text
+                x={pad.left - 8}
+                y={py + 3}
+                textAnchor="end"
+                fill="var(--text-3)"
+                fontSize="10"
+                fontFamily="var(--f-mono)"
+              >
+                {`${((tick - 1) * 100) >= 0 ? '+' : ''}${((tick - 1) * 100).toFixed(1)}%`}
+              </text>
+            </g>
+          );
+        })}
+
+        <line
+          x1={pad.left}
+          x2={w - pad.right}
+          y1={yToSvg(1.0)}
+          y2={yToSvg(1.0)}
+          stroke="var(--hairline-strong)"
+          strokeDasharray="3 3"
+        />
+
+        {validLegs.map((leg, legIdx) => {
+          const meta = BRAKE_LEG_META[leg.label];
+          const pts = leg.equity_checkpoints;
+          const d = pts
+            .map((pt, i) => {
+              const px = xToSvg(
+                pts.length === nPts ? i : Math.round((i / Math.max(1, pts.length - 1)) * (nPts - 1)),
+              );
+              const py = yToSvg(pt.equity);
+              return `${i === 0 ? 'M' : 'L'}${px.toFixed(1)},${py.toFixed(1)}`;
+            })
+            .join(' ');
+          return (
+            <path
+              key={leg.label}
+              d={d}
+              fill="none"
+              stroke={meta.color}
+              strokeWidth={legIdx === 0 ? 2.4 : 1.75}
+              strokeOpacity={legIdx === 0 ? 0.9 : 0.85}
+              strokeDasharray={meta.dashed ? '5 3' : legIdx === 1 ? '8 3' : undefined}
+            />
+          );
+        })}
+
+        <line
+          x1={pad.left}
+          x2={w - pad.right}
+          y1={pad.top + plotH}
+          y2={pad.top + plotH}
+          stroke="var(--hairline-strong)"
+        />
+        {xTickIdx.map((idx) => (
+          <text
+            key={idx}
+            x={xToSvg(idx)}
+            y={pad.top + plotH + 16}
+            textAnchor={idx === 0 ? 'start' : idx === nPts - 1 ? 'end' : 'middle'}
+            fill="var(--text-3)"
+            fontSize="10"
+            fontFamily="var(--f-mono)"
+          >
+            {refCheckpoints[idx]?.date ?? ''}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
 }
 
 export function Chapter7Bot({
@@ -361,7 +536,7 @@ export function Chapter7Bot({
     [dailyRets, climateInput, bundle.trades, p],
   );
 
-  // 3-Year Stationary Block Bootstrap (756 sessions, 2,000 paths, seed 413)
+  // 3-Year Stationary Block Bootstrap (756 sessions, 2,000 paths, seed 413) — Client fallback/toggle
   const bootstrap3Y = useMemo(
     () =>
       computeStationaryBlockBootstrap3Y(dailyRets, {
@@ -372,6 +547,19 @@ export function Chapter7Bot({
       }),
     [dailyRets],
   );
+
+  // Engine-native Regime-Markov 3Y forward fan toggle (defaults to Engine when present)
+  const engineForwardFan = bundle.forwardFan ?? null;
+  const hasEngineForwardFan = Boolean(
+    engineForwardFan && engineForwardFan.quantiles_by_session.length > 0,
+  );
+  const [fanMode, setFanMode] = useState<'engine' | 'client'>(
+    hasEngineForwardFan ? 'engine' : 'client',
+  );
+  useEffect(() => {
+    setFanMode(hasEngineForwardFan ? 'engine' : 'client');
+  }, [bundle.summary.job_id, hasEngineForwardFan]);
+  const usingEngineFan = hasEngineForwardFan && fanMode === 'engine';
 
   // Edge-decay auto-brake simulator state
   const [decayPct, setDecayPct] = useState<number>(30);
@@ -1031,12 +1219,12 @@ export function Chapter7Bot({
     [activePsi.breakdown],
   );
 
-  // 3-Year Forward Fan chart data scaled to scenario.capitalUsd
-  const fan3YData = useMemo(
-    () =>
-      bootstrap3Y.checkpoints.map((cp) => ({
-        yearLabel: `${cp.yearFrac.toFixed(1)}y`,
-        yearFrac: cp.yearFrac,
+  // 3-Year Forward Fan chart data scaled to scenario.capitalUsd (Engine Markov default vs. Client Bootstrap)
+  const fan3YData = useMemo(() => {
+    if (usingEngineFan && engineForwardFan) {
+      return engineForwardFan.quantiles_by_session.map((cp) => ({
+        yearLabel: `${(cp.day / 252).toFixed(1)}y`,
+        yearFrac: cp.day / 252,
         band90: [
           cp.p5 * scenario.capitalUsd,
           cp.p95 * scenario.capitalUsd,
@@ -1050,19 +1238,86 @@ export function Chapter7Bot({
         p50Usd: cp.p50 * scenario.capitalUsd,
         p75Usd: cp.p75 * scenario.capitalUsd,
         p95Usd: cp.p95 * scenario.capitalUsd,
-      })),
-    [bootstrap3Y.checkpoints, scenario.capitalUsd],
-  );
+      }));
+    }
+    return bootstrap3Y.checkpoints.map((cp) => ({
+      yearLabel: `${cp.yearFrac.toFixed(1)}y`,
+      yearFrac: cp.yearFrac,
+      band90: [
+        cp.p5 * scenario.capitalUsd,
+        cp.p95 * scenario.capitalUsd,
+      ] as [number, number],
+      band50: [
+        cp.p25 * scenario.capitalUsd,
+        cp.p75 * scenario.capitalUsd,
+      ] as [number, number],
+      p5Usd: cp.p5 * scenario.capitalUsd,
+      p25Usd: cp.p25 * scenario.capitalUsd,
+      p50Usd: cp.p50 * scenario.capitalUsd,
+      p75Usd: cp.p75 * scenario.capitalUsd,
+      p95Usd: cp.p95 * scenario.capitalUsd,
+    }));
+  }, [usingEngineFan, engineForwardFan, bootstrap3Y.checkpoints, scenario.capitalUsd]);
 
-  const hist3YData = useMemo(
-    () =>
-      bootstrap3Y.terminalHistogram.map((b) => ({
-        ...b,
-        label: `${b.mid >= 0 ? '+' : ''}${b.mid.toFixed(0)}%`,
-        positive: b.mid >= 0,
-      })),
-    [bootstrap3Y.terminalHistogram],
-  );
+  const hist3YData = useMemo(() => {
+    if (usingEngineFan && engineForwardFan) {
+      return engineForwardFan.terminal_histogram.map((b) => {
+        const x0 = b.bin_start * 100;
+        const x1 = b.bin_end * 100;
+        const mid = (x0 + x1) / 2;
+        return {
+          x0,
+          x1,
+          mid,
+          count: b.count,
+          label: `${mid >= 0 ? '+' : ''}${mid.toFixed(0)}%`,
+          positive: mid >= 0,
+        };
+      });
+    }
+    return bootstrap3Y.terminalHistogram.map((b) => ({
+      ...b,
+      label: `${b.mid >= 0 ? '+' : ''}${b.mid.toFixed(0)}%`,
+      positive: b.mid >= 0,
+    }));
+  }, [usingEngineFan, engineForwardFan, bootstrap3Y.terminalHistogram]);
+
+  const activeFanSummary = useMemo(() => {
+    if (usingEngineFan && engineForwardFan) {
+      const trq = engineForwardFan.terminal_return_quantiles;
+      const mdd = engineForwardFan.max_dd_quantiles;
+      return {
+        nPaths: engineForwardFan.n_paths,
+        pPositive3Y: engineForwardFan.prob_positive_3y ?? null,
+        pPositive1Y: engineForwardFan.prob_positive_1y ?? null,
+        pPositive2Y: engineForwardFan.prob_positive_2y ?? null,
+        terminalPct: {
+          p5: (trq.p5 ?? 0) * 100,
+          p25: (trq.p25 ?? 0) * 100,
+          p50: (trq.p50 ?? 0) * 100,
+          p75: (trq.p75 ?? 0) * 100,
+          p95: (trq.p95 ?? 0) * 100,
+        },
+        maxDdPct: {
+          p50: (mdd.p50 ?? 0) * 100,
+          p95: (mdd.p95 ?? 0) * 100,
+        },
+      };
+    }
+    return {
+      nPaths: bootstrap3Y.nPaths,
+      pPositive3Y: bootstrap3Y.pPositive,
+      pPositive1Y: null as number | null,
+      pPositive2Y: null as number | null,
+      terminalPct: bootstrap3Y.terminalQuantilesPct,
+      maxDdPct: bootstrap3Y.maxDdQuantilesPct
+        ? {
+            p50: bootstrap3Y.maxDdQuantilesPct.p50,
+            p95: bootstrap3Y.maxDdQuantilesPct.p95,
+          }
+        : null,
+    };
+  }, [usingEngineFan, engineForwardFan, bootstrap3Y]);
 
   const riskRuleKeys = p ? Object.keys(p.risk_rules) : [];
   const hasMonitoringThresholds =
@@ -1085,7 +1340,8 @@ export function Chapter7Bot({
   const transportBtnClass =
     'inline-flex items-center gap-1 border border-hairline-strong bg-surface px-2.5 py-1 font-mono text-[11px] text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer';
 
-  const qTerm = bootstrap3Y.terminalQuantilesPct;
+  const qTerm = activeFanSummary.terminalPct;
+  const brakeCf = bundle.brakeCounterfactual ?? null;
 
   return (
     <div className="space-y-10" data-testid="chapter-7-bot">
@@ -1152,21 +1408,22 @@ export function Chapter7Bot({
                 : '—'
             }
           />
-          . Looking ahead three years via 2,000{' '}
+          . Looking ahead three years via {activeFanSummary.nPaths.toLocaleString()}{' '}
           <GlossaryTerm
             termKey="stationary_block_bootstrap"
+            label={usingEngineFan ? 'regime-Markov' : 'stationary block bootstrap'}
             liveValue={
-              qTerm ? `P50 ${fmtPct(qTerm.p50, 1)}` : '—'
+              qTerm ? `P50 ${fmtPct(qTerm.p50, 2)}` : '—'
             }
           />{' '}
           paths gives a median 3-year return of{' '}
           <LiveNum tone={(qTerm?.p50 ?? 0) >= 0 ? 'good' : 'bad'}>
-            {qTerm ? fmtPct(qTerm.p50, 1) : '—'}
+            {qTerm ? fmtPct(qTerm.p50, 2) : '—'}
           </LiveNum>{' '}
           with a{' '}
           <LiveNum>
-            {bootstrap3Y.pPositive != null
-              ? `${(bootstrap3Y.pPositive * 100).toFixed(1)}%`
+            {activeFanSummary.pPositive3Y != null
+              ? `${(activeFanSummary.pPositive3Y * 100).toFixed(1)}%`
               : '—'}
           </LiveNum>{' '}
           probability of finishing ahead of{' '}
@@ -2630,6 +2887,108 @@ export function Chapter7Bot({
         </EditorialExhibit>
       </div>
 
+      {/* Engine-Native Paired Live-Brake Counterfactual (Rust kernel_paired) */}
+      {brakeCf && brakeCf.legs.length > 0 && (
+        <EditorialExhibit
+          title="Engine-Native Paired Live-Brake Counterfactual"
+          subtitle={`${
+            brakeCf.mode === 'kernel_paired'
+              ? 'Verified Rust kernel-paired replay (kernel_paired)'
+              : 'Post-hoc overlay counterfactual (post_hoc_overlay)'
+          } · DD halt −${(brakeCf.dd_halt_pct * 100).toFixed(0)}% · Loss-streak halt ${brakeCf.loss_streak_halt} · Cooldown ${brakeCf.cooldown_sessions} sessions.`}
+          actions={
+            <StatusWord tone={brakeCf.mode === 'kernel_paired' ? 'good' : 'warn'}>
+              {brakeCf.mode}
+            </StatusWord>
+          }
+          footnote="Each leg replays the identical historical bar stream through the Rust execution kernel with raw unbraked rules, permanent drawdown/streak latch, or cooldown-resumed halting."
+        >
+          <div className="space-y-4" data-testid="ch7-brake-counterfactual">
+            <div className="overflow-x-auto">
+              <table
+                className="w-full text-left border-collapse text-xs font-mono tabular-nums"
+                data-testid="ch7-brake-counterfactual-table"
+              >
+                <thead>
+                  <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.04em] text-text-2">
+                    <th className="py-2 pr-3 font-normal">Policy Leg</th>
+                    <th className="py-2 px-2 text-right font-normal">Return %</th>
+                    <th className="py-2 px-2 text-right font-normal">Sharpe</th>
+                    <th className="py-2 px-2 text-right font-normal">Max DD %</th>
+                    <th className="py-2 px-2 text-right font-normal">Trades</th>
+                    <th className="py-2 px-2 text-right font-normal">% Halted</th>
+                    <th className="py-2 px-2 text-right font-normal">Avoided DD</th>
+                    <th className="py-2 px-2 text-right font-normal">Forgone Ret</th>
+                    <th className="py-2 pl-2 font-normal">Rust Block Reasons</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {brakeCf.legs.map((leg) => {
+                    const meta = BRAKE_LEG_META[leg.label];
+                    const reasonsText = formatBlockReasons(
+                      leg.block_reason_counts,
+                      brakeCf.dd_halt_pct,
+                      leg.label,
+                    );
+                    return (
+                      <tr key={leg.label}>
+                        <td className="py-2.5 pr-3 align-top">
+                          <div className="font-medium text-text">{leg.label}</div>
+                          <div className="font-sans text-[11px] text-text-3">
+                            {meta?.subtitle ?? leg.label}
+                          </div>
+                        </td>
+                        <td
+                          className={`py-2.5 px-2 text-right align-top font-medium ${
+                            leg.total_return_pct >= 0 ? 'text-mint' : 'text-alert'
+                          }`}
+                        >
+                          {fmtPct(leg.total_return_pct, 2)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-text">
+                          {leg.annualized_sharpe.toFixed(2)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-alert">
+                          {`−${leg.max_dd_pct.toFixed(2)}%`}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-text">
+                          {leg.n_trades}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-text-2">
+                          {`${leg.pct_sessions_halted.toFixed(1)}%`}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-mint">
+                          {`${leg.avoided_dd_pct >= 0 ? '+' : ''}${leg.avoided_dd_pct.toFixed(2)} pp`}
+                        </td>
+                        <td className="py-2.5 px-2 text-right align-top text-text-2">
+                          {`${leg.forgone_return_pct >= 0 ? '+' : ''}${leg.forgone_return_pct.toFixed(2)} pp`}
+                        </td>
+                        <td className="py-2.5 pl-2 align-top font-sans text-[11px] text-text-2">
+                          {reasonsText}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <BrakeCounterfactualSvg legs={brakeCf.legs} />
+
+            {brakeCf.legs.every(
+              (l) => Object.keys(l.block_reason_counts).length === 0 && l.pct_sessions_halted === 0,
+            ) && (
+              <EditorialNote label="Counterfactual parity:">
+                No halt tripped — max DD stayed below {(brakeCf.dd_halt_pct * 100).toFixed(0)}%
+                threshold (peak −{Math.max(...brakeCf.legs.map((l) => l.max_dd_pct)).toFixed(2)}%)
+                and cold streaks stayed below {brakeCf.loss_streak_halt} losses, so all three
+                normalized curves overlap identically.
+              </EditorialNote>
+            )}
+          </div>
+        </EditorialExhibit>
+      )}
+
       {/* Interactive Auto-Brake Edge-Decay Simulator */}
       <EditorialExhibit
         title="Interactive auto-brake edge-decay simulator"
@@ -2835,28 +3194,68 @@ export function Chapter7Bot({
       {/* Exhibit 6: Projected 3-Year Forward Fan & Terminal 3-Year Return Histogram */}
       <EditorialExhibit
         title="Projected 3-year forward fan & terminal return distribution"
-        subtitle={`756 trading sessions · 2,000 Politis–Romano stationary block-bootstrap paths (seed = 413) scaled to ${formatCompactUsd(scenario.capitalUsd)}.`}
-        footnote="Bootstrap projections resample historical daily returns under stationarity; they quantify sampling dispersion and volatility clustering, not guaranteed future returns."
+        subtitle={
+          usingEngineFan && engineForwardFan
+            ? `${engineForwardFan.horizon_sessions} trading sessions · ${engineForwardFan.n_paths.toLocaleString()} regime-Markov paths (${engineForwardFan.mode}, start=${engineForwardFan.starting_regime ?? 'calm'}, avg block ${engineForwardFan.avg_block_len}d, seed=${engineForwardFan.seed}) scaled to ${formatCompactUsd(scenario.capitalUsd)}.`
+            : `756 trading sessions · 2,000 Politis–Romano stationary block-bootstrap paths (seed = 413) scaled to ${formatCompactUsd(scenario.capitalUsd)}.`
+        }
+        actions={
+          hasEngineForwardFan ? (
+            <div
+              className="flex flex-wrap items-center gap-3"
+              role="group"
+              aria-label="3-year forward projection model"
+            >
+              <ToggleTextButton
+                active={usingEngineFan}
+                onClick={() => setFanMode('engine')}
+              >
+                Regime-Markov 3Y (Engine)
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={!usingEngineFan}
+                onClick={() => setFanMode('client')}
+              >
+                Stationary Bootstrap 3Y (Client)
+              </ToggleTextButton>
+            </div>
+          ) : undefined
+        }
+        footnote={
+          usingEngineFan
+            ? 'Engine-native regime-conditioned Markov block-bootstrap simulates 4-state stress transitions from the current state and samples daily return blocks conditional on each regime.'
+            : 'Bootstrap projections resample historical daily returns under stationarity; they quantify sampling dispersion and volatility clustering, not guaranteed future returns.'
+        }
       >
-        {bootstrap3Y.checkpoints.length === 0 || !qTerm ? (
+        {fan3YData.length === 0 || !qTerm ? (
           <p className="py-10 text-center text-xs text-text-2">
             Daily return series is required to project the 3-year forward bootstrap fan.
           </p>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-5" data-testid="ch7-forward-fan">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono tabular-nums">
               <div className="bg-surface px-3 py-2.5">
                 <div className="text-[10px] uppercase text-text-2">P(3Y &gt; 0)</div>
                 <div className="mt-1 text-sm font-medium text-text">
-                  {bootstrap3Y.pPositive != null
-                    ? `${(bootstrap3Y.pPositive * 100).toFixed(1)}%`
+                  {activeFanSummary.pPositive3Y != null
+                    ? `${(activeFanSummary.pPositive3Y * 100).toFixed(1)}%`
                     : '—'}
                 </div>
+                {activeFanSummary.pPositive1Y != null && activeFanSummary.pPositive2Y != null && (
+                  <div className="text-[10.5px] text-text-2">
+                    1Y {(activeFanSummary.pPositive1Y * 100).toFixed(1)}% · 2Y{' '}
+                    {(activeFanSummary.pPositive2Y * 100).toFixed(1)}%
+                  </div>
+                )}
               </div>
               <div className="bg-surface px-3 py-2.5">
                 <div className="text-[10px] uppercase text-text-2">P5 Downside (3Y)</div>
-                <div className="mt-1 text-sm font-medium text-alert">
-                  {fmtPct(qTerm.p5, 1)}
+                <div
+                  className={`mt-1 text-sm font-medium ${
+                    qTerm.p5 >= 0 ? 'text-text' : 'text-alert'
+                  }`}
+                >
+                  {fmtPct(qTerm.p5, 2)}
                 </div>
                 <div className="text-[10.5px] text-text-2">
                   {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p5 / 100))}
@@ -2869,7 +3268,7 @@ export function Chapter7Bot({
                     qTerm.p50 >= 0 ? 'text-mint' : 'text-alert'
                   }`}
                 >
-                  {fmtPct(qTerm.p50, 1)}
+                  {fmtPct(qTerm.p50, 2)}
                 </div>
                 <div className="text-[10.5px] text-text-2">
                   {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p50 / 100))}
@@ -2878,7 +3277,7 @@ export function Chapter7Bot({
               <div className="bg-surface px-3 py-2.5">
                 <div className="text-[10px] uppercase text-text-2">P95 Upside (3Y)</div>
                 <div className="mt-1 text-sm font-medium text-mint">
-                  {fmtPct(qTerm.p95, 1)}
+                  {fmtPct(qTerm.p95, 2)}
                 </div>
                 <div className="text-[10.5px] text-text-2">
                   {formatCompactUsd(scenario.capitalUsd * (1 + qTerm.p95 / 100))}
@@ -2887,14 +3286,14 @@ export function Chapter7Bot({
               <div className="bg-surface px-3 py-2.5">
                 <div className="text-[10px] uppercase text-text-2">Median 3Y Max DD</div>
                 <div className="mt-1 text-sm font-medium text-warn">
-                  {bootstrap3Y.maxDdQuantilesPct
-                    ? `−${bootstrap3Y.maxDdQuantilesPct.p50.toFixed(1)}%`
+                  {activeFanSummary.maxDdPct
+                    ? `−${activeFanSummary.maxDdPct.p50.toFixed(2)}%`
                     : '—'}
                 </div>
                 <div className="text-[10.5px] text-text-2">
                   P95 DD{' '}
-                  {bootstrap3Y.maxDdQuantilesPct
-                    ? `−${bootstrap3Y.maxDdQuantilesPct.p95.toFixed(1)}%`
+                  {activeFanSummary.maxDdPct
+                    ? `−${activeFanSummary.maxDdPct.p95.toFixed(2)}%`
                     : '—'}
                 </div>
               </div>
@@ -3050,7 +3449,10 @@ export function Chapter7Bot({
                             b && b.x0 != null && b.x1 != null
                               ? `[${b.x0.toFixed(1)}%, ${b.x1.toFixed(1)}%]`
                               : 'Bin';
-                          return [`${val} paths (${((val / bootstrap3Y.nPaths) * 100).toFixed(1)}%)`, range];
+                          return [
+                            `${val} paths (${((val / Math.max(1, activeFanSummary.nPaths)) * 100).toFixed(1)}%)`,
+                            range,
+                          ];
                         }}
                       />
                       <Bar dataKey="count" isAnimationActive={false}>

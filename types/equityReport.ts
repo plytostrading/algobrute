@@ -517,6 +517,170 @@ export interface StressBranchesSnapshot {
   note?: string | null;
 }
 
+// ---------------------------------------------------------------------------
+// Tier 2 Engine-Native Snapshots (Milestone 2 JSONs & Live API Contracts)
+// ---------------------------------------------------------------------------
+
+export interface ForwardFanQuantilePoint {
+  day: number;
+  p5: number;
+  p10: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p90: number;
+  p95: number;
+}
+
+export interface ForwardFanHistogramBin {
+  bin_start: number;
+  bin_end: number;
+  count: number;
+  fraction: number;
+}
+
+export interface ForwardProjectionFanSnapshot {
+  job_id: string;
+  quantiles_by_session: ForwardFanQuantilePoint[];
+  terminal_return_quantiles: Record<string, number>;
+  terminal_histogram: ForwardFanHistogramBin[];
+  max_dd_quantiles: Record<string, number>;
+  prob_positive_1y?: number | null;
+  prob_positive_2y?: number | null;
+  prob_positive_3y?: number | null;
+  transition_matrix: Record<string, Record<string, number>>;
+  starting_regime?: string | null;
+  mode: 'regime_markov_conditioned' | 'stationary_block_bootstrap';
+  avg_block_len: number;
+  n_paths: number;
+  horizon_sessions: number;
+  seed: number;
+  dd_halt_pct?: number | null;
+}
+
+export type BrakeCounterfactualLegLabel =
+  | 'raw_unbraked'
+  | 'live_braked_latch'
+  | 'live_braked_cooldown';
+
+export interface BrakeCounterfactualCheckpoint {
+  date: string;
+  equity: number;
+  drawdown_pct?: number | null;
+}
+
+export interface BrakeCounterfactualLeg {
+  label: BrakeCounterfactualLegLabel;
+  total_return_pct: number;
+  annualized_sharpe: number;
+  max_dd_pct: number;
+  n_trades: number;
+  pct_sessions_halted: number;
+  block_reason_counts: Record<string, number>;
+  equity_checkpoints: BrakeCounterfactualCheckpoint[];
+  avoided_dd_pct: number;
+  forgone_return_pct: number;
+}
+
+export interface BrakeCounterfactualSnapshot {
+  job_id: string;
+  mode: 'kernel_paired' | 'post_hoc_overlay';
+  dd_halt_pct: number;
+  loss_streak_halt: number;
+  cooldown_sessions: number;
+  legs: BrakeCounterfactualLeg[];
+}
+
+export interface EpisodeCurvePoint {
+  date: string;
+  equity: number;
+}
+
+export interface StressEpisodeReplayItem {
+  episode_id: string;
+  label: string;
+  start_date: string;
+  trough_date: string;
+  end_date: string;
+  covered: boolean;
+  n_sessions: number;
+  strategy_curve: EpisodeCurvePoint[];
+  benchmark_curve: EpisodeCurvePoint[];
+  episode_return_pct: number;
+  benchmark_return_pct: number;
+  excess_protection_pct: number;
+  max_dd_pct: number;
+  benchmark_max_dd_pct: number;
+  recovery_days: number | null;
+  trades_active: number;
+  pct_sessions_flat_cash: number;
+  net_friction_usd: number;
+  mode: 'fresh_capital_kernel_replay' | 'daily_returns_slice';
+}
+
+export interface StressEpisodesSnapshot {
+  job_id: string;
+  mode: 'fresh_capital_kernel_replay' | 'daily_returns_slice';
+  episodes: StressEpisodeReplayItem[];
+}
+
+export interface ClimateCellMetrics {
+  cell_key: string;
+  market_regime: string | null;
+  stress_level: string;
+  n_sessions: number;
+  occupancy_pct: number;
+  annualized_return_pct: number | null;
+  annualized_vol_pct: number | null;
+  sharpe: number | null;
+  trade_count: number;
+  win_rate: number | null;
+  wilson_ci95: [number, number] | null;
+  student_t_ci95: [number, number] | null;
+  verdict: 'Win' | 'Struggle' | 'Fail' | 'Insufficient n<30';
+}
+
+export interface ClimateScenarioMix {
+  name: string;
+  regime_weights: Record<string, number>;
+  expected_annualized_return_pct: number;
+  expected_annualized_vol_pct: number;
+  expected_sharpe: number | null;
+}
+
+export interface ClimateOutlookSnapshot {
+  job_id: string;
+  cells_12: ClimateCellMetrics[];
+  stress_marginals: ClimateCellMetrics[];
+  transition_matrix: Record<string, Record<string, number>>;
+  scenarios: ClimateScenarioMix[];
+  breakeven_crisis_share: number | null;
+  advisor_verdict: string;
+  p01_calibration_warning: string;
+  current_date: string | null;
+  current_market_regime: string | null;
+  current_stress_level: string | null;
+  current_p01_raw: number | null;
+  total_sessions: number;
+  total_trades: number;
+  label_source: string;
+}
+
+export interface CreateLiveJitSectionPayload {
+  question: string;
+  chapter_id?: number;
+  chapter_scope?: number;
+  chapterScope?: number;
+  use_llm?: boolean;
+  seed?: number;
+}
+
+export interface PatchLiveJitSectionPayload {
+  pinned?: boolean;
+  popped_out?: boolean;
+  poppedOut?: boolean;
+}
+
 export interface AB413ReceiptStrategy {
   index: number;
   strategy_id: string;
@@ -633,6 +797,11 @@ export interface EquityReportBundle {
   v25Climate?: V25ClimateSnapshot | null;
   holdoutReplay?: HoldoutReplaySnapshot | null;
   stressBranches?: StressBranchesSnapshot | null;
+  /** Optional Tier 2 engine-native snapshots (404-tolerant; null/undefined when absent). */
+  forwardFan?: ForwardProjectionFanSnapshot | null;
+  brakeCounterfactual?: BrakeCounterfactualSnapshot | null;
+  stressEpisodes?: StressEpisodesSnapshot | null;
+  climateOutlook?: ClimateOutlookSnapshot | null;
 }
 
 // ---------------------------------------------------------------------------

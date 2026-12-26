@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQueries } from '@tanstack/react-query';
 import {
@@ -36,7 +36,12 @@ import {
   useLiveEquityReportBundle,
   useResubmitBacktestWithLineage,
 } from '@/hooks/useEquityReport';
-import { fetchAB413Bundle } from '@/lib/equityReportApi';
+import {
+  deleteLiveJitSection,
+  fetchAB413Bundle,
+  fetchLiveJitSections,
+  patchLiveJitSection,
+} from '@/lib/equityReportApi';
 import {
   buildWeatherSeries,
   closedTradesByExit,
@@ -530,10 +535,46 @@ export function EquityReportShell({
     [scenario, defaultTrialsN, setScenario, resetScenario, viewMode],
   );
 
-  // Persist pinned JIT sections to localStorage
+  const jitSectionsRef = useRef<JitReportSectionSpec[]>(jitSections);
+  jitSectionsRef.current = jitSections;
+  const [liveJitHydrated, setLiveJitHydrated] = useState(false);
+
+  // Hydrate JIT sections: Live API (`GET /api/backtest/{jobId}/jit-sections`) when in Live mode,
+  // preserving `localStorage` fallback in Fixture mode or if Live JIT endpoint is unavailable.
+  const activeLiveJobId =
+    !useFixtureMode && bundle?.dataSource === 'live' ? bundle.summary.job_id : null;
+
   useEffect(() => {
-    savePinnedJitSections(jitSections);
-  }, [jitSections]);
+    if (!activeLiveJobId) {
+      setLiveJitHydrated(false);
+      setJitSections(loadPinnedJitSections());
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      const remote = await fetchLiveJitSections(activeLiveJobId);
+      if (cancelled) return;
+      if (remote !== null) {
+        setLiveJitHydrated(true);
+        setJitSections(remote);
+      } else {
+        setLiveJitHydrated(false);
+        setJitSections(loadPinnedJitSections());
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeLiveJobId]);
+
+  // Persist pinned local/fixture JIT sections to localStorage (never clobbering with Live DB rows)
+  useEffect(() => {
+    if (!activeLiveJobId || !liveJitHydrated) {
+      savePinnedJitSections(jitSections.filter((s) => s.source !== 'live_api'));
+    }
+  }, [jitSections, activeLiveJobId, liveJitHydrated]);
 
   const savedSectionIds = useMemo(
     () => new Set(jitSections.map((s) => s.id)),
@@ -560,28 +601,45 @@ export function EquityReportShell({
     [],
   );
 
-  const handleTogglePinById = useCallback((sectionId: string) => {
-    setJitSections((prev) =>
-      prev.map((s) => (s.id === sectionId ? { ...s, pinned: !s.pinned } : s)),
-    );
-  }, []);
-
-  const handlePinFromDrawer = useCallback((spec: JitReportSectionSpec) => {
-    setJitSections((prev) => {
-      const existing = prev.find((item) => item.id === spec.id);
-      if (existing) {
-        return prev.map((s) =>
-          s.id === spec.id ? { ...s, pinned: !s.pinned } : s,
-        );
+  const handleTogglePinById = useCallback(
+    (sectionId: string) => {
+      const target = jitSectionsRef.current.find((s) => s.id === sectionId);
+      if (!target) return;
+      const nextPinned = !target.pinned;
+      setJitSections((prev) =>
+        prev.map((s) => (s.id === sectionId ? { ...s, pinned: nextPinned } : s)),
+      );
+      if (activeLiveJobId && target.source === 'live_api') {
+        void patchLiveJitSection(activeLiveJobId, sectionId, { pinned: nextPinned });
       }
-      return [{ ...spec, pinned: true }, ...prev];
-    });
-  }, []);
+    },
+    [activeLiveJobId],
+  );
 
-  const handleTogglePopOutById = useCallback((sectionId: string) => {
-    setJitSections((prev) => {
-      const target = prev.find((s) => s.id === sectionId);
-      if (!target) return prev;
+  const handlePinFromDrawer = useCallback(
+    (spec: JitReportSectionSpec) => {
+      const existing = jitSectionsRef.current.find((item) => item.id === spec.id);
+      const nextPinned = existing ? !existing.pinned : true;
+      setJitSections((prev) => {
+        const cur = prev.find((item) => item.id === spec.id);
+        if (cur) {
+          return prev.map((s) =>
+            s.id === spec.id ? { ...s, pinned: nextPinned } : s,
+          );
+        }
+        return [{ ...spec, pinned: nextPinned }, ...prev];
+      });
+      if (activeLiveJobId && (existing?.source ?? spec.source) === 'live_api') {
+        void patchLiveJitSection(activeLiveJobId, spec.id, { pinned: nextPinned });
+      }
+    },
+    [activeLiveJobId],
+  );
+
+  const handleTogglePopOutById = useCallback(
+    (sectionId: string) => {
+      const target = jitSectionsRef.current.find((s) => s.id === sectionId);
+      if (!target) return;
       const nextPopped = !target.poppedOut;
       if (nextPopped) {
         setActiveDynamicSectionId(sectionId);
@@ -589,24 +647,40 @@ export function EquityReportShell({
         setActiveDynamicSectionId((cur) => (cur === sectionId ? null : cur));
         setActiveChapter(target.chapterScope);
       }
-      return prev.map((s) =>
-        s.id === sectionId ? { ...s, poppedOut: nextPopped } : s,
+      setJitSections((prev) =>
+        prev.map((s) =>
+          s.id === sectionId ? { ...s, poppedOut: nextPopped } : s,
+        ),
       );
-    });
-  }, []);
+      if (activeLiveJobId && target.source === 'live_api') {
+        void patchLiveJitSection(activeLiveJobId, sectionId, { popped_out: nextPopped });
+      }
+    },
+    [activeLiveJobId],
+  );
 
   const handlePopOutFromDrawer = useCallback(
     (spec: JitReportSectionSpec) => {
       upsertJitSection(spec, { poppedOut: true });
       setActiveDynamicSectionId(spec.id);
+      if (activeLiveJobId && spec.source === 'live_api') {
+        void patchLiveJitSection(activeLiveJobId, spec.id, { popped_out: true });
+      }
     },
-    [upsertJitSection],
+    [upsertJitSection, activeLiveJobId],
   );
 
-  const handleRemoveJitSection = useCallback((sectionId: string) => {
-    setJitSections((prev) => prev.filter((s) => s.id !== sectionId));
-    setActiveDynamicSectionId((cur) => (cur === sectionId ? null : cur));
-  }, []);
+  const handleRemoveJitSection = useCallback(
+    (sectionId: string) => {
+      const target = jitSectionsRef.current.find((s) => s.id === sectionId);
+      setJitSections((prev) => prev.filter((s) => s.id !== sectionId));
+      setActiveDynamicSectionId((cur) => (cur === sectionId ? null : cur));
+      if (activeLiveJobId && target?.source === 'live_api') {
+        void deleteLiveJitSection(activeLiveJobId, sectionId);
+      }
+    },
+    [activeLiveJobId],
+  );
 
   const handleChapterJitSubmit = useCallback(
     async (question: string) => {

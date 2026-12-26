@@ -11,29 +11,36 @@ import type {
   AbandonJobResponse,
   BacktestDiagnosticsSnapshot,
   BacktestRunWithLineageRequest,
+  BrakeCounterfactualSnapshot,
+  ClimateOutlookSnapshot,
   CompareJobsRequest,
   CompareJobsResponse,
+  CreateLiveJitSectionPayload,
   DailyReturnPoint,
   DeltaPacket,
   DeltaPacketRequest,
   EquityReportBundle,
   EquityTradeRecord,
+  ForwardProjectionFanSnapshot,
   HoldoutReplaySnapshot,
   HoldoutStatusResponse,
   HoldoutSummarySnapshot,
   KnobRegistryEntry,
   Passport12CellMatrix,
+  PatchLiveJitSectionPayload,
   SensitivityGridData,
   SensitivityGridResponse,
   SetupAttributionEntry,
   SetupAttributionResponse,
   StrategyPassportSnapshot,
   StressBranchesSnapshot,
+  StressEpisodesSnapshot,
   V25ClimateLatestState,
   V25ClimateSeriesPoint,
   V25ClimateSnapshot,
   WaitOverlapPolicy,
 } from '@/types/equityReport';
+import type { JitReportSectionSpec } from '@/lib/jitLayoutEngine';
 
 /**
  * Mirrors `_KNOB_REGISTRY` in algobrute/services/delta_packet_service.py:46-109.
@@ -327,6 +334,10 @@ export async function fetchLiveEquityReportBundle(
     holdoutStatus,
     passportRes,
     matrix12,
+    forwardFan,
+    brakeCounterfactual,
+    stressEpisodes,
+    climateOutlook,
   ] = await Promise.all([
     safeJson<EquityTradeRecord[]>(`/api/backtest/${jobId}/trades`),
     safeJson<CPCVChartData>(`/api/backtest/${jobId}/chart-data`),
@@ -343,6 +354,10 @@ export async function fetchLiveEquityReportBundle(
           `/api/backtest/by-passport/${summary.passport_id}/12cell-matrix`,
         )
       : Promise.resolve(null),
+    safeJson<ForwardProjectionFanSnapshot>(`/api/backtest/${jobId}/forward-fan`),
+    safeJson<BrakeCounterfactualSnapshot>(`/api/backtest/${jobId}/brake-counterfactual`),
+    safeJson<StressEpisodesSnapshot>(`/api/backtest/${jobId}/stress-episodes`),
+    safeJson<ClimateOutlookSnapshot>(`/api/backtest/${jobId}/climate-outlook`),
   ]);
 
   let passport: StrategyPassportSnapshot | null = null;
@@ -370,7 +385,138 @@ export async function fetchLiveEquityReportBundle(
     receiptStrategy: null,
     receipt: null,
     holdoutStatus,
+    forwardFan,
+    brakeCounterfactual,
+    stressEpisodes,
+    climateOutlook,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Live JIT Section Persistence CRUD (404 / network-error tolerant)
+// ---------------------------------------------------------------------------
+
+function isValidLiveJitSection(value: unknown): value is JitReportSectionSpec {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === 'string' &&
+    typeof v.title === 'string' &&
+    typeof v.question === 'string' &&
+    Array.isArray(v.blocks) &&
+    v.blocks.length > 0
+  );
+}
+
+/**
+ * Fetches persisted Option A JIT sections owned by the caller for a live job.
+ * Returns `null` when the backend route returns 404/non-OK or is unreachable
+ * so callers can cleanly keep local fallback persistence.
+ */
+export async function fetchLiveJitSections(
+  jobId: string,
+): Promise<JitReportSectionSpec[] | null> {
+  try {
+    const res = await apiFetch(
+      `/api/backtest/${encodeURIComponent(jobId)}/jit-sections`,
+    );
+    if (!res.ok) return null;
+    const parsed: unknown = await res.json();
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter(isValidLiveJitSection)
+      .map((section) => ({ ...section, source: 'live_api' as const }));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Generates and persists an Option A JIT section via the live backend API.
+ * Returns `null` on 404/non-OK/network errors so callers can transparently fall
+ * back to deterministic Tier A local computation.
+ */
+export async function createLiveJitSection(
+  jobId: string,
+  payload: CreateLiveJitSectionPayload,
+): Promise<JitReportSectionSpec | null> {
+  const chapterId =
+    payload.chapter_id ?? payload.chapter_scope ?? payload.chapterScope ?? 0;
+  try {
+    const body: Record<string, unknown> = {
+      chapter_id: chapterId,
+      question: payload.question,
+    };
+    if (payload.use_llm !== undefined) body.use_llm = payload.use_llm;
+    if (payload.seed !== undefined) body.seed = payload.seed;
+
+    const res = await apiFetch(
+      `/api/backtest/${encodeURIComponent(jobId)}/jit-section`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.ok) return null;
+    const parsed: unknown = await res.json();
+    if (!isValidLiveJitSection(parsed)) return null;
+    return { ...parsed, source: 'live_api' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Updates pin / pop-out state on a persisted live JIT section.
+ * Returns the updated section on 2xx, or `null` on 404/non-OK/network error.
+ */
+export async function patchLiveJitSection(
+  jobId: string,
+  sectionId: string,
+  patch: PatchLiveJitSectionPayload,
+): Promise<JitReportSectionSpec | null> {
+  const body: Record<string, boolean> = {};
+  if (patch.pinned !== undefined) body.pinned = patch.pinned;
+  const poppedOut =
+    patch.popped_out !== undefined ? patch.popped_out : patch.poppedOut;
+  if (poppedOut !== undefined) body.popped_out = poppedOut;
+
+  try {
+    const res = await apiFetch(
+      `/api/backtest/${encodeURIComponent(jobId)}/jit-sections/${encodeURIComponent(sectionId)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!res.ok) return null;
+    const parsed: unknown = await res.json();
+    if (!isValidLiveJitSection(parsed)) return null;
+    return { ...parsed, source: 'live_api' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deletes a persisted live JIT section.
+ * Returns `true` on 2xx (e.g. 204 No Content), `false` on 404/non-OK/network error.
+ */
+export async function deleteLiveJitSection(
+  jobId: string,
+  sectionId: string,
+): Promise<boolean> {
+  try {
+    const res = await apiFetch(
+      `/api/backtest/${encodeURIComponent(jobId)}/jit-sections/${encodeURIComponent(sectionId)}`,
+      { method: 'DELETE' },
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function postRunBacktestWithLineage(
@@ -539,6 +685,10 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     v25ClimateRaw,
     holdoutReplay,
     stressBranches,
+    forwardFan,
+    brakeCounterfactual,
+    stressEpisodes,
+    climateOutlook,
   ] = await Promise.all([
     fetchAB413Receipt(),
     load<BacktestJobSummary>('by_passport.json'),
@@ -555,6 +705,10 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     loadOptional<RawColumnarV25Climate>('v25_climate.json'),
     loadOptional<HoldoutReplaySnapshot>('holdout_replay.json'),
     loadOptional<StressBranchesSnapshot>('stress_branches.json'),
+    loadOptional<ForwardProjectionFanSnapshot>('forward_fan.json'),
+    loadOptional<BrakeCounterfactualSnapshot>('brake_counterfactual.json'),
+    loadOptional<StressEpisodesSnapshot>('stress_episodes.json'),
+    loadOptional<ClimateOutlookSnapshot>('climate_outlook.json'),
   ]);
 
   const v25Climate = hydrateV25Climate(v25ClimateRaw);
@@ -601,6 +755,10 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     v25Climate,
     holdoutReplay,
     stressBranches,
+    forwardFan,
+    brakeCounterfactual,
+    stressEpisodes,
+    climateOutlook,
   };
 }
 

@@ -11,7 +11,7 @@
  *     `tier_b_handoff` block declaring the `+1 search trial` DSR budget cost.
  */
 
-import { apiFetch } from '@/lib/api';
+import { createLiveJitSection } from '@/lib/equityReportApi';
 import {
   buildWeatherSeries,
   closedTradesByExit,
@@ -182,14 +182,18 @@ export type JitToolId =
   | 'regime_crisis_filter'
   | 'crash_episode_deep_dive'
   | 'edge_decay_and_brake_sim'
+  | 'brake_counterfactual_analysis'
   | 'custom_horizon_bootstrap_fan'
+  | 'custom_horizon_forward_fan'
   | 'trade_concentration_and_excursion'
   | 'strategy_head_to_head_compare'
+  | 'climate_outlook_sensitivity'
   | 'cost_and_slippage_sensitivity'
   | 'tier_b_rule_change_preview';
 
 export interface JitReportSectionSpec {
   id: string;
+  job_id?: string | null;
   chapterScope: ReportChapterId;
   question: string;
   title: string;
@@ -197,6 +201,7 @@ export interface JitReportSectionSpec {
   tier: 'A' | 'B_preview';
   toolUsed: JitToolId;
   source?: 'local_tier_a' | 'live_api';
+  narration_source?: 'deterministic_grounded' | 'llm_validated';
   pinned: boolean;
   poppedOut: boolean;
   blocks: JitBlock[];
@@ -2184,47 +2189,22 @@ export function serializeJitSectionMarkdown(section: JitReportSectionSpec): stri
   return lines.join('\n');
 }
 
-function isValidJitSection(value: unknown): value is JitReportSectionSpec {
-  if (!value || typeof value !== 'object') return false;
-  const v = value as Record<string, unknown>;
-  return (
-    typeof v.id === 'string' &&
-    typeof v.title === 'string' &&
-    typeof v.question === 'string' &&
-    Array.isArray(v.blocks) &&
-    v.blocks.length > 0
-  );
-}
-
 /**
  * Live-capable JIT query helper: attempts `POST /api/backtest/{jobId}/jit-section`
- * when `mode === 'live'`, and falls back cleanly to `runLocalJitQuery` with
- * `source: 'local_tier_a'` if the backend endpoint is unavailable.
+ * via `createLiveJitSection` when `mode === 'live'`, and falls back cleanly to
+ * `runLocalJitQuery` with `source: 'local_tier_a'` if the backend endpoint is
+ * unavailable or returns an error.
  */
 export async function queryJitSection(
   params: QueryJitSectionInput,
 ): Promise<JitReportSectionSpec> {
   if (params.mode === 'live' && params.jobId) {
-    try {
-      const res = await apiFetch(
-        `/api/backtest/${encodeURIComponent(params.jobId)}/jit-section`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: params.question,
-            chapter_scope: params.chapterScope,
-          }),
-        },
-      );
-      if (res.ok) {
-        const parsed: unknown = await res.json();
-        if (isValidJitSection(parsed)) {
-          return { ...parsed, source: 'live_api' };
-        }
-      }
-    } catch {
-      // Fall through transparently to local Tier A execution.
+    const liveSection = await createLiveJitSection(params.jobId, {
+      chapter_id: params.chapterScope,
+      question: params.question,
+    });
+    if (liveSection) {
+      return liveSection;
     }
 
     const fallback = runLocalJitQuery(params);

@@ -1,5 +1,5 @@
 {
-  "job_id": "27774667-745f-40a5-b6f3-f73f58fda106",
+  "job_id": "8714200c-e139-46ed-8d17-2b96cd975731",
   "status": "complete",
   "strategy_id": "ref_mr_connors_rsi2",
   "strategy_name": "Reference Mean-Reversion Connors RSI(2) (Long-Only)",
@@ -7,9 +7,9 @@
   "profile": "standard",
   "progress_phase": null,
   "diagnostics_ref": null,
-  "generated_at": "2026-12-26T08:31:53.625055Z",
+  "generated_at": "2026-12-26T10:00:18.119741Z",
   "stage_timings_seconds": {
-    "total": 183.533
+    "total": 207.022
   },
   "stage_cpu_seconds": {},
   "output_summary": {
@@ -34,7 +34,7 @@
     "warped_stress_branches": 24,
     "breakeven_slippage_bps": 12.6873,
     "cost_pct_per_trade": 0.044944,
-    "artifact_manifest_sha256": "2ee723d9cc1bf7fcb4d02edab9b3b89c82de06a186ce900ce8ec11f75d1567c0"
+    "artifact_manifest_sha256": "bce695eda75cbf337bc26409a712e946745359eaac92c1d4a6031e955049eda9"
   },
   "weak_signal": null,
   "findings": []

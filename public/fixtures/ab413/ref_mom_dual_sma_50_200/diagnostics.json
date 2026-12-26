@@ -1,5 +1,5 @@
 {
-  "job_id": "88e4560a-651b-4785-ab56-c3f6595716ba",
+  "job_id": "ec4a8bf8-ddc8-4160-9dbc-107ea730b778",
   "status": "complete",
   "strategy_id": "ref_mom_dual_sma_50_200",
   "strategy_name": "Reference Momentum Dual SMA 50/200 (Long-Only)",
@@ -7,9 +7,9 @@
   "profile": "standard",
   "progress_phase": null,
   "diagnostics_ref": null,
-  "generated_at": "2026-12-26T08:34:39.550593Z",
+  "generated_at": "2026-12-26T10:03:23.479407Z",
   "stage_timings_seconds": {
-    "total": 165.799
+    "total": 181.998
   },
   "stage_cpu_seconds": {},
   "output_summary": {
@@ -36,7 +36,7 @@
     "warped_stress_branches": 24,
     "breakeven_slippage_bps": 99.4694,
     "cost_pct_per_trade": 0.034243,
-    "artifact_manifest_sha256": "b259cc9abce543d4c01d99ecd5a278f39dd5d8f837149ef1d3f53c9a67f9732e"
+    "artifact_manifest_sha256": "0aea29aa492678ea13bf9612d302263e1ec168b444d5baa73c3b1ca533bab813"
   },
   "weak_signal": null,
   "findings": []

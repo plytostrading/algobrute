@@ -103,7 +103,9 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
   const [hoverCell, setHoverCell] = useState<{ r: number; c: number } | null>(null);
 
   if (block.kind === 'heatmap' && block.heatmap) {
-    const { xLabels, yLabels, values, valueSuffix = '', invertColor = false } = block.heatmap;
+    const { xLabels, yLabels, values } = block.heatmap;
+    const valueSuffix = block.heatmap.valueSuffix ?? '';
+    const invertColor = Boolean(block.heatmap.invertColor);
     const flatFinite = values
       .flat()
       .filter((v): v is number => v != null && Number.isFinite(v));

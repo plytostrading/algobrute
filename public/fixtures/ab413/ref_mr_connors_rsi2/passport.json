@@ -1,11 +1,11 @@
 {
-  "passport_id": "0e7f0e9a-0ae4-49da-a619-4fe1df2a5f9c",
+  "passport_id": "5e9b9709-907d-431b-a249-c2af39222245",
   "passport_version": 1,
   "strategy_id": "ref_mr_connors_rsi2",
   "strategy_class": "RefMeanReversionConnorsStrategy",
   "ticker": "AAPL",
-  "created_at": "2026-12-26T08:31:52.834164Z",
-  "discovery_run_id": "27774667-745f-40a5-b6f3-f73f58fda106",
+  "created_at": "2026-12-26T10:00:17.134328Z",
+  "discovery_run_id": "8714200c-e139-46ed-8d17-2b96cd975731",
   "parent_passport_id": null,
   "data_hash": "2e535ba3d029ad05f83994cb69997cd2484fb2e0882085d8cd69a3d73a3f101d",
   "data_start_date": "2019-01-02",
@@ -77,7 +77,7 @@
     0,
     0
   ],
-  "cpcv_trade_records_ref": "cpcv:ref_mr_connors_rsi2:AAPL:27774667-745f-40a5-b6f3-f73f58fda106",
+  "cpcv_trade_records_ref": "cpcv:ref_mr_connors_rsi2:AAPL:8714200c-e139-46ed-8d17-2b96cd975731",
   "backtest_win_rate": 0.6483516483516484,
   "backtest_payoff_ratio": 0.6391114876792825,
   "backtest_avg_return": 0.2537452367793699,
@@ -665,7 +665,7 @@
         {
           "evidence_type": "invariant",
           "artifact_uri_or_path": "passport://hierarchical-governance",
-          "generated_at": "2026-12-26T08:31:52.834164Z",
+          "generated_at": "2026-12-26T10:00:17.134328Z",
           "covers_method_version": "wf_v1",
           "summary": "Observed 0 governance packets during walk-forward policy inference.",
           "blocking_findings": []
@@ -723,7 +723,7 @@
         {
           "evidence_type": "differential",
           "artifact_uri_or_path": "passport://bootstrap-statistics",
-          "generated_at": "2026-12-26T08:31:52.834164Z",
+          "generated_at": "2026-12-26T10:00:17.134328Z",
           "covers_method_version": "v1",
           "summary": "Offline bootstrap/statistical evidence assembled from discovery outputs; deployment_approved=False.",
           "blocking_findings": [
@@ -793,5 +793,5 @@
   "discovery_provenance_sha256": null,
   "warped_stress_branches_evaluated": 24,
   "warped_stress_passed": false,
-  "content_hash": "fa8803fa347b9d4200655f1969b31fa8790797b042b8de8acbbd027fec42e8ca"
+  "content_hash": "4c11a8f28ec0c90d6e7f51266d3b4ff7271c07f8f52344bd289148b0a75b7251"
 }

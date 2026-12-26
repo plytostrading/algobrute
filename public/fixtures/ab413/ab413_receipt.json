@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-26T08:34:39.802881+00:00",
+  "generated_at_utc": "2026-12-26T10:03:26.844563+00:00",
   "ticker": "AAPL",
-  "total_wall_seconds": 523.71,
+  "total_wall_seconds": 601.0,
   "custody_0400_touched": false,
   "options_dependencies": 0,
   "stress_fill_mode": "TouchDiagnostic",
@@ -17,10 +17,10 @@
     {
       "index": 1,
       "strategy_id": "ref_trend_donchian_55_20",
-      "job_id": "b753c346-92ba-4e17-af82-56268db1cbc3",
-      "passport_id": "6c8021e2-4732-4dda-a743-a862e9734e9e",
-      "artifact_root_uri": "/home/smalik/.gemini/antigravity/brain/edb8aba0-cdc3-45df-be85-e14c601b2749/scratch/ab413_snapshots/artifacts/b753c346-92ba-4e17-af82-56268db1cbc3",
-      "artifact_manifest_sha256": "1a51ea53a34bf422acecc953db6b1d253cc0eaf46da15c80442c328c5ed0ae5c",
+      "job_id": "06c36d25-466d-480b-abdf-8bc3552d88f6",
+      "passport_id": "129160e6-980e-444f-9379-b6c522649db5",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/06c36d25-466d-480b-abdf-8bc3552d88f6",
+      "artifact_manifest_sha256": "c0fca57bb21d04f7aeabd22876e692129284e2b9272810bd8920375f5c9c2e3c",
       "disc_trades": 34,
       "non_null_exit_reasons": 34,
       "distinct_exit_reasons": [
@@ -51,7 +51,69 @@
       "holdout_sharpe": 0.22,
       "holdout_replay_bars": 316,
       "holdout_replay_trades": 8,
-      "wall_seconds": 173.54,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 6.44,
+        "p5_terminal_pct": 1.97,
+        "p95_terminal_pct": 11.04,
+        "prob_positive_3y": 0.9935
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 10.2084,
+            "max_dd_pct": 2.0993,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 10.2084,
+            "max_dd_pct": 2.0993,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 10.2084,
+            "max_dd_pct": 2.0993,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": 0.4582,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -2.5824,
+          "max_dd_pct": 0.0866,
+          "trades_active": 1
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -1.027,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 27.5868,
+          "max_dd_pct": 1.2427,
+          "trades_active": 3
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": 0.0,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.9769,
+          "max_dd_pct": 0.0,
+          "trades_active": 0
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 0.906058,
+        "scenarios": {
+          "Historical Discovery": 1.456,
+          "Trailing 63d Current": 3.3305,
+          "1-Year Markov Forward P^h": 1.5341,
+          "Adverse Bear-Stress 2x": 0.8348
+        }
+      },
+      "wall_seconds": 201.01,
       "files": [
         "cpcv_fans.arrow",
         "daily_returns.parquet",
@@ -65,10 +127,10 @@
     {
       "index": 2,
       "strategy_id": "ref_mr_connors_rsi2",
-      "job_id": "27774667-745f-40a5-b6f3-f73f58fda106",
-      "passport_id": "0e7f0e9a-0ae4-49da-a619-4fe1df2a5f9c",
-      "artifact_root_uri": "/home/smalik/.gemini/antigravity/brain/edb8aba0-cdc3-45df-be85-e14c601b2749/scratch/ab413_snapshots/artifacts/27774667-745f-40a5-b6f3-f73f58fda106",
-      "artifact_manifest_sha256": "2ee723d9cc1bf7fcb4d02edab9b3b89c82de06a186ce900ce8ec11f75d1567c0",
+      "job_id": "8714200c-e139-46ed-8d17-2b96cd975731",
+      "passport_id": "5e9b9709-907d-431b-a249-c2af39222245",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/8714200c-e139-46ed-8d17-2b96cd975731",
+      "artifact_manifest_sha256": "bce695eda75cbf337bc26409a712e946745359eaac92c1d4a6031e955049eda9",
       "disc_trades": 91,
       "non_null_exit_reasons": 91,
       "distinct_exit_reasons": [
@@ -99,7 +161,69 @@
       "holdout_sharpe": 0.9199,
       "holdout_replay_bars": 316,
       "holdout_replay_trades": 27,
-      "wall_seconds": 183.53,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 1.16,
+        "p5_terminal_pct": -2.47,
+        "p95_terminal_pct": 4.82,
+        "prob_positive_3y": 0.721
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 2.2704,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 2.2704,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 2.2704,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": -0.5008,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -3.5414,
+          "max_dd_pct": 1.4611,
+          "trades_active": 6
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -0.3955,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 28.2183,
+          "max_dd_pct": 1.0179,
+          "trades_active": 11
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": -0.7414,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.2355,
+          "max_dd_pct": 0.8368,
+          "trades_active": 3
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 1.0,
+        "scenarios": {
+          "Historical Discovery": 0.3313,
+          "Trailing 63d Current": 1.0721,
+          "1-Year Markov Forward P^h": 0.3575,
+          "Adverse Bear-Stress 2x": 0.0462
+        }
+      },
+      "wall_seconds": 207.02,
       "files": [
         "cpcv_fans.arrow",
         "daily_returns.parquet",
@@ -113,10 +237,10 @@
     {
       "index": 3,
       "strategy_id": "ref_mom_dual_sma_50_200",
-      "job_id": "88e4560a-651b-4785-ab56-c3f6595716ba",
-      "passport_id": "eda39dbc-70fa-449f-9e60-469f88681149",
-      "artifact_root_uri": "/home/smalik/.gemini/antigravity/brain/edb8aba0-cdc3-45df-be85-e14c601b2749/scratch/ab413_snapshots/artifacts/88e4560a-651b-4785-ab56-c3f6595716ba",
-      "artifact_manifest_sha256": "b259cc9abce543d4c01d99ecd5a278f39dd5d8f837149ef1d3f53c9a67f9732e",
+      "job_id": "ec4a8bf8-ddc8-4160-9dbc-107ea730b778",
+      "passport_id": "50d60424-e086-49c0-b198-8605bd14d65d",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/ec4a8bf8-ddc8-4160-9dbc-107ea730b778",
+      "artifact_manifest_sha256": "0aea29aa492678ea13bf9612d302263e1ec168b444d5baa73c3b1ca533bab813",
       "disc_trades": 38,
       "non_null_exit_reasons": 38,
       "distinct_exit_reasons": [
@@ -148,7 +272,69 @@
       "holdout_sharpe": 0.7312,
       "holdout_replay_bars": 316,
       "holdout_replay_trades": 7,
-      "wall_seconds": 165.8,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 5.89,
+        "p5_terminal_pct": 0.56,
+        "p95_terminal_pct": 11.58,
+        "prob_positive_3y": 0.9655
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 5.3058,
+            "max_dd_pct": 4.6453,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 5.3058,
+            "max_dd_pct": 4.6453,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 5.3058,
+            "max_dd_pct": 4.6453,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": 0.6338,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -2.4068,
+          "max_dd_pct": 1.4049,
+          "trades_active": 4
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -2.4591,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 26.1547,
+          "max_dd_pct": 2.4591,
+          "trades_active": 4
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": -0.7896,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.1873,
+          "max_dd_pct": 0.8732,
+          "trades_active": 1
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 0.772832,
+        "scenarios": {
+          "Historical Discovery": 1.0858,
+          "Trailing 63d Current": 3.5817,
+          "1-Year Markov Forward P^h": 1.1851,
+          "Adverse Bear-Stress 2x": 0.3034
+        }
+      },
+      "wall_seconds": 182.0,
       "files": [
         "cpcv_fans.arrow",
         "daily_returns.parquet",
