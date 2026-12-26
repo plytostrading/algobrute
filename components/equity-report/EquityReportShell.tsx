@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import { V3FaultPanel } from '@/components/v3/primitives/FaultPanel';
 import { Skeleton } from '@/components/ui/skeleton';
-import SectionInsightCard from '@/components/insights/SectionInsightCard';
+import { Speed2NarrativePanel } from '@/components/equity-report/Speed2NarrativePanel';
 import { useBacktestList } from '@/hooks/useBacktestWorkflow';
 import {
   useAB413Bundle,
@@ -35,6 +35,7 @@ import {
 } from '@/lib/speed1Prose';
 import type {
   BacktestRunWithLineageRequest,
+  DeltaPacket,
   EquityReportBundle,
   ReportChapterId,
   ReportViewMode,
@@ -79,6 +80,11 @@ export function EquityReportShell({
   const [lensDrawerOpen, setLensDrawerOpen] = useState(false);
   const [selectedLensId, setSelectedLensId] = useState<string | null>(null);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [sourcePreference, setSourcePreference] = useState<'auto' | 'live' | 'fixture'>(
+    forceFixture ? 'fixture' : 'auto',
+  );
+  const [reactiveSummary, setReactiveSummary] = useState<string | null>(null);
+  const [activeDeltaPacket, setActiveDeltaPacket] = useState<DeltaPacket | null>(null);
 
   const liveListQuery = useBacktestList();
   const completedLive = useMemo(
@@ -86,11 +92,13 @@ export function EquityReportShell({
     [liveListQuery.data],
   );
 
-  // Automatic fallback to AB-413 Fixture Preview when ?source=ab413 OR backend unreachable / empty
+  // Explicit toggle overrides auto-fallback; auto falls back to AB-413 fixtures when backend is unreachable or empty
   const useFixtureMode =
-    forceFixture ||
-    liveListQuery.isError ||
-    (!liveListQuery.isLoading && completedLive.length === 0);
+    sourcePreference === 'fixture'
+      ? true
+      : sourcePreference === 'live'
+        ? false
+        : liveListQuery.isError || (!liveListQuery.isLoading && completedLive.length === 0);
 
   const receiptQuery = useAB413Receipt(useFixtureMode);
   const fixtureStrategies = useMemo(
@@ -142,6 +150,23 @@ export function EquityReportShell({
     ? fixtureBundleQuery.data
     : liveBundleQuery.data;
 
+  const clearReactiveState = () => {
+    setReactiveSummary(null);
+    setActiveDeltaPacket(null);
+  };
+
+  const selectChapter = (chapter: ReportChapterId) => {
+    if (chapter !== activeChapter) {
+      clearReactiveState();
+      setActiveChapter(chapter);
+    }
+  };
+
+  const selectSource = (pref: 'live' | 'fixture') => {
+    clearReactiveState();
+    setSourcePreference(pref);
+  };
+
   const isLoading = useFixtureMode
     ? receiptQuery.isLoading || fixtureBundleQuery.isLoading
     : liveListQuery.isLoading || liveBundleQuery.isLoading;
@@ -185,19 +210,48 @@ export function EquityReportShell({
   }
 
   if (!bundle) {
+    const isExplicitLiveEmpty =
+      sourcePreference === 'live' &&
+      !liveListQuery.isLoading &&
+      (liveListQuery.isError || completedLive.length === 0);
     return (
-      <div className="p-6 max-w-[1440px] mx-auto">
+      <div className="p-6 max-w-[1440px] mx-auto" data-testid="equity-report-empty-state">
         <V3FaultPanel
-          eyebrow="Equity Report"
-          title="Unable to load backtest report"
-          sub="Neither a completed live backtest nor the AB-413 fixture snapshot could be loaded."
+          eyebrow="Equity Report · Live API"
+          title={
+            isExplicitLiveEmpty
+              ? liveListQuery.isError
+                ? 'Live API could not load backtests'
+                : 'No completed live backtests found'
+              : 'Unable to load backtest report'
+          }
+          sub={
+            isExplicitLiveEmpty
+              ? liveListQuery.isError
+                ? 'Check authentication and backend status (port 4001), or switch back to the AB-413 fixture snapshot.'
+                : 'Run and complete an equity backtest in Live API mode, or browse the real AB-413 fixture snapshot.'
+              : 'Neither a completed live backtest nor the AB-413 fixture snapshot could be loaded.'
+          }
           action={
-            <Link
-              href="/insights"
-              className="font-mono text-xs text-mint underline-offset-4 hover:underline"
-            >
-              ← Back to classic Insights
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {isExplicitLiveEmpty && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => selectSource('fixture')}
+                  className="font-mono text-xs"
+                >
+                  Switch to AB-413 Fixtures
+                </Button>
+              )}
+              <Link
+                href="/insights"
+                className="font-mono text-xs text-mint underline-offset-4 hover:underline"
+              >
+                ← Back to classic Insights
+              </Link>
+            </div>
           }
         />
       </div>
@@ -273,6 +327,41 @@ export function EquityReportShell({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {/* Data source toggle: Live API | AB-413 Fixtures */}
+            <div className="flex flex-col gap-1">
+              <span className="text-[10px] font-mono uppercase text-text-2">Source</span>
+              <div
+                className="inline-flex rounded-md border border-hairline-strong bg-surface-2 p-0.5"
+                role="group"
+                aria-label="Data source mode"
+              >
+                <button
+                  type="button"
+                  onClick={() => selectSource('live')}
+                  aria-pressed={!useFixtureMode}
+                  className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                    !useFixtureMode
+                      ? 'bg-surface text-text font-medium shadow-sm'
+                      : 'text-text-2 hover:text-text'
+                  }`}
+                >
+                  Live API
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectSource('fixture')}
+                  aria-pressed={useFixtureMode}
+                  className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                    useFixtureMode
+                      ? 'bg-surface text-text font-medium shadow-sm'
+                      : 'text-text-2 hover:text-text'
+                  }`}
+                >
+                  AB-413 Fixtures
+                </button>
+              </div>
+            </div>
+
             {/* Strategy switcher */}
             <div className="flex flex-col gap-1">
               <Label htmlFor="equity-strategy-select" className="text-[10px] font-mono uppercase text-text-2">
@@ -282,6 +371,7 @@ export function EquityReportShell({
                 <Select
                   value={selectedFixtureId}
                   onValueChange={(val) => {
+                    clearReactiveState();
                     setSelectedFixtureId(val);
                   }}
                 >
@@ -307,7 +397,10 @@ export function EquityReportShell({
               ) : (
                 <Select
                   value={selectedLiveJobId ?? ''}
-                  onValueChange={(val) => setSelectedLiveJobId(val || null)}
+                  onValueChange={(val) => {
+                    clearReactiveState();
+                    setSelectedLiveJobId(val || null);
+                  }}
                 >
                   <SelectTrigger
                     id="equity-strategy-select"
@@ -418,7 +511,7 @@ export function EquityReportShell({
               <button
                 key={ch.id}
                 type="button"
-                onClick={() => setActiveChapter(ch.id)}
+                onClick={() => selectChapter(ch.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`shrink-0 inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors ${
                   isActive
@@ -461,7 +554,7 @@ export function EquityReportShell({
                   Start with{' '}
                   <button
                     type="button"
-                    onClick={() => setActiveChapter(1)}
+                    onClick={() => selectChapter(1)}
                     className="text-mint underline-offset-4 hover:underline"
                   >
                     Chapter 1 · The Take
@@ -469,7 +562,7 @@ export function EquityReportShell({
                   for the breaking-point verdict, or{' '}
                   <button
                     type="button"
-                    onClick={() => setActiveChapter(2)}
+                    onClick={() => selectChapter(2)}
                     className="text-mint underline-offset-4 hover:underline"
                   >
                     Chapter 2 · The Idea
@@ -479,22 +572,15 @@ export function EquityReportShell({
               </section>
 
               <div className="xl:col-span-4 space-y-3">
-                {bundle.dataSource === 'live' ? (
-                  <SectionInsightCard
-                    jobId={bundle.summary.job_id}
-                    sectionKey="executive_summary"
-                  />
-                ) : (
-                  <div className="rounded-lg border border-dashed border-hairline-strong bg-surface-2/40 p-4 space-y-1.5 h-full flex flex-col justify-center">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-text-2">
-                      Speed-2 Narrative Slot
-                    </div>
-                    <p className="text-xs text-text-2 leading-relaxed">
-                      In Live API mode, `SectionInsightCard` loads cached `gpt_luna` prose
-                      validated by `AnnotationValidator` alongside Speed-1 deterministic claims.
-                    </p>
-                  </div>
-                )}
+                <Speed2NarrativePanel
+                  bundle={bundle}
+                  activeChapter={activeChapter}
+                  viewMode={viewMode}
+                  reactiveSummary={reactiveSummary}
+                  deltaPacket={activeDeltaPacket}
+                  lensOn={lensOn}
+                  onInspectLens={openLens}
+                />
               </div>
             </div>
 
@@ -543,6 +629,20 @@ export function EquityReportShell({
           </div>
         )}
 
+        {activeChapter !== 0 && (
+          <Speed2NarrativePanel
+            bundle={bundle}
+            activeChapter={activeChapter}
+            viewMode={viewMode}
+            reactiveSummary={reactiveSummary}
+            deltaPacket={activeDeltaPacket}
+            lensOn={lensOn}
+            onInspectLens={openLens}
+            compact
+            className="mb-6"
+          />
+        )}
+
         {activeChapter === 1 && (
           <Chapter1Take
             bundle={bundle}
@@ -585,6 +685,7 @@ export function EquityReportShell({
             viewMode={viewMode}
             lensOn={lensOn}
             onInspectLens={openLens}
+            onWhatIfChange={setReactiveSummary}
           />
         )}
 
@@ -594,6 +695,7 @@ export function EquityReportShell({
             viewMode={viewMode}
             lensOn={lensOn}
             onInspectLens={openLens}
+            onWhatIfChange={setReactiveSummary}
           />
         )}
 
@@ -603,6 +705,7 @@ export function EquityReportShell({
             viewMode={viewMode}
             lensOn={lensOn}
             onInspectLens={openLens}
+            onFrameChange={setReactiveSummary}
           />
         )}
 
@@ -613,6 +716,7 @@ export function EquityReportShell({
             viewMode={viewMode}
             lensOn={lensOn}
             onInspectLens={openLens}
+            onPacketChange={setActiveDeltaPacket}
           />
         )}
       </main>
