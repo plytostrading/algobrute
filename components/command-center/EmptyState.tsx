@@ -137,7 +137,7 @@ export default function EmptyState() {
       <section data-testid="onboarding-value-list">
         <div className="v3-section-head mb-4">
           <div>
-            <div className="eyebrow">What you'll get</div>
+            <div className="eyebrow">What you&apos;ll get</div>
             <h2 className="v3-h2" style={{ fontSize: 24 }}>
               Every strategy clears the same bar
             </h2>

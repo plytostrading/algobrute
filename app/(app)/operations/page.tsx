@@ -959,7 +959,7 @@ function MonitoringTabContent({
             <div className="eyebrow">Shadow sizer · canary mode</div>
             <div className="card-title">Telemetry coming in Slice 2.5</div>
             <div className="card-sub">
-              Alignment % between Shadow Sizer's hypothetical position sizes and
+              Alignment % between Shadow Sizer&apos;s hypothetical position sizes and
               live sizing will surface here once the canary stream is wired.
             </div>
           </div>
