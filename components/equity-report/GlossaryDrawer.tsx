@@ -66,7 +66,7 @@ function matchesQuery(entry: GlossaryTerm, normalizedQuery: string): boolean {
 }
 
 /**
- * Searchable, categorized 51-entry Plain-English Quantitative Glossary slide-over drawer.
+ * Searchable, categorized Plain-English Quantitative Glossary slide-over drawer.
  * Follows strict Warm Paper Editorial visual grammar (hairlines, display serif titles,
  * tabular mono micro-labels, zero pills, zero thick left-margin bars).
  */
@@ -216,7 +216,7 @@ export function GlossaryDrawer({
         }}
         data-er-theme={paperTheme}
         data-testid="glossary-drawer"
-        className="er-paper w-full sm:max-w-2xl overflow-y-auto border-hairline-strong bg-surface text-text px-6"
+        className="er-paper er-drawer-body w-full sm:max-w-2xl overflow-y-auto border-hairline-strong bg-surface text-text px-4 sm:px-6"
       >
         <SheetHeader className="border-b border-hairline pb-4 px-0">
           <div className="flex items-start justify-between gap-4">
@@ -233,7 +233,7 @@ export function GlossaryDrawer({
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close Glossary drawer"
-              className="font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer shrink-0 pt-1"
+              className="er-drawer-action font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer shrink-0 pt-1"
             >
               Close ×
             </button>
@@ -258,13 +258,13 @@ export function GlossaryDrawer({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search terms, abbreviations (DSR, MAE, PSI, bps), or topics…"
-                className="flex-1 min-w-0 bg-bg border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
+                className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 bg-bg border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
               />
               {search.trim().length > 0 && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="font-mono text-[11px] text-text-2 hover:text-text underline underline-offset-4 cursor-pointer shrink-0 px-1"
+                  className="er-drawer-action font-mono text-[11px] text-text-2 hover:text-text underline underline-offset-4 cursor-pointer shrink-0 px-1"
                 >
                   Clear
                 </button>

@@ -12,27 +12,44 @@
 import type {
   CPCVChartData,
   EquityCurvePoint,
+  EquityFanPoint,
   MarketPricePoint,
   Regime,
 } from '@/types/api';
 import type {
   BotImpactSummary,
+  ClimateOutlookSnapshot,
+  DailyReturnPoint,
   DeltaPacket,
   EquityReportBundle,
   EquityTradeRecord,
+  ExportValidationBootstrap,
+  ExportValidationSnapshot,
+  ExtendedCPCVChartData,
   GateCheckRow,
   GateFlip,
+  HoldoutReplaySnapshot,
+  HoldoutSummarySnapshot,
   MetricDelta,
+  Passport12CellEntry,
+  Passport12CellMatrix,
   ReportChapterId,
   SensitivityGridData,
   SetupAttributionEntry,
   StrategyPassportSnapshot,
   TradeDiffSummary,
+  V25ClimateSnapshot,
+  WalkForwardOptBundle,
+  WalkForwardOptRunResult,
+  WalkForwardOptSnapshot,
+  WalkForwardParameterDrift,
 } from '@/types/equityReport';
 
 // ---------------------------------------------------------------------------
 // Core Types & Palettes (Okabe-Ito colorblind-safe + Viridis)
 // ---------------------------------------------------------------------------
+
+export type AnyCPCVChartData = ExtendedCPCVChartData | CPCVChartData;
 
 export type Interval = readonly [number, number];
 export type RegimeId = 0 | 1 | 2 | 3;
@@ -430,7 +447,7 @@ export function closedTradesByExit(trades: EquityTradeRecord[]): EquityTradeReco
 /**
  * Computes daily simple returns r_t = E_t / E_{t-1} - 1 from chartData.paths[0].points.
  */
-export function dailyReturns(chart: CPCVChartData | null): DatedValue[] {
+export function dailyReturns(chart: AnyCPCVChartData | null): DatedValue[] {
   if (!chart) return [];
   const path0 = chart.paths.find((p) => p.path_id === 0) ?? chart.paths[0];
   const points = path0?.points ?? chart.mean_curve ?? [];
@@ -515,7 +532,7 @@ export interface LabelLagResult {
   responseRate: number | null;
 }
 
-export function buildWeatherSeries(chart: CPCVChartData | null): WeatherBar[] {
+export function buildWeatherSeries(chart: AnyCPCVChartData | null): WeatherBar[] {
   if (!chart) return [];
   const priceCurve = chart.market_price_curve ?? [];
   const path0 = chart.paths.find((p) => p.path_id === 0) ?? chart.paths[0];
@@ -1385,7 +1402,7 @@ export interface Capacity {
  * Computes mean-curve peak-to-trough max drawdown as a non-negative percentage
  * (e.g. 0.98 for -0.98% drawdown) because passport.bootstrap_max_dd_ci_upper === 0.
  */
-export function computeMeanCurveMaxDdPct(chart: CPCVChartData | null): number | null {
+export function computeMeanCurveMaxDdPct(chart: AnyCPCVChartData | null): number | null {
   if (!chart) return null;
   const pts =
     chart.mean_curve?.length > 0
@@ -2079,9 +2096,36 @@ export function computeGateFlips(
   });
 }
 
+/**
+ * Nullable-safe Probability of Backtest Overfitting (PBO) resolution.
+ * Precedence (`!== undefined`, never swallowing an explicit `null` via `??`):
+ *   1. `exportValidation.cpcv.pbo_probability`
+ *   2. `chartData.pbo_probability`
+ *   3. `passport.pbo`
+ */
+export function resolveBundlePbo(
+  bundle:
+    | Pick<EquityReportBundle, 'exportValidation' | 'chartData' | 'passport'>
+    | null
+    | undefined,
+): number | null {
+  if (!bundle) return null;
+  const expPbo = bundle.exportValidation?.cpcv?.pbo_probability;
+  if (expPbo !== undefined) {
+    return expPbo != null && Number.isFinite(expPbo) ? expPbo : null;
+  }
+  const cdPbo = bundle.chartData?.pbo_probability;
+  if (cdPbo !== undefined) {
+    return cdPbo != null && Number.isFinite(cdPbo) ? cdPbo : null;
+  }
+  const pbo = bundle.passport?.pbo;
+  return pbo != null && Number.isFinite(pbo) ? pbo : null;
+}
+
 /** Pure internal mirror of speed1Prose.buildGateRows statuses to avoid circular imports. */
 function buildPeerGateCheckRows(bundle: EquityReportBundle): GateCheckRow[] {
   const p = bundle.passport;
+  const resolvedPbo = resolveBundlePbo(bundle);
   const isStage2 = p?.stage2_certification_verdict != null;
 
   return [
@@ -2089,7 +2133,14 @@ function buildPeerGateCheckRows(bundle: EquityReportBundle): GateCheckRow[] {
     { id: 'ev_dsr', label: 'DSR ≥ 0.50 (trial-adjusted)', group: 'evidence', passed: p ? p.dsr >= 0.5 : null, displayValue: '', detail: '' },
     { id: 'ev_ci', label: 'Bootstrap Sharpe 95% CI > 0', group: 'evidence', passed: p ? p.bootstrap_sharpe_ci_lower > 0 : null, displayValue: '', detail: '' },
     { id: 'ev_mintrl', label: 'MinTRL Track Length', group: 'evidence', passed: p ? p.min_trl_passed : null, displayValue: '', detail: '' },
-    { id: 'ev_pbo', label: 'PBO ≤ 0.30', group: 'evidence', passed: p ? p.pbo <= 0.3 : null, displayValue: '', detail: '' },
+    {
+      id: 'ev_pbo',
+      label: 'PBO ≤ 0.30',
+      group: 'evidence',
+      passed: resolvedPbo != null ? resolvedPbo <= 0.3 : null,
+      displayValue: '',
+      detail: '',
+    },
     { id: 'ev_sensitivity', label: 'No Fragile Parameters', group: 'evidence', passed: p ? p.fragile_parameters.length === 0 : null, displayValue: '', detail: '' },
     { id: 'ev_warped_stress', label: 'Warped Stress Branches', group: 'evidence', passed: p?.warped_stress_passed ?? null, displayValue: '', detail: '' },
     { id: 'ev_mcs', label: 'Model Confidence Set (MCS)', group: 'evidence', passed: p ? p.mcs_included : null, displayValue: '', detail: '' },
@@ -3354,7 +3405,7 @@ export interface ClimateDayObservation {
 export type ClimateInput =
   | readonly WeatherBar[]
   | readonly ClimateDayObservation[]
-  | CPCVChartData
+  | AnyCPCVChartData
   | null
   | undefined;
 
@@ -3370,7 +3421,7 @@ function normalizeClimateSeries(v25Climate: ClimateInput): NormalizedClimateDay[
   if (!v25Climate) return [];
   const raw: readonly (WeatherBar | ClimateDayObservation)[] = Array.isArray(v25Climate)
     ? v25Climate
-    : buildWeatherSeries(v25Climate as CPCVChartData);
+    : buildWeatherSeries(v25Climate as AnyCPCVChartData);
 
   const out: NormalizedClimateDay[] = [];
   for (const row of raw) {
@@ -4997,7 +5048,2129 @@ export function exportFullTradesCsv(trades: readonly EquityTradeRecord[]): strin
 }
 
 // ---------------------------------------------------------------------------
-// 15. Plain-English 4-Part Quant Glossary (51 Terms across 5 Categories)
+// 14B. v10.4 Regime Episodes & Granular Behavioral Metrics (Chapter 3)
+// ---------------------------------------------------------------------------
+
+export interface ComputeRegimeEpisodesInput {
+  chartData: ExtendedCPCVChartData | null;
+  dailyReturns?: readonly DailyReturnPoint[] | null;
+  trades: readonly EquityTradeRecord[];
+  v25Climate?: V25ClimateSnapshot | null;
+  climateOutlook?: ClimateOutlookSnapshot | null;
+  passport?: StrategyPassportSnapshot | null;
+  matrix12?: Passport12CellMatrix | null;
+}
+
+export interface RegimeEpisodeItem {
+  episodeIndex: number;
+  startDate: string;
+  endDate: string;
+  consecutiveDays: number;
+  episodeReturnPct: number | null;
+  episodeMaxDdPct: number | null;
+  nTrades: number;
+  winRate: number | null;
+  avgTradeReturnPct: number | null;
+  peakStressHazard: number | null;
+}
+
+export interface RegimeDurationStats {
+  episodeCount: number;
+  totalDays: number;
+  occupancyPct: number;
+  minDays: number | null;
+  medianDays: number | null;
+  avgDays: number | null;
+  maxDays: number | null;
+}
+
+export interface RegimeEntryExitDrift {
+  stayedCount: number;
+  escalatedCount: number;
+  cooledCount: number;
+  changedCount: number;
+  stayedPct: number | null;
+  transitions: Record<string, number>;
+}
+
+export interface RegimeAccordionRow {
+  key: string;
+  label: string;
+  kind: '4state' | '12cell';
+  regimeId: RegimeId | null;
+  marketRegime: string | null;
+  stressLevel: string | null;
+  nTrades: number;
+  passportCount: number | null;
+  insufficient: boolean;
+  winRate: number | null;
+  winRateCi: Interval | null;
+  meanReturnPct: number | null;
+  meanReturnCi: Interval | null;
+  netPnlUsd: number;
+  profitFactor: number | null;
+  expectancy: number | null;
+  payoffRatio: number | null;
+  sortino: number | null;
+  sharpe: number | null;
+  var95Pct: number | null;
+  cvar95Pct: number | null;
+  avgMaePct: number | null;
+  worstMaePct: number | null;
+  avgMfePct: number | null;
+  bestMfePct: number | null;
+  avgHoldBars: number | null;
+  medHoldBars: number | null;
+  p95HoldBars: number | null;
+  maxWinStreak: number;
+  maxLossStreak: number;
+  exitReasonMix: Record<string, number>;
+  feeDragUsd: number | null;
+  kellyFraction: number | null;
+  maxPositionPct: number | null;
+  entryToExitDrift: RegimeEntryExitDrift;
+  duration: RegimeDurationStats;
+  episodes: RegimeEpisodeItem[];
+  qualified?: boolean | null;
+  status?: string | null;
+  qualificationReason?: string | null;
+  statsProjectedFrom?: string | null;
+  hasCellEvidence?: boolean | null;
+}
+
+export interface RegimeEpisodesAndMetricsResult {
+  totalSessions: number;
+  fourState: RegimeAccordionRow[];
+  twelveCell: RegimeAccordionRow[];
+}
+
+function normalizeStressNameToRegimeId(raw: string | number | null | undefined): RegimeId | null {
+  if (raw == null) return null;
+  if (typeof raw === 'number' && isRegimeId(raw)) return raw;
+  const upper = String(raw).trim().toUpperCase();
+  if (upper === '0' || upper === 'CALM' || upper === 'LOW_VOL') return 0;
+  if (upper === '1' || upper === 'NORMAL') return 1;
+  if (upper === '2' || upper === 'ELEVATED' || upper === 'ELEVATED_VOL') return 2;
+  if (upper === '3' || upper === 'CRISIS') return 3;
+  if (upper.includes('CRISIS')) return 3;
+  if (upper.includes('ELEVATED')) return 2;
+  if (upper.includes('NORMAL')) return 1;
+  if (upper.includes('CALM') || upper.includes('LOW_VOL')) return 0;
+  return null;
+}
+
+function extractTradeCompositeKey(
+  t: EquityTradeRecord,
+  sessionCompositeByDate: ReadonlyMap<string, string>,
+): string | null {
+  const globalCtx = t.entry_hierarchical_context?.global_context;
+  if (globalCtx?.market_regime && globalCtx?.stress_level) {
+    return `${String(globalCtx.market_regime).toLowerCase()}.${String(globalCtx.stress_level).toLowerCase()}`;
+  }
+  const byDate = sessionCompositeByDate.get(t.entry_date);
+  return byDate ?? null;
+}
+
+function computeDownsideSortino(returns: readonly number[]): number | null {
+  if (returns.length < 2) return null;
+  let sum = 0;
+  let downSq = 0;
+  let valid = 0;
+  for (let i = 0; i < returns.length; i++) {
+    const r = returns[i];
+    if (!Number.isFinite(r)) continue;
+    sum += r;
+    if (r < 0) downSq += r * r;
+    valid++;
+  }
+  if (valid < 2 || downSq <= 0) return null;
+  const mean = sum / valid;
+  const downRms = Math.sqrt(downSq / valid);
+  if (!Number.isFinite(downRms) || downRms <= 0) return null;
+  return (mean / downRms) * SQRT_252;
+}
+
+function computeCompoundReturnAndMaxDd(returns: readonly number[]): {
+  returnPct: number | null;
+  maxDdPct: number | null;
+} {
+  if (returns.length === 0) return { returnPct: null, maxDdPct: null };
+  let eq = 1.0;
+  let peak = 1.0;
+  let maxDd = 0;
+  let valid = 0;
+  for (let i = 0; i < returns.length; i++) {
+    const r = returns[i];
+    if (!Number.isFinite(r)) continue;
+    eq *= 1 + r;
+    if (eq > peak) peak = eq;
+    else if (peak > 0) {
+      const dd = ((peak - eq) / peak) * 100;
+      if (dd > maxDd) maxDd = dd;
+    }
+    valid++;
+  }
+  if (valid === 0) return { returnPct: null, maxDdPct: null };
+  return {
+    returnPct: (eq - 1) * 100,
+    maxDdPct: maxDd,
+  };
+}
+
+function lookupRiskRuleNumeric(
+  riskRules: Record<string, unknown> | undefined | null,
+  keys: readonly string[],
+  field: string,
+): number | null {
+  if (!riskRules) return null;
+  for (const k of keys) {
+    const entry = riskRules[k];
+    if (entry && typeof entry === 'object') {
+      const val = (entry as Record<string, unknown>)[field];
+      if (typeof val === 'number' && Number.isFinite(val)) return val;
+    }
+  }
+  return null;
+}
+
+function buildDurationStats(
+  episodes: readonly RegimeEpisodeItem[],
+  totalSessions: number,
+): RegimeDurationStats {
+  const counts = episodes.map((e) => e.consecutiveDays).sort((a, b) => a - b);
+  const totalDays = counts.reduce((acc, v) => acc + v, 0);
+  return {
+    episodeCount: counts.length,
+    totalDays,
+    occupancyPct: totalSessions > 0 ? (totalDays / totalSessions) * 100 : 0,
+    minDays: counts.length > 0 ? counts[0] : null,
+    medianDays: medianSorted(counts),
+    avgDays: counts.length > 0 ? totalDays / counts.length : null,
+    maxDays: counts.length > 0 ? counts[counts.length - 1] : null,
+  };
+}
+
+function computeGranularTradeMetrics(
+  bucketTrades: readonly EquityTradeRecord[],
+  bucketDailyReturns: readonly number[],
+  kind: '4state' | '12cell',
+  sessionRegimeByDate: ReadonlyMap<string, RegimeId>,
+  sessionCompositeByDate: ReadonlyMap<string, string>,
+): {
+  winRate: number | null;
+  winRateCi: Interval | null;
+  meanReturnPct: number | null;
+  meanReturnCi: Interval | null;
+  netPnlUsd: number;
+  profitFactor: number | null;
+  expectancy: number | null;
+  payoffRatio: number | null;
+  sortino: number | null;
+  sharpe: number | null;
+  var95Pct: number | null;
+  cvar95Pct: number | null;
+  avgMaePct: number | null;
+  worstMaePct: number | null;
+  avgMfePct: number | null;
+  bestMfePct: number | null;
+  avgHoldBars: number | null;
+  medHoldBars: number | null;
+  p95HoldBars: number | null;
+  maxWinStreak: number;
+  maxLossStreak: number;
+  exitReasonMix: Record<string, number>;
+  feeDragUsd: number | null;
+  entryToExitDrift: RegimeEntryExitDrift;
+} {
+  const nTrades = bucketTrades.length;
+  const wins = bucketTrades.filter((t) => (t.realized_pnl ?? 0) > 0).length;
+  const winRate = nTrades > 0 ? wins / nTrades : null;
+  const winRateCi = nTrades >= 2 ? wilsonInterval(wins, nTrades) : null;
+
+  const pctReturns = bucketTrades
+    .map((t) => t.realized_pnl_pct)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  const meanReturnPct = sampleMean(pctReturns);
+  const stdReturnPct = sampleStd(pctReturns);
+  const meanReturnCi: Interval | null =
+    meanReturnPct != null && stdReturnPct != null && pctReturns.length >= 2
+      ? [
+          meanReturnPct -
+            (tCrit95TwoSided(pctReturns.length - 1) * stdReturnPct) /
+              Math.sqrt(pctReturns.length),
+          meanReturnPct +
+            (tCrit95TwoSided(pctReturns.length - 1) * stdReturnPct) /
+              Math.sqrt(pctReturns.length),
+        ]
+      : null;
+
+  let netPnlUsd = 0;
+  let grossWinUsd = 0;
+  let grossLossUsd = 0;
+  const winPcts: number[] = [];
+  const lossPcts: number[] = [];
+  const maes: number[] = [];
+  const mfes: number[] = [];
+  const holds: number[] = [];
+  let maxWinStreak = 0;
+  let maxLossStreak = 0;
+  let curWinStreak = 0;
+  let curLossStreak = 0;
+  const exitReasonMix: Record<string, number> = {};
+  let feeSum = 0;
+  let feeCount = 0;
+
+  let stayedCount = 0;
+  let escalatedCount = 0;
+  let cooledCount = 0;
+  let changedCount = 0;
+  const transitions: Record<string, number> = {};
+
+  for (const t of bucketTrades) {
+    const pnl = t.realized_pnl ?? 0;
+    netPnlUsd += pnl;
+    if (pnl > 0) {
+      grossWinUsd += pnl;
+      curWinStreak++;
+      curLossStreak = 0;
+      if (curWinStreak > maxWinStreak) maxWinStreak = curWinStreak;
+    } else if (pnl < 0) {
+      grossLossUsd += Math.abs(pnl);
+      curLossStreak++;
+      curWinStreak = 0;
+      if (curLossStreak > maxLossStreak) maxLossStreak = curLossStreak;
+    } else {
+      curWinStreak = 0;
+      curLossStreak = 0;
+    }
+
+    if (t.realized_pnl_pct != null && Number.isFinite(t.realized_pnl_pct)) {
+      if (t.realized_pnl_pct > 0) winPcts.push(t.realized_pnl_pct);
+      else if (t.realized_pnl_pct < 0) lossPcts.push(t.realized_pnl_pct);
+    }
+
+    if (t.mae_pct != null && Number.isFinite(t.mae_pct)) {
+      maes.push(t.mae_pct);
+    } else if (t.pnl_path_pct && t.pnl_path_pct.length > 0) {
+      maes.push(Math.min(...t.pnl_path_pct));
+    }
+
+    if (t.mfe_pct != null && Number.isFinite(t.mfe_pct)) {
+      mfes.push(t.mfe_pct);
+    } else if (t.pnl_path_pct && t.pnl_path_pct.length > 0) {
+      mfes.push(Math.max(...t.pnl_path_pct));
+    }
+
+    if (t.holding_bars != null && Number.isFinite(t.holding_bars)) {
+      holds.push(t.holding_bars);
+    }
+
+    const reason = (t.exit_reason && t.exit_reason.trim()) || 'Unspecified';
+    exitReasonMix[reason] = (exitReasonMix[reason] ?? 0) + 1;
+
+    const c = tradeCostUsd(t);
+    if (c != null) {
+      feeSum += c;
+      feeCount++;
+    }
+
+    if (kind === '4state') {
+      const entryId =
+        normalizeStressNameToRegimeId(t.entry_regime) ??
+        normalizeStressNameToRegimeId(t.entry_stress) ??
+        sessionRegimeByDate.get(t.entry_date) ??
+        null;
+      const exitId =
+        normalizeStressNameToRegimeId(t.exit_regime) ??
+        normalizeStressNameToRegimeId(t.exit_stress) ??
+        (t.exit_date ? (sessionRegimeByDate.get(t.exit_date) ?? null) : null);
+      if (entryId != null && exitId != null) {
+        const transKey = `${REGIME_PALETTE[entryId].name} → ${REGIME_PALETTE[exitId].name}`;
+        transitions[transKey] = (transitions[transKey] ?? 0) + 1;
+        if (exitId === entryId) stayedCount++;
+        else {
+          changedCount++;
+          if (exitId > entryId) escalatedCount++;
+          else cooledCount++;
+        }
+      }
+    } else {
+      const entryCell = extractTradeCompositeKey(t, sessionCompositeByDate);
+      const exitCell = t.exit_date ? (sessionCompositeByDate.get(t.exit_date) ?? null) : null;
+      if (entryCell && exitCell) {
+        const transKey = `${entryCell} → ${exitCell}`;
+        transitions[transKey] = (transitions[transKey] ?? 0) + 1;
+        if (entryCell === exitCell) stayedCount++;
+        else {
+          changedCount++;
+          const eStress = normalizeStressNameToRegimeId(entryCell.split('.')[1]);
+          const xStress = normalizeStressNameToRegimeId(exitCell.split('.')[1]);
+          if (eStress != null && xStress != null) {
+            if (xStress > eStress) escalatedCount++;
+            else if (xStress < eStress) cooledCount++;
+          }
+        }
+      }
+    }
+  }
+
+  const profitFactor = grossWinUsd > 0 && grossLossUsd > 0 ? grossWinUsd / grossLossUsd : null;
+  const avgWinPct = sampleMean(winPcts);
+  const avgLossPct = sampleMean(lossPcts);
+  const payoffRatio =
+    avgWinPct != null && avgLossPct != null && avgLossPct < 0
+      ? avgWinPct / Math.abs(avgLossPct)
+      : null;
+
+  const sortedHolds = [...holds].sort((a, b) => a - b);
+  const sortedDailyPct = bucketDailyReturns
+    .filter((v) => Number.isFinite(v))
+    .map((v) => v * 100)
+    .sort((a, b) => a - b);
+  const var95Pct = sortedDailyPct.length >= 5 ? quantileSorted(sortedDailyPct, 0.05) : null;
+  let cvar95Pct: number | null = null;
+  if (var95Pct != null) {
+    const tail = sortedDailyPct.filter((v) => v <= var95Pct + 1e-12);
+    cvar95Pct = sampleMean(tail);
+  }
+
+  const totalDriftTracked = stayedCount + changedCount;
+
+  return {
+    winRate,
+    winRateCi,
+    meanReturnPct,
+    meanReturnCi,
+    netPnlUsd,
+    profitFactor,
+    expectancy: meanReturnPct,
+    payoffRatio,
+    sortino: computeDownsideSortino(bucketDailyReturns),
+    sharpe: annualizedSharpe(bucketDailyReturns),
+    var95Pct,
+    cvar95Pct,
+    avgMaePct: sampleMean(maes),
+    worstMaePct: maes.length > 0 ? Math.min(...maes) : null,
+    avgMfePct: sampleMean(mfes),
+    bestMfePct: mfes.length > 0 ? Math.max(...mfes) : null,
+    avgHoldBars: sampleMean(holds),
+    medHoldBars: medianSorted(sortedHolds),
+    p95HoldBars: sortedHolds.length > 0 ? quantileSorted(sortedHolds, 0.95) : null,
+    maxWinStreak,
+    maxLossStreak,
+    exitReasonMix,
+    feeDragUsd: nTrades > 0 && feeCount > 0 ? feeSum : null,
+    entryToExitDrift: {
+      stayedCount,
+      escalatedCount,
+      cooledCount,
+      changedCount,
+      stayedPct: totalDriftTracked > 0 ? (stayedCount / totalDriftTracked) * 100 : null,
+      transitions,
+    },
+  };
+}
+
+/**
+ * Joins 4-state `regime_bands` AND 12-cell `composite_bands` with `daily_returns`,
+ * `trades`, `v25_climate`, `climate_outlook`, `passport.risk_rules`, and
+ * `passport_12cell_matrix` to produce expandable accordion rows containing:
+ *  - Granular behavioral metrics (Profit Factor, Expectancy, Payoff, Sortino, VaR/CVaR,
+ *    MAE/MFE, hold bars avg/med/P95, win/loss streaks, exit mix, fee drag, Kelly/cap,
+ *    entry-to-exit regime drift)
+ *  - Consecutive-day span statistics (count, total, min, median, avg, max)
+ *  - Full contiguous chronological Episode Date-Range table with per-episode performance
+ *    and peak stress-transition hazard.
+ */
+export function computeRegimeEpisodesAndMetrics(
+  input: ComputeRegimeEpisodesInput,
+): RegimeEpisodesAndMetricsResult {
+  const { chartData, trades, v25Climate, climateOutlook, passport, matrix12 } = input;
+  const closed = closedTradesByExit([...trades]);
+
+  // Build chronological discovery session series
+  const sessions: Array<{ date: string; dailyReturn: number }> = [];
+  if (input.dailyReturns && input.dailyReturns.length >= 2) {
+    for (const pt of input.dailyReturns) {
+      if (pt.date && Number.isFinite(pt.daily_return)) {
+        sessions.push({ date: pt.date, dailyReturn: pt.daily_return });
+      }
+    }
+    sessions.sort((a, b) => a.date.localeCompare(b.date));
+  } else {
+    const derived = dailyReturns(chartData);
+    for (const pt of derived) {
+      sessions.push({ date: pt.date, dailyReturn: pt.value });
+    }
+  }
+
+  const totalSessions = sessions.length;
+
+  // Map date -> raw v2.5 stress-transition hazard & fallback composite cell key
+  const hazardByDate = new Map<string, number>();
+  const v25CellByDate = new Map<string, string>();
+  if (v25Climate?.series) {
+    for (const pt of v25Climate.series) {
+      if (!pt.date) continue;
+      if (pt.hazard_p01 != null && Number.isFinite(pt.hazard_p01)) {
+        hazardByDate.set(pt.date, pt.hazard_p01);
+      }
+      if (pt.market_regime && pt.stress_level) {
+        v25CellByDate.set(
+          pt.date,
+          `${pt.market_regime.toLowerCase()}.${pt.stress_level.toLowerCase()}`,
+        );
+      } else if (pt.cell_key && pt.cell_key.includes('.')) {
+        v25CellByDate.set(pt.date, pt.cell_key.toLowerCase());
+      }
+    }
+  }
+
+  // Assign each session date to 4-state regime via sorted regime_bands
+  const bands4 = [...(chartData?.regime_bands ?? [])].sort((a, b) =>
+    a.start_date.localeCompare(b.start_date),
+  );
+  const sessionRegimeByDate = new Map<string, RegimeId>();
+  let b4Idx = 0;
+  for (const s of sessions) {
+    while (b4Idx < bands4.length && bands4[b4Idx].end_date < s.date) b4Idx++;
+    if (b4Idx < bands4.length && bands4[b4Idx].start_date <= s.date && s.date <= bands4[b4Idx].end_date) {
+      const reg = bands4[b4Idx].regime;
+      if (isRegimeId(reg)) sessionRegimeByDate.set(s.date, reg);
+    }
+  }
+
+  // Assign each session date to 12-cell composite key via sorted composite_bands (or v25_climate fallback)
+  const bands12 = [...(chartData?.composite_bands ?? [])].sort((a, b) =>
+    a.start_date.localeCompare(b.start_date),
+  );
+  const sessionCompositeByDate = new Map<string, string>();
+  let b12Idx = 0;
+  for (const s of sessions) {
+    while (b12Idx < bands12.length && bands12[b12Idx].end_date < s.date) b12Idx++;
+    if (
+      b12Idx < bands12.length &&
+      bands12[b12Idx].start_date <= s.date &&
+      s.date <= bands12[b12Idx].end_date
+    ) {
+      const b = bands12[b12Idx];
+      const key =
+        b.label && b.label.includes('.')
+          ? b.label.toLowerCase()
+          : `${b.market_regime.toLowerCase()}.${b.stress_level.toLowerCase()}`;
+      sessionCompositeByDate.set(s.date, key);
+    } else {
+      const fallbackCell = v25CellByDate.get(s.date);
+      if (fallbackCell) sessionCompositeByDate.set(s.date, fallbackCell);
+    }
+  }
+
+  // Group contiguous runs helper
+  interface RawRun {
+    key: string;
+    startDate: string;
+    endDate: string;
+    dailyReturns: number[];
+    hazards: number[];
+  }
+
+  const runs4ByKey = new Map<string, RawRun[]>();
+  const daily4ByKey = new Map<string, number[]>();
+  let curr4: RawRun | null = null;
+  for (const s of sessions) {
+    const rid = sessionRegimeByDate.get(s.date);
+    if (rid == null) {
+      curr4 = null;
+      continue;
+    }
+    const key = REGIME_PALETTE[rid].name;
+    let dArr = daily4ByKey.get(key);
+    if (!dArr) {
+      dArr = [];
+      daily4ByKey.set(key, dArr);
+    }
+    dArr.push(s.dailyReturn);
+    const hz = hazardByDate.get(s.date);
+    if (curr4 && curr4.key === key) {
+      curr4.endDate = s.date;
+      curr4.dailyReturns.push(s.dailyReturn);
+      if (hz != null) curr4.hazards.push(hz);
+    } else {
+      curr4 = {
+        key,
+        startDate: s.date,
+        endDate: s.date,
+        dailyReturns: [s.dailyReturn],
+        hazards: hz != null ? [hz] : [],
+      };
+      let list = runs4ByKey.get(key);
+      if (!list) {
+        list = [];
+        runs4ByKey.set(key, list);
+      }
+      list.push(curr4);
+    }
+  }
+
+  const runs12ByKey = new Map<string, RawRun[]>();
+  const daily12ByKey = new Map<string, number[]>();
+  let curr12: RawRun | null = null;
+  for (const s of sessions) {
+    const cellKey = sessionCompositeByDate.get(s.date);
+    if (!cellKey) {
+      curr12 = null;
+      continue;
+    }
+    let dArr = daily12ByKey.get(cellKey);
+    if (!dArr) {
+      dArr = [];
+      daily12ByKey.set(cellKey, dArr);
+    }
+    dArr.push(s.dailyReturn);
+    const hz = hazardByDate.get(s.date);
+    if (curr12 && curr12.key === cellKey) {
+      curr12.endDate = s.date;
+      curr12.dailyReturns.push(s.dailyReturn);
+      if (hz != null) curr12.hazards.push(hz);
+    } else {
+      curr12 = {
+        key: cellKey,
+        startDate: s.date,
+        endDate: s.date,
+        dailyReturns: [s.dailyReturn],
+        hazards: hz != null ? [hz] : [],
+      };
+      let list = runs12ByKey.get(cellKey);
+      if (!list) {
+        list = [];
+        runs12ByKey.set(cellKey, list);
+      }
+      list.push(curr12);
+    }
+  }
+
+  const buildEpisodes = (
+    rawRuns: readonly RawRun[],
+    bucketTrades: readonly EquityTradeRecord[],
+  ): RegimeEpisodeItem[] => {
+    return rawRuns.map((run, idx) => {
+      const { returnPct, maxDdPct } = computeCompoundReturnAndMaxDd(run.dailyReturns);
+      const epTrades = bucketTrades.filter(
+        (t) => t.entry_date >= run.startDate && t.entry_date <= run.endDate,
+      );
+      const epWins = epTrades.filter((t) => (t.realized_pnl ?? 0) > 0).length;
+      const epPcts = epTrades
+        .map((t) => t.realized_pnl_pct)
+        .filter((v): v is number => v != null && Number.isFinite(v));
+      return {
+        episodeIndex: idx + 1,
+        startDate: run.startDate,
+        endDate: run.endDate,
+        consecutiveDays: run.dailyReturns.length,
+        episodeReturnPct: returnPct,
+        episodeMaxDdPct: maxDdPct,
+        nTrades: epTrades.length,
+        winRate: epTrades.length > 0 ? epWins / epTrades.length : null,
+        avgTradeReturnPct: sampleMean(epPcts),
+        peakStressHazard: run.hazards.length > 0 ? Math.max(...run.hazards) : null,
+      };
+    });
+  };
+
+  // Build 4-state rows
+  const climateStressMap = new Map<string, number | null>();
+  if (climateOutlook?.stress_marginals) {
+    for (const m of climateOutlook.stress_marginals) {
+      climateStressMap.set(m.stress_level.toUpperCase(), m.sharpe);
+    }
+  }
+
+  const fourState: RegimeAccordionRow[] = ([0, 1, 2, 3] as const).map((rid) => {
+    const pal = REGIME_PALETTE[rid];
+    const key = pal.name;
+    const bucketTrades = closed.filter((t) => {
+      const entryId =
+        normalizeStressNameToRegimeId(t.entry_regime) ??
+        normalizeStressNameToRegimeId(t.entry_stress) ??
+        sessionRegimeByDate.get(t.entry_date) ??
+        null;
+      return entryId === rid;
+    });
+    const bucketDaily = daily4ByKey.get(key) ?? [];
+    const rawRuns = runs4ByKey.get(key) ?? [];
+    const episodes = buildEpisodes(rawRuns, bucketTrades);
+    const duration = buildDurationStats(episodes, totalSessions);
+    const metrics = computeGranularTradeMetrics(
+      bucketTrades,
+      bucketDaily,
+      '4state',
+      sessionRegimeByDate,
+      sessionCompositeByDate,
+    );
+    const ruleAliases = REGIME_LEGACY_ALIASES[rid];
+    const kellyFraction = lookupRiskRuleNumeric(passport?.risk_rules, ruleAliases, 'kelly_fraction');
+    const maxPositionPct = lookupRiskRuleNumeric(
+      passport?.risk_rules,
+      ruleAliases,
+      'max_position_pct',
+    );
+    const sharpe = metrics.sharpe ?? climateStressMap.get(key) ?? null;
+
+    return {
+      key,
+      label: `${pal.code} · ${pal.name}`,
+      kind: '4state',
+      regimeId: rid,
+      marketRegime: null,
+      stressLevel: key.toLowerCase(),
+      nTrades: bucketTrades.length,
+      passportCount: lookupPassportRegimeCount(passport ?? null, rid),
+      insufficient: bucketTrades.length < 30,
+      ...metrics,
+      sharpe,
+      kellyFraction,
+      maxPositionPct,
+      duration,
+      episodes,
+    };
+  });
+
+  // Build canonical 12-cell rows (3 market regimes × 4 stress levels)
+  const marketOrder = matrix12?.market_regimes ?? ['bull', 'sideways', 'bear'];
+  const stressOrder = matrix12?.stress_levels ?? ['calm', 'normal', 'elevated', 'crisis'];
+  const matrixCellByKey = new Map<string, Passport12CellEntry>();
+  if (matrix12?.cells) {
+    for (const c of matrix12.cells) {
+      matrixCellByKey.set(c.cell_key.toLowerCase(), c);
+    }
+  }
+  const climateCellByKey = new Map<string, number | null>();
+  if (climateOutlook?.cells_12) {
+    for (const c of climateOutlook.cells_12) {
+      climateCellByKey.set(c.cell_key.toLowerCase(), c.sharpe);
+    }
+  }
+
+  const twelveCell: RegimeAccordionRow[] = [];
+  for (const mr of marketOrder) {
+    for (const st of stressOrder) {
+      const mrLow = mr.toLowerCase();
+      const stLow = st.toLowerCase();
+      const cellKey = `${mrLow}.${stLow}`;
+      const mCell = matrixCellByKey.get(cellKey);
+      const bucketTrades = closed.filter(
+        (t) => extractTradeCompositeKey(t, sessionCompositeByDate) === cellKey,
+      );
+      const bucketDaily = daily12ByKey.get(cellKey) ?? [];
+      const rawRuns = runs12ByKey.get(cellKey) ?? [];
+      const episodes = buildEpisodes(rawRuns, bucketTrades);
+      const duration = buildDurationStats(episodes, totalSessions);
+      const metrics = computeGranularTradeMetrics(
+        bucketTrades,
+        bucketDaily,
+        '12cell',
+        sessionRegimeByDate,
+        sessionCompositeByDate,
+      );
+      const kellyFraction =
+        mCell && Number.isFinite(mCell.kelly_fraction) && mCell.n_trades > 0
+          ? mCell.kelly_fraction
+          : lookupRiskRuleNumeric(passport?.risk_rules, [cellKey], 'kelly_fraction');
+      const maxPositionPct =
+        mCell && Number.isFinite(mCell.max_position_pct) && mCell.n_trades > 0
+          ? mCell.max_position_pct
+          : lookupRiskRuleNumeric(passport?.risk_rules, [cellKey], 'max_position_pct');
+      const sharpe =
+        metrics.sharpe ??
+        climateCellByKey.get(cellKey) ??
+        (mCell && mCell.n_trades > 0 && Number.isFinite(mCell.sharpe) ? mCell.sharpe : null);
+
+      twelveCell.push({
+        key: cellKey,
+        label: `${mrLow.toUpperCase()} · ${stLow.toUpperCase()}`,
+        kind: '12cell',
+        regimeId: normalizeStressNameToRegimeId(stLow),
+        marketRegime: mrLow,
+        stressLevel: stLow,
+        nTrades: bucketTrades.length,
+        passportCount: mCell?.n_trades ?? null,
+        insufficient: bucketTrades.length < 30 || mCell?.status === 'insufficient_sample',
+        ...metrics,
+        sharpe,
+        kellyFraction,
+        maxPositionPct,
+        duration,
+        episodes,
+        qualified: mCell?.qualified ?? null,
+        status: mCell?.status ?? null,
+        qualificationReason: mCell?.qualification_reason ?? null,
+        statsProjectedFrom: mCell?.stats_projected_from ?? null,
+        hasCellEvidence: mCell?.has_cell_evidence ?? null,
+      });
+    }
+  }
+
+  return {
+    totalSessions,
+    fourState,
+    twelveCell,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 14C. v10.4 In-Period Multi-Path Monte Carlo Fan & Terminal Histogram (Ch. 4)
+// ---------------------------------------------------------------------------
+
+export interface InPeriodMcFanPoint {
+  bar: number;
+  date: string | null;
+  p1: number;
+  p5: number;
+  p25: number;
+  p50: number;
+  p75: number;
+  p95: number;
+  p99: number;
+  observed: number;
+  isOutsideP5P95: boolean;
+}
+
+export interface InPeriodMcHistogramBin {
+  binStart: number;
+  binEnd: number;
+  mid: number;
+  count: number;
+  fraction: number;
+}
+
+export interface InPeriodMcSamplePathsResult {
+  horizonBars: number;
+  startDate: string | null;
+  endDate: string | null;
+  totalDiscoveryBars: number;
+  avgBlockLength: number;
+  nSamplePaths: number;
+  nTerminalDraws: number;
+  seed: number;
+  sampleIndices: number[];
+  samplePaths: number[][];
+  points: InPeriodMcFanPoint[];
+  observedTerminalReturnPct: number | null;
+  medianTerminalReturnPct: number | null;
+  p5TerminalReturnPct: number | null;
+  p95TerminalReturnPct: number | null;
+  observedPercentileRank: number | null;
+  outsideExpectedRange: boolean;
+  pctBarsOutsideP5P95: number;
+  terminalHistogram: InPeriodMcHistogramBin[];
+}
+
+function buildEqualWidthHistogram(
+  values: readonly number[],
+  nBins: number,
+): Array<{ binStart: number; binEnd: number; mid: number; count: number; fraction: number }> {
+  if (values.length === 0) return [];
+  const k = Math.max(4, Math.round(nBins));
+  let minV = Number.POSITIVE_INFINITY;
+  let maxV = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  if (!Number.isFinite(minV) || !Number.isFinite(maxV)) return [];
+  if (maxV - minV <= 1e-12) {
+    const pad = Math.max(0.05, Math.abs(minV) * 0.05);
+    minV -= pad;
+    maxV += pad;
+  }
+  const width = (maxV - minV) / k;
+  const counts = new Array<number>(k).fill(0);
+  for (let i = 0; i < values.length; i++) {
+    let idx = Math.floor((values[i] - minV) / width);
+    if (idx < 0) idx = 0;
+    if (idx >= k) idx = k - 1;
+    counts[idx] += 1;
+  }
+  const total = values.length;
+  return counts.map((count, i) => {
+    const binStart = minV + i * width;
+    const binEnd = i === k - 1 ? maxV : binStart + width;
+    return {
+      binStart,
+      binEnd,
+      mid: (binStart + binEnd) / 2,
+      count,
+      fraction: total > 0 ? count / total : 0,
+    };
+  });
+}
+
+/**
+ * Generates deterministic seeded Politis–Romano stationary block-bootstrap trajectories
+ * (`~80` sample paths) over the exact `mc_fan.json` horizon (e.g. 756 bars), paired with
+ * the historical terminal return histogram, exact observed percentile rank, and
+ * `"Outside expected range"` diagnostic.
+ */
+export function computeInPeriodMcSamplePaths(
+  mcFan: readonly EquityFanPoint[],
+  discoveryDailyReturns: readonly DatedValue[],
+  opts?: {
+    nSamplePaths?: number;
+    nTerminalDraws?: number;
+    avgBlockLength?: number;
+    nBins?: number;
+    seed?: number;
+  },
+): InPeriodMcSamplePathsResult {
+  const nPts = mcFan.length;
+  const nSamplePaths = Math.max(10, Math.round(opts?.nSamplePaths ?? 80));
+  const nTerminalDraws = Math.max(nSamplePaths, Math.round(opts?.nTerminalDraws ?? MBB_BOOTSTRAP_DRAWS));
+  const nBins = Math.max(8, Math.round(opts?.nBins ?? 24));
+  const seed = opts?.seed ?? 41301;
+
+  if (nPts === 0) {
+    return {
+      horizonBars: 0,
+      startDate: null,
+      endDate: null,
+      totalDiscoveryBars: discoveryDailyReturns.length,
+      avgBlockLength: 0,
+      nSamplePaths: 0,
+      nTerminalDraws: 0,
+      seed,
+      sampleIndices: [],
+      samplePaths: [],
+      points: [],
+      observedTerminalReturnPct: null,
+      medianTerminalReturnPct: null,
+      p5TerminalReturnPct: null,
+      p95TerminalReturnPct: null,
+      observedPercentileRank: null,
+      outsideExpectedRange: false,
+      pctBarsOutsideP5P95: 0,
+      terminalHistogram: [],
+    };
+  }
+
+  // Support both dense daily mc_fan rows (756 rows, trade_idx 0..755) and Commit 7
+  // checkpointed rows (37 rows, trade_idx 0, 21, 42, ..., 756).
+  const rawLastTradeIdx = mcFan[nPts - 1]?.trade_idx;
+  const isCheckpointed =
+    rawLastTradeIdx != null && Number.isFinite(rawLastTradeIdx) && rawLastTradeIdx >= nPts;
+  const horizonBars = isCheckpointed ? Math.round(rawLastTradeIdx) : nPts;
+  const simSteps = isCheckpointed ? horizonBars : Math.max(0, horizonBars - 1);
+
+  // Extract pure discovery returns (fallback to mcFan observed steps if daily series missing)
+  let pool: number[] = discoveryDailyReturns
+    .map((d) => d.value)
+    .filter((v) => Number.isFinite(v));
+  if (pool.length < 5 && nPts >= 2) {
+    pool = [];
+    for (let i = 1; i < nPts; i++) {
+      const prev = mcFan[i - 1].observed;
+      const curr = mcFan[i].observed;
+      if (Number.isFinite(prev) && Number.isFinite(curr) && prev > 0) {
+        pool.push(curr / prev - 1);
+      }
+    }
+  }
+
+  const nPool = pool.length;
+  const avgBlockLength = Math.max(
+    2,
+    Math.round(opts?.avgBlockLength ?? (nPool > 0 ? Math.cbrt(nPool) : 10)),
+  );
+  const restartProb = 1 / avgBlockLength;
+
+  // Map bar indices to discovery dates when aligned
+  const startDate = discoveryDailyReturns.length > 0 ? discoveryDailyReturns[0].date : null;
+  const endDate =
+    discoveryDailyReturns.length >= horizonBars
+      ? discoveryDailyReturns[horizonBars - 1].date
+      : discoveryDailyReturns.length > 0
+        ? discoveryDailyReturns[discoveryDailyReturns.length - 1].date
+        : null;
+
+  let outsideCount = 0;
+  const points: InPeriodMcFanPoint[] = mcFan.map((pt, i) => {
+    const isOutside = pt.observed > pt.p95 || pt.observed < pt.p5;
+    if (isOutside) outsideCount++;
+    const barNum = pt.trade_idx != null && Number.isFinite(pt.trade_idx) ? Math.round(pt.trade_idx) : i;
+    const dateIdx =
+      discoveryDailyReturns.length > 0
+        ? Math.min(
+            discoveryDailyReturns.length - 1,
+            Math.max(0, barNum >= horizonBars && horizonBars > 0 ? horizonBars - 1 : barNum),
+          )
+        : -1;
+    return {
+      bar: barNum,
+      date: dateIdx >= 0 ? (discoveryDailyReturns[dateIdx]?.date ?? null) : null,
+      p1: pt.p1,
+      p5: pt.p5,
+      p25: pt.p25,
+      p50: pt.p50,
+      p75: pt.p75,
+      p95: pt.p95,
+      p99: pt.p99,
+      observed: pt.observed,
+      isOutsideP5P95: isOutside,
+    };
+  });
+
+  // Downsample point indices for lightweight SVG multi-path rendering (~126 vertices incl. 0 & nPts-1)
+  const stride = Math.max(1, Math.floor((nPts - 1) / 125));
+  const sampleIndices: number[] = [];
+  for (let idx = 0; idx < nPts; idx += stride) sampleIndices.push(idx);
+  if (sampleIndices[sampleIndices.length - 1] !== nPts - 1) sampleIndices.push(nPts - 1);
+
+  // Target simulation step (0..simSteps) corresponding to each plotted vertex
+  const targetStepByVertex = sampleIndices.map((idx) =>
+    isCheckpointed ? Math.min(simSteps, Math.max(0, points[idx].bar)) : idx,
+  );
+  const sampleStepSet = new Set(targetStepByVertex);
+
+  const samplePaths: number[][] = [];
+  const terminalReturnsPct: number[] = [];
+
+  if (nPool >= 2) {
+    const rng = mulberry32(seed);
+    for (let draw = 0; draw < nTerminalDraws; draw++) {
+      const keepTrajectory = draw < nSamplePaths;
+      const eqByStep = keepTrajectory ? new Map<number, number>() : null;
+      let eq = 1.0;
+      let cursor = Math.floor(rng() * nPool);
+      if (keepTrajectory && sampleStepSet.has(0)) eqByStep!.set(0, eq);
+
+      for (let t = 1; t <= simSteps; t++) {
+        if (rng() < restartProb) {
+          cursor = Math.floor(rng() * nPool);
+        } else {
+          cursor = (cursor + 1) % nPool;
+        }
+        eq *= 1 + pool[cursor];
+        if (keepTrajectory && sampleStepSet.has(t)) eqByStep!.set(t, eq);
+      }
+
+      if (keepTrajectory) {
+        samplePaths.push(targetStepByVertex.map((st) => eqByStep!.get(st) ?? eq));
+      }
+      terminalReturnsPct.push((eq - 1) * 100);
+    }
+  }
+
+  const lastPt = points[points.length - 1];
+  const observedTerminalReturnPct = (lastPt.observed - 1) * 100;
+  const medianTerminalReturnPct = (lastPt.p50 - 1) * 100;
+  const p5TerminalReturnPct = (lastPt.p5 - 1) * 100;
+  const p95TerminalReturnPct = (lastPt.p95 - 1) * 100;
+
+  let observedPercentileRank: number | null = null;
+  if (terminalReturnsPct.length > 0) {
+    let leCount = 0;
+    for (let i = 0; i < terminalReturnsPct.length; i++) {
+      if (terminalReturnsPct[i] <= observedTerminalReturnPct) leCount++;
+    }
+    observedPercentileRank = (leCount / terminalReturnsPct.length) * 100;
+  }
+
+  const terminalHistogram = buildEqualWidthHistogram(terminalReturnsPct, nBins);
+
+  return {
+    horizonBars,
+    startDate,
+    endDate,
+    totalDiscoveryBars: discoveryDailyReturns.length,
+    avgBlockLength,
+    nSamplePaths: samplePaths.length,
+    nTerminalDraws: terminalReturnsPct.length,
+    seed,
+    sampleIndices,
+    samplePaths,
+    points,
+    observedTerminalReturnPct,
+    medianTerminalReturnPct,
+    p5TerminalReturnPct,
+    p95TerminalReturnPct,
+    observedPercentileRank,
+    outsideExpectedRange: lastPt.isOutsideP5P95,
+    pctBarsOutsideP5P95: nPts > 0 ? (outsideCount / nPts) * 100 : 0,
+    terminalHistogram,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 14D. v10.4 Block Bootstrap Sharpe & Max Drawdown Distributions (Chapter 4)
+// ---------------------------------------------------------------------------
+
+export interface BootstrapHistogramBin {
+  binStart: number;
+  binEnd: number;
+  mid: number;
+  count: number;
+  fraction: number;
+  highlightTail: boolean;
+}
+
+export interface BootstrapDistributionsResult {
+  source: 'engine' | 'client_stationary_bootstrap';
+  nObs: number;
+  nReplicates: number;
+  optimalBlockLength: number;
+  seed: number;
+  confidenceLevel: number;
+  observedSharpe: number | null;
+  bootstrapMean: number | null;
+  bootstrapStd: number | null;
+  bias: number | null;
+  ciLower: number | null;
+  ciUpper: number | null;
+  ciWidth: number | null;
+  ciExcludesZero: boolean;
+  probSharpeLeZero: number | null;
+  pValueOneSidedGt: number | null;
+  observedMaxDdPct: number | null;
+  bootstrapMaxDdMeanPct: number | null;
+  maxDdCiUpper95Pct: number | null;
+  maxDdSource: 'engine' | 'client_stationary_bootstrap';
+  sharpeHistogram: BootstrapHistogramBin[];
+  maxDdHistogram: BootstrapHistogramBin[];
+  methodNote: string | null;
+  note: string;
+}
+
+/**
+ * Computes empirical 24-bin histograms for in-period bootstrapped Sharpe Ratio
+ * (with shaded <= 0 tail and P(Sharpe* <= 0)) and Max Drawdown (PERCENT scale
+ * 0..100 with percentile one-sided 95% upper bound), `bootstrapMean`,
+ * `bootstrapStd`, `bias = observed - mean`, and Politis–Romano
+ * `optimalBlockLength` (`n^(1/3)`).
+ * Prefers real engine fields from `export_validation.json` / `passport.json`
+ * whenever populated (Wave 2) — strictly preserving PERCENT-scale Max-DD units
+ * without any `<= 1 ? * 100` heuristic — and falls back cleanly to deterministic
+ * Politis–Romano stationary block bootstrap over pure discovery returns.
+ */
+export function computeBootstrapDistributions(
+  discoveryDailyReturns: readonly DatedValue[],
+  passport?: StrategyPassportSnapshot | null,
+  engineBootstrap?: ExportValidationBootstrap | null,
+  opts?: {
+    nReplicates?: number;
+    nBins?: number;
+    seed?: number;
+  },
+): BootstrapDistributionsResult {
+  const nBins = Math.max(8, Math.round(opts?.nBins ?? 24));
+  const seed = opts?.seed ?? 41302;
+  const rets = discoveryDailyReturns
+    .map((d) => d.value)
+    .filter((v) => Number.isFinite(v));
+  const n = rets.length;
+  const nReplicates = Math.max(
+    100,
+    Math.round(opts?.nReplicates ?? engineBootstrap?.n_replicates ?? MBB_BOOTSTRAP_DRAWS),
+  );
+  const optimalBlockLength =
+    engineBootstrap?.optimal_block_length != null &&
+    Number.isFinite(engineBootstrap.optimal_block_length) &&
+    engineBootstrap.optimal_block_length >= 1
+      ? Number(engineBootstrap.optimal_block_length.toFixed(1))
+      : n > 0
+        ? Math.max(2, Math.round(Math.cbrt(n)))
+        : 0;
+  const confidenceLevel =
+    engineBootstrap?.confidence_level != null &&
+    Number.isFinite(engineBootstrap.confidence_level) &&
+    engineBootstrap.confidence_level > 0 &&
+    engineBootstrap.confidence_level < 1
+      ? engineBootstrap.confidence_level
+      : 0.95;
+  const methodNote = engineBootstrap?.method_note ?? engineBootstrap?.note ?? null;
+
+  if (n < 5) {
+    return {
+      source: 'client_stationary_bootstrap',
+      nObs: n,
+      nReplicates: 0,
+      optimalBlockLength,
+      seed,
+      confidenceLevel,
+      observedSharpe: null,
+      bootstrapMean: null,
+      bootstrapStd: null,
+      bias: null,
+      ciLower: null,
+      ciUpper: null,
+      ciWidth: null,
+      ciExcludesZero: false,
+      probSharpeLeZero: null,
+      pValueOneSidedGt: null,
+      observedMaxDdPct: null,
+      bootstrapMaxDdMeanPct: null,
+      maxDdCiUpper95Pct: null,
+      maxDdSource: 'client_stationary_bootstrap',
+      sharpeHistogram: [],
+      maxDdHistogram: [],
+      methodNote,
+      note: 'Insufficient discovery daily returns for stationary block bootstrap.',
+    };
+  }
+
+  const clientObservedSharpe = annualizedSharpe(rets);
+  const { maxDdPct: clientObservedMaxDdPct } = computeCompoundReturnAndMaxDd(rets);
+
+  const hasEngineSharpeHist = Boolean(
+    engineBootstrap?.sharpe_histogram && engineBootstrap.sharpe_histogram.length > 0,
+  );
+  const hasEngineDdHist = Boolean(
+    engineBootstrap?.max_dd_histogram && engineBootstrap.max_dd_histogram.length > 0,
+  );
+
+  // Run deterministic client Politis–Romano stationary bootstrap when either histogram
+  // or distribution stats are not supplied directly by the engine payload.
+  const sharpeSamples: number[] = [];
+  const maxDdSamples: number[] = [];
+
+  if (!hasEngineSharpeHist || !hasEngineDdHist) {
+    const rng = mulberry32(seed);
+    const restartProb = 1 / Math.max(1, optimalBlockLength);
+
+    for (let b = 0; b < nReplicates; b++) {
+      let sum = 0;
+      let sumSq = 0;
+      let eq = 1.0;
+      let peak = 1.0;
+      let maxDd = 0;
+      let cursor = Math.floor(rng() * n);
+
+      for (let t = 0; t < n; t++) {
+        if (t > 0) {
+          if (rng() < restartProb) {
+            cursor = Math.floor(rng() * n);
+          } else {
+            cursor = (cursor + 1) % n;
+          }
+        }
+        const r = rets[cursor];
+        sum += r;
+        sumSq += r * r;
+        eq *= 1 + r;
+        if (eq > peak) peak = eq;
+        else if (peak > 0) {
+          const dd = ((peak - eq) / peak) * 100;
+          if (dd > maxDd) maxDd = dd;
+        }
+      }
+
+      const mean = sum / n;
+      const variance = Math.max(0, (sumSq - n * mean * mean) / (n - 1));
+      if (variance > 1e-18) {
+        sharpeSamples.push((mean / Math.sqrt(variance)) * SQRT_252);
+      }
+      maxDdSamples.push(maxDd);
+    }
+  }
+
+  const sortedSharpes = [...sharpeSamples].sort((a, b) => a - b);
+  const sortedMaxDds = [...maxDdSamples].sort((a, b) => a - b);
+
+  const clientBootMean = sampleMean(sharpeSamples);
+  const clientBootStd = sampleStd(sharpeSamples);
+  const clientCiLo = sortedSharpes.length >= 2 ? quantileSorted(sortedSharpes, 0.025) : null;
+  const clientCiHi = sortedSharpes.length >= 2 ? quantileSorted(sortedSharpes, 0.975) : null;
+  const clientProbLeZero =
+    sharpeSamples.length > 0
+      ? sharpeSamples.filter((s) => s <= 0).length / sharpeSamples.length
+      : null;
+
+  const clientDdMean = sampleMean(maxDdSamples);
+  const clientDd95 = sortedMaxDds.length >= 2 ? quantileSorted(sortedMaxDds, 0.95) : null;
+
+  const observedSharpe =
+    engineBootstrap?.observed_sharpe != null && Number.isFinite(engineBootstrap.observed_sharpe)
+      ? engineBootstrap.observed_sharpe
+      : clientObservedSharpe;
+  const bootstrapMean =
+    engineBootstrap?.bootstrap_mean != null && Number.isFinite(engineBootstrap.bootstrap_mean)
+      ? engineBootstrap.bootstrap_mean
+      : clientBootMean;
+  const bootstrapStd =
+    engineBootstrap?.bootstrap_std != null && Number.isFinite(engineBootstrap.bootstrap_std)
+      ? engineBootstrap.bootstrap_std
+      : clientBootStd;
+  const bias =
+    engineBootstrap?.bias != null && Number.isFinite(engineBootstrap.bias)
+      ? engineBootstrap.bias
+      : observedSharpe != null && bootstrapMean != null
+        ? observedSharpe - bootstrapMean
+        : null;
+
+  const hasEngineCi =
+    engineBootstrap?.ci_lower != null &&
+    engineBootstrap?.ci_upper != null &&
+    Number.isFinite(engineBootstrap.ci_lower) &&
+    Number.isFinite(engineBootstrap.ci_upper);
+  const hasPassportCi =
+    passport != null &&
+    Number.isFinite(passport.bootstrap_sharpe_ci_lower) &&
+    Number.isFinite(passport.bootstrap_sharpe_ci_upper) &&
+    (passport.bootstrap_sharpe_ci_lower !== 0 || passport.bootstrap_sharpe_ci_upper !== 0);
+
+  const ciLower = hasEngineCi
+    ? engineBootstrap!.ci_lower!
+    : hasPassportCi
+      ? passport!.bootstrap_sharpe_ci_lower
+      : clientCiLo;
+  const ciUpper = hasEngineCi
+    ? engineBootstrap!.ci_upper!
+    : hasPassportCi
+      ? passport!.bootstrap_sharpe_ci_upper
+      : clientCiHi;
+  const ciWidth = ciLower != null && ciUpper != null ? ciUpper - ciLower : null;
+  const ciExcludesZero =
+    engineBootstrap?.ci_excludes_zero != null
+      ? engineBootstrap.ci_excludes_zero
+      : ciLower != null && ciLower > 0;
+
+  const pValueOneSidedGt =
+    engineBootstrap?.p_value_one_sided_gt != null &&
+    Number.isFinite(engineBootstrap.p_value_one_sided_gt)
+      ? engineBootstrap.p_value_one_sided_gt
+      : null;
+
+  // Estimate P(Sharpe* <= 0) directly from engine histogram when explicit scalar is absent
+  const histProbLeZero = (() => {
+    if (!hasEngineSharpeHist || !engineBootstrap?.sharpe_histogram) return null;
+    let totalMass = 0;
+    let leZeroMass = 0;
+    for (const b of engineBootstrap.sharpe_histogram) {
+      if (!Number.isFinite(b.fraction) || b.fraction <= 0) continue;
+      totalMass += b.fraction;
+      if (b.bin_end <= 0) {
+        leZeroMass += b.fraction;
+      } else if (b.bin_start < 0 && b.bin_end > 0) {
+        const span = b.bin_end - b.bin_start;
+        if (span > 1e-12) {
+          leZeroMass += b.fraction * ((0 - b.bin_start) / span);
+        }
+      }
+    }
+    return totalMass > 0 ? Math.min(1, Math.max(0, leZeroMass / totalMass)) : null;
+  })();
+
+  const probSharpeLeZero =
+    engineBootstrap?.prob_sharpe_le_zero != null &&
+    Number.isFinite(engineBootstrap.prob_sharpe_le_zero)
+      ? engineBootstrap.prob_sharpe_le_zero
+      : histProbLeZero ?? clientProbLeZero;
+
+  // ALL backend Max-DD fields (`bootstrap_max_dd_ci_upper`, `max_dd_histogram`) are
+  // ALREADY IN PERCENT (0..100). Never apply a `<= 1 ? * 100` heuristic!
+  const engineDdUpperRaw =
+    engineBootstrap?.bootstrap_max_dd_ci_upper != null &&
+    Number.isFinite(engineBootstrap.bootstrap_max_dd_ci_upper) &&
+    engineBootstrap.bootstrap_max_dd_ci_upper > 0
+      ? engineBootstrap.bootstrap_max_dd_ci_upper
+      : engineBootstrap?.max_dd_ci_upper != null &&
+          Number.isFinite(engineBootstrap.max_dd_ci_upper) &&
+          engineBootstrap.max_dd_ci_upper > 0
+        ? engineBootstrap.max_dd_ci_upper
+        : passport?.bootstrap_max_dd_ci_upper != null &&
+            Number.isFinite(passport.bootstrap_max_dd_ci_upper) &&
+            passport.bootstrap_max_dd_ci_upper > 0
+          ? passport.bootstrap_max_dd_ci_upper
+          : null;
+
+  const maxDdCiUpper95Pct = engineDdUpperRaw ?? clientDd95;
+  const maxDdSource: 'engine' | 'client_stationary_bootstrap' =
+    engineDdUpperRaw != null ? 'engine' : 'client_stationary_bootstrap';
+
+  const observedMaxDdPct =
+    engineBootstrap?.observed_max_dd_pct != null &&
+    Number.isFinite(engineBootstrap.observed_max_dd_pct)
+      ? engineBootstrap.observed_max_dd_pct
+      : clientObservedMaxDdPct;
+
+  const engineDdHistMean = (() => {
+    if (!hasEngineDdHist || !engineBootstrap?.max_dd_histogram) return null;
+    let wSum = 0;
+    let weighted = 0;
+    for (const b of engineBootstrap.max_dd_histogram) {
+      if (!Number.isFinite(b.fraction) || b.fraction <= 0) continue;
+      const mid = (b.bin_start + b.bin_end) / 2;
+      if (!Number.isFinite(mid)) continue;
+      weighted += mid * b.fraction;
+      wSum += b.fraction;
+    }
+    return wSum > 0 ? weighted / wSum : null;
+  })();
+
+  const bootstrapMaxDdMeanPct =
+    engineBootstrap?.bootstrap_max_dd_mean_pct != null &&
+    Number.isFinite(engineBootstrap.bootstrap_max_dd_mean_pct)
+      ? engineBootstrap.bootstrap_max_dd_mean_pct
+      : engineDdHistMean ?? clientDdMean;
+
+  const sharpeHistogram: BootstrapHistogramBin[] = hasEngineSharpeHist
+    ? engineBootstrap!.sharpe_histogram!.map((b) => ({
+        binStart: b.bin_start,
+        binEnd: b.bin_end,
+        mid: (b.bin_start + b.bin_end) / 2,
+        count: b.count,
+        fraction: b.fraction,
+        highlightTail: b.bin_end <= 0 + 1e-12,
+      }))
+    : buildEqualWidthHistogram(sharpeSamples, nBins).map((b) => ({
+        ...b,
+        highlightTail: b.binEnd <= 0 + 1e-12,
+      }));
+
+  // Preserve exact PERCENT-scale (0..100) bin edges from engine without any rescaling
+  const maxDdHistogram: BootstrapHistogramBin[] = hasEngineDdHist
+    ? engineBootstrap!.max_dd_histogram!.map((b) => ({
+        binStart: b.bin_start,
+        binEnd: b.bin_end,
+        mid: (b.bin_start + b.bin_end) / 2,
+        count: b.count,
+        fraction: b.fraction,
+        highlightTail: maxDdCiUpper95Pct != null && b.bin_start >= maxDdCiUpper95Pct - 1e-9,
+      }))
+    : buildEqualWidthHistogram(maxDdSamples, nBins).map((b) => ({
+        ...b,
+        highlightTail: maxDdCiUpper95Pct != null && b.binStart >= maxDdCiUpper95Pct - 1e-9,
+      }));
+
+  const source: 'engine' | 'client_stationary_bootstrap' = hasEngineSharpeHist
+    ? 'engine'
+    : 'client_stationary_bootstrap';
+
+  return {
+    source,
+    nObs: n,
+    nReplicates,
+    optimalBlockLength,
+    seed,
+    confidenceLevel,
+    observedSharpe,
+    bootstrapMean,
+    bootstrapStd,
+    bias,
+    ciLower,
+    ciUpper,
+    ciWidth,
+    ciExcludesZero,
+    probSharpeLeZero,
+    pValueOneSidedGt,
+    observedMaxDdPct,
+    bootstrapMaxDdMeanPct,
+    maxDdCiUpper95Pct,
+    maxDdSource,
+    sharpeHistogram,
+    maxDdHistogram,
+    methodNote,
+    note:
+      source === 'engine'
+        ? `Hydrated from engine Politis–Romano stationary block bootstrap (B = ${nReplicates.toLocaleString()}, L = ${optimalBlockLength}; Percentile One-Sided 95% Upper Bound / P5–P95 central 90% on PERCENT drawdown scale).`
+        : `Politis–Romano stationary block bootstrap on ${n.toLocaleString()} discovery sessions (B = ${nReplicates.toLocaleString()}, L = ${optimalBlockLength}, seed = ${seed}; quarantined holdout strictly excluded).`,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 14E. v10.4 Frozen-Parameter Chronological Window OOS (Chapter 4)
+// ---------------------------------------------------------------------------
+
+export type SequentialWindowAssessment = 'Strong' | 'Survived' | 'Weak' | 'Failed';
+
+export interface SequentialOosWindow {
+  windowIdx: number;
+  label: string;
+  startDate: string;
+  endDate: string;
+  nSessions: number;
+  dominantRegime: RegimeId | null;
+  dominantRegimeName: string;
+  regimeMix: Record<RegimeId, number>;
+  strategyReturnPct: number | null;
+  benchmarkReturnPct: number | null;
+  excessReturnPct: number | null;
+  annualizedSharpe: number | null;
+  maxDdPct: number | null;
+  nTrades: number;
+  winRate: number | null;
+  assessment: SequentialWindowAssessment;
+  isHoldout: boolean;
+}
+
+export interface SequentialWindowPoint {
+  date: string;
+  windowIdx: number;
+  strategyEquity: number;
+  benchmarkEquity: number | null;
+  strategyReturnPct: number;
+  benchmarkReturnPct: number | null;
+  regime: RegimeId | null;
+  isHoldout: boolean;
+}
+
+export interface SequentialRegimeSpan {
+  startDate: string;
+  endDate: string;
+  regime: RegimeId;
+  startIdx: number;
+  endIdx: number;
+  nSessions: number;
+  fraction: number;
+}
+
+export interface SequentialWindowOosResult {
+  windows: SequentialOosWindow[];
+  holdoutWindow: SequentialOosWindow | null;
+  stitchedPoints: SequentialWindowPoint[];
+  holdoutPoints: SequentialWindowPoint[];
+  regimeSpans: SequentialRegimeSpan[];
+  profitableWindows: number;
+  strongWindows: number;
+  failedWindows: number;
+  stitchedReturnPct: number | null;
+  benchmarkTotalReturnPct: number | null;
+  stitchedSharpe: number | null;
+  stitchedMaxDdPct: number | null;
+  parameterBasisNote: string;
+}
+
+function classifySequentialWindow(
+  sharpe: number | null,
+  returnPct: number | null,
+): SequentialWindowAssessment {
+  const ret = returnPct ?? 0;
+  if (sharpe != null && sharpe >= 1.0 && ret > 0) return 'Strong';
+  if (ret > 0 || (sharpe != null && sharpe >= 0.3)) return 'Survived';
+  if (ret >= -2.0 && (sharpe == null || sharpe > -0.5)) return 'Weak';
+  return 'Failed';
+}
+
+/**
+ * Partitions discovery sessions strictly into `nWindows = 6` chronological non-overlapping
+ * **Frozen-Parameter Sequential OOS Windows** (never touching or leaking quarantined
+ * holdout dates into discovery metrics), builds the stitched regime-colored equity curve,
+ * Buy-and-Hold benchmark, Regime Span Ribbon, and per-window assessment (`Strong` /
+ * `Survived` / `Weak` / `Failed`). If holdout data is provided, attaches a strictly
+ * segregated `holdoutWindow` marker outside discovery aggregation.
+ */
+export function computeSequentialWindowOos(input: {
+  chartData: ExtendedCPCVChartData | null;
+  dailyReturns?: readonly DailyReturnPoint[] | null;
+  trades: readonly EquityTradeRecord[];
+  holdoutReplay?: HoldoutReplaySnapshot | null;
+  holdoutSummary?: HoldoutSummarySnapshot | null;
+  nWindows?: number;
+}): SequentialWindowOosResult {
+  const nWindows = Math.max(2, Math.round(input.nWindows ?? 6));
+  const bars = buildWeatherSeries(input.chartData);
+  const closed = closedTradesByExit([...input.trades]);
+
+  // Build aligned discovery session rows (date, dailyReturn, equity, close, regime)
+  const dailyRetByDate = new Map<string, number>();
+  const dailyEqByDate = new Map<string, number>();
+  if (input.dailyReturns && input.dailyReturns.length >= 2) {
+    for (const d of input.dailyReturns) {
+      if (d.date && Number.isFinite(d.daily_return)) {
+        dailyRetByDate.set(d.date, d.daily_return);
+      }
+      if (d.date && d.equity != null && Number.isFinite(d.equity) && d.equity > 0) {
+        dailyEqByDate.set(d.date, d.equity);
+      }
+    }
+  } else {
+    for (const d of dailyReturns(input.chartData)) {
+      dailyRetByDate.set(d.date, d.value);
+    }
+  }
+
+  const timeline: Array<{
+    date: string;
+    dailyReturn: number;
+    equity: number;
+    close: number | null;
+    regime: RegimeId | null;
+  }> = [];
+
+  let runningEq = 1.0;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i];
+    const r = dailyRetByDate.get(b.date);
+    const eqFromDr = dailyEqByDate.get(b.date);
+    const eqVal =
+      eqFromDr ??
+      (b.equity != null && Number.isFinite(b.equity) && b.equity > 0
+        ? b.equity
+        : r != null
+          ? runningEq * (1 + r)
+          : runningEq);
+    const computedRet =
+      r != null ? r : i > 0 && runningEq > 0 ? eqVal / runningEq - 1 : 0;
+    runningEq = eqVal;
+    timeline.push({
+      date: b.date,
+      dailyReturn: Number.isFinite(computedRet) ? computedRet : 0,
+      equity: eqVal,
+      close: b.close,
+      regime: b.regime,
+    });
+  }
+
+  if (timeline.length < nWindows * 5) {
+    return {
+      windows: [],
+      holdoutWindow: null,
+      stitchedPoints: [],
+      holdoutPoints: [],
+      regimeSpans: [],
+      profitableWindows: 0,
+      strongWindows: 0,
+      failedWindows: 0,
+      stitchedReturnPct: null,
+      benchmarkTotalReturnPct: null,
+      stitchedSharpe: null,
+      stitchedMaxDdPct: null,
+      parameterBasisNote:
+        'Frozen-Parameter Sequential Out-of-Sample Windows (no rolling in-sample re-optimization; quarantined holdout strictly excluded from discovery metrics).',
+    };
+  }
+
+  const baseEq = timeline[0].equity > 0 ? timeline[0].equity : 1.0;
+  const firstClose = timeline.find((t) => t.close != null && t.close > 0)?.close ?? null;
+
+  const windows: SequentialOosWindow[] = [];
+  const stitchedPoints: SequentialWindowPoint[] = [];
+
+  for (let w = 0; w < nWindows; w++) {
+    const startIdx = Math.floor((w * timeline.length) / nWindows);
+    const endIdxExclusive =
+      w === nWindows - 1 ? timeline.length : Math.floor(((w + 1) * timeline.length) / nWindows);
+    const slice = timeline.slice(startIdx, endIdxExclusive);
+    if (slice.length === 0) continue;
+
+    const startDate = slice[0].date;
+    const endDate = slice[slice.length - 1].date;
+    const wRets = slice.map((s) => s.dailyReturn);
+    const { returnPct: stratRetPct, maxDdPct } = computeCompoundReturnAndMaxDd(wRets);
+    const sr = annualizedSharpe(wRets);
+
+    const regCounts: Record<RegimeId, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
+    let labeledCount = 0;
+    for (const s of slice) {
+      if (s.regime != null) {
+        regCounts[s.regime] += 1;
+        labeledCount += 1;
+      }
+    }
+    let dominantRegime: RegimeId | null = null;
+    let bestCount = -1;
+    for (const rid of [0, 1, 2, 3] as const) {
+      if (regCounts[rid] > bestCount && regCounts[rid] > 0) {
+        bestCount = regCounts[rid];
+        dominantRegime = rid;
+      }
+    }
+    const regimeMix: Record<RegimeId, number> = {
+      0: labeledCount > 0 ? regCounts[0] / labeledCount : 0,
+      1: labeledCount > 0 ? regCounts[1] / labeledCount : 0,
+      2: labeledCount > 0 ? regCounts[2] / labeledCount : 0,
+      3: labeledCount > 0 ? regCounts[3] / labeledCount : 0,
+    };
+
+    const validCloses = slice.filter((s) => s.close != null && s.close > 0);
+    const benchRetPct =
+      validCloses.length >= 2
+        ? (validCloses[validCloses.length - 1].close! / validCloses[0].close! - 1) * 100
+        : null;
+
+    const wTrades = closed.filter((t) => t.entry_date >= startDate && t.entry_date <= endDate);
+    const wWins = wTrades.filter((t) => (t.realized_pnl ?? 0) > 0).length;
+
+    windows.push({
+      windowIdx: w + 1,
+      label: `W${w + 1}`,
+      startDate,
+      endDate,
+      nSessions: slice.length,
+      dominantRegime,
+      dominantRegimeName: dominantRegime != null ? REGIME_PALETTE[dominantRegime].name : '—',
+      regimeMix,
+      strategyReturnPct: stratRetPct,
+      benchmarkReturnPct: benchRetPct,
+      excessReturnPct:
+        stratRetPct != null && benchRetPct != null ? stratRetPct - benchRetPct : null,
+      annualizedSharpe: sr,
+      maxDdPct,
+      nTrades: wTrades.length,
+      winRate: wTrades.length > 0 ? wWins / wTrades.length : null,
+      assessment: classifySequentialWindow(sr, stratRetPct),
+      isHoldout: false,
+    });
+
+    for (const s of slice) {
+      const stratNorm = s.equity / baseEq;
+      const benchNorm =
+        firstClose != null && s.close != null && s.close > 0 ? s.close / firstClose : null;
+      stitchedPoints.push({
+        date: s.date,
+        windowIdx: w + 1,
+        strategyEquity: stratNorm,
+        benchmarkEquity: benchNorm,
+        strategyReturnPct: (stratNorm - 1) * 100,
+        benchmarkReturnPct: benchNorm != null ? (benchNorm - 1) * 100 : null,
+        regime: s.regime,
+        isHoldout: false,
+      });
+    }
+  }
+
+  // Contiguous regime span ribbon across discovery timeline
+  const regimeSpans: SequentialRegimeSpan[] = [];
+  const totalLen = timeline.length;
+  for (let i = 0; i < totalLen; i++) {
+    const reg = timeline[i].regime;
+    if (reg == null) continue;
+    const last = regimeSpans[regimeSpans.length - 1];
+    if (last && last.regime === reg && last.endIdx === i - 1) {
+      last.endDate = timeline[i].date;
+      last.endIdx = i;
+      last.nSessions += 1;
+      last.fraction = last.nSessions / totalLen;
+    } else {
+      regimeSpans.push({
+        startDate: timeline[i].date,
+        endDate: timeline[i].date,
+        regime: reg,
+        startIdx: i,
+        endIdx: i,
+        nSessions: 1,
+        fraction: 1 / totalLen,
+      });
+    }
+  }
+
+  // Discovery-only aggregate metrics
+  const allDiscoveryRets = timeline.map((t) => t.dailyReturn);
+  const { returnPct: stitchedReturnPct, maxDdPct: stitchedMaxDdPct } =
+    computeCompoundReturnAndMaxDd(allDiscoveryRets);
+  const stitchedSharpe = annualizedSharpe(allDiscoveryRets);
+  const lastBenchNorm =
+    stitchedPoints.length > 0 ? stitchedPoints[stitchedPoints.length - 1].benchmarkEquity : null;
+  const benchmarkTotalReturnPct = lastBenchNorm != null ? (lastBenchNorm - 1) * 100 : null;
+
+  // Strictly segregated optional Holdout window marker (NEVER aggregated into discovery metrics)
+  let holdoutWindow: SequentialOosWindow | null = null;
+  const holdoutPoints: SequentialWindowPoint[] = [];
+  const hr = input.holdoutReplay ?? null;
+  const hs = input.holdoutSummary ?? null;
+  const rs = hs?.replay_summary ?? hr?.summary ?? null;
+
+  if (hr?.bars && hr.bars.length >= 2) {
+    const lastDiscStratEq =
+      stitchedPoints.length > 0 ? stitchedPoints[stitchedPoints.length - 1].strategyEquity : 1.0;
+    const lastDiscBenchEq =
+      stitchedPoints.length > 0
+        ? (stitchedPoints[stitchedPoints.length - 1].benchmarkEquity ?? 1.0)
+        : 1.0;
+
+    const hFirstEq = hr.bars[0].equity > 0 ? hr.bars[0].equity : 1.0;
+    const hFirstClose = hr.bars.find((b) => b.close != null && b.close > 0)?.close ?? null;
+    const hRets: number[] = [];
+    const hRegCounts: Record<RegimeId, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
+    let hLabeled = 0;
+
+    for (let i = 0; i < hr.bars.length; i++) {
+      const b = hr.bars[i];
+      const reg = normalizeStressNameToRegimeId(b.regime);
+      if (reg != null) {
+        hRegCounts[reg] += 1;
+        hLabeled += 1;
+      }
+      const r =
+        b.daily_return != null && Number.isFinite(b.daily_return)
+          ? b.daily_return
+          : i > 0 && hr.bars[i - 1].equity > 0
+            ? b.equity / hr.bars[i - 1].equity - 1
+            : 0;
+      hRets.push(r);
+
+      const relEq = b.equity / hFirstEq;
+      const stitchedEq = lastDiscStratEq * relEq;
+      const relBench =
+        hFirstClose != null && b.close != null && b.close > 0 ? b.close / hFirstClose : null;
+      const stitchedBench = relBench != null ? lastDiscBenchEq * relBench : null;
+
+      holdoutPoints.push({
+        date: b.date,
+        windowIdx: nWindows + 1,
+        strategyEquity: stitchedEq,
+        benchmarkEquity: stitchedBench,
+        strategyReturnPct: (stitchedEq - 1) * 100,
+        benchmarkReturnPct: stitchedBench != null ? (stitchedBench - 1) * 100 : null,
+        regime: reg,
+        isHoldout: true,
+      });
+    }
+
+    const { returnPct: hRetPct, maxDdPct: hMaxDd } = computeCompoundReturnAndMaxDd(hRets);
+    const hSr = rs?.sharpe ?? hs?.mean_sharpe ?? hr.mean_sharpe ?? annualizedSharpe(hRets);
+    const hValidCloses = hr.bars.filter((b) => b.close != null && b.close > 0);
+    const hBenchRetPct =
+      hValidCloses.length >= 2
+        ? (hValidCloses[hValidCloses.length - 1].close! / hValidCloses[0].close! - 1) * 100
+        : null;
+    let hDom: RegimeId | null = null;
+    let hBest = -1;
+    for (const rid of [0, 1, 2, 3] as const) {
+      if (hRegCounts[rid] > hBest && hRegCounts[rid] > 0) {
+        hBest = hRegCounts[rid];
+        hDom = rid;
+      }
+    }
+    const hTradesCount =
+      rs?.trades ??
+      (Array.isArray(hr.trades) ? hr.trades.length : typeof hr.trades === 'number' ? hr.trades : hs?.trades ?? 0);
+
+    holdoutWindow = {
+      windowIdx: nWindows + 1,
+      label: 'Holdout (Quarantined)',
+      startDate: hr.bars[0].date,
+      endDate: hr.bars[hr.bars.length - 1].date,
+      nSessions: hr.bars.length,
+      dominantRegime: hDom,
+      dominantRegimeName: hDom != null ? REGIME_PALETTE[hDom].name : '—',
+      regimeMix: {
+        0: hLabeled > 0 ? hRegCounts[0] / hLabeled : 0,
+        1: hLabeled > 0 ? hRegCounts[1] / hLabeled : 0,
+        2: hLabeled > 0 ? hRegCounts[2] / hLabeled : 0,
+        3: hLabeled > 0 ? hRegCounts[3] / hLabeled : 0,
+      },
+      strategyReturnPct: hRetPct,
+      benchmarkReturnPct: hBenchRetPct,
+      excessReturnPct: hRetPct != null && hBenchRetPct != null ? hRetPct - hBenchRetPct : null,
+      annualizedSharpe: hSr,
+      maxDdPct: rs?.max_dd_pct != null ? Math.abs(rs.max_dd_pct) : hMaxDd,
+      nTrades: hTradesCount,
+      winRate: rs?.win_rate ?? null,
+      assessment: classifySequentialWindow(hSr, hRetPct),
+      isHoldout: true,
+    };
+  } else if (hs) {
+    const hSr = rs?.sharpe ?? hs.mean_sharpe ?? null;
+    holdoutWindow = {
+      windowIdx: nWindows + 1,
+      label: 'Holdout (Quarantined)',
+      startDate: hs.holdout_start,
+      endDate: hs.holdout_end,
+      nSessions: rs?.sessions ?? hs.sessions,
+      dominantRegime: null,
+      dominantRegimeName: '—',
+      regimeMix: { 0: 0, 1: 0, 2: 0, 3: 0 },
+      strategyReturnPct: null,
+      benchmarkReturnPct: null,
+      excessReturnPct: null,
+      annualizedSharpe: hSr,
+      maxDdPct: rs?.max_dd_pct != null ? Math.abs(rs.max_dd_pct) : null,
+      nTrades: rs?.trades ?? hs.trades,
+      winRate: rs?.win_rate ?? null,
+      assessment: classifySequentialWindow(hSr, null),
+      isHoldout: true,
+    };
+  }
+
+  return {
+    windows,
+    holdoutWindow,
+    stitchedPoints,
+    holdoutPoints,
+    regimeSpans,
+    profitableWindows: windows.filter((w) => (w.strategyReturnPct ?? 0) > 0).length,
+    strongWindows: windows.filter((w) => w.assessment === 'Strong').length,
+    failedWindows: windows.filter((w) => w.assessment === 'Failed').length,
+    stitchedReturnPct,
+    benchmarkTotalReturnPct,
+    stitchedSharpe,
+    stitchedMaxDdPct,
+    parameterBasisNote:
+      'Frozen-Parameter Sequential Out-of-Sample Windows (parameters fixed across all 6 discovery windows — distinct from Rolling In-Sample to Out-of-Sample Walk-Forward Optimization; quarantined holdout strictly excluded from discovery metrics).',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 14F. v10.4 Per-Regime Win-Rate Stability Across CPCV Paths (Chapter 4)
+// ---------------------------------------------------------------------------
+
+export interface RegimePathWinRateRow {
+  regime: RegimeId;
+  name: string;
+  nPathsObserved: number;
+  nTradesTotal: number;
+  meanWinRate: number | null;
+  stdWinRate: number | null;
+  minWinRate: number | null;
+  maxWinRate: number | null;
+  isFallback: boolean;
+}
+
+export interface PerRegimePathWinRatesResult {
+  source: 'engine_pre_dedup_folds' | 'deduped_trades_fallback';
+  isFallback: boolean;
+  rows: RegimePathWinRateRow[];
+  honestyNote: string;
+}
+
+/**
+ * Computes per-regime win-rate mean ± 1σ and min–max across CPCV paths.
+ * Uses real engine pre-dedup fold telemetry when hydrated via Wave 2 `chart_data.json`
+ * or `export_validation.json`; otherwise computes an honestly marked fallback from
+ * first-split deduplicated `trades.json` grouped by `backtest_path_id`.
+ */
+export function computePerRegimePathWinRates(input: {
+  trades: readonly EquityTradeRecord[];
+  chartData?: ExtendedCPCVChartData | null;
+  exportValidation?: ExportValidationSnapshot | null;
+}): PerRegimePathWinRatesResult {
+  const directEngineMap =
+    input.exportValidation?.cpcv?.per_regime_path_win_rates ??
+    input.exportValidation?.cpcv?.regime_path_win_rates ??
+    input.chartData?.per_regime_path_win_rates ??
+    input.chartData?.regime_path_win_rates ??
+    null;
+
+  // Fallback to aggregating per_regime_win_rate directly across Wave 2 per_fold_curves
+  const foldDerivedMap: Record<string, Array<number | null>> | null = (() => {
+    if (directEngineMap) return null;
+    const foldCurves = input.chartData?.per_fold_curves ?? input.chartData?.fold_curves ?? null;
+    if (!foldCurves || foldCurves.length === 0) return null;
+    const out: Record<string, Array<number | null>> = {};
+    let anyVal = false;
+    for (const fc of foldCurves) {
+      if (!fc.per_regime_win_rate) continue;
+      for (const [k, v] of Object.entries(fc.per_regime_win_rate)) {
+        if (!out[k]) out[k] = [];
+        out[k].push(v != null && Number.isFinite(v) ? v : null);
+        if (v != null && Number.isFinite(v)) anyVal = true;
+      }
+    }
+    return anyVal ? out : null;
+  })();
+
+  const engineMap = directEngineMap ?? foldDerivedMap;
+
+  const closed = closedTradesByExit([...input.trades]);
+  const hasEngine =
+    engineMap != null &&
+    Object.values(engineMap).some(
+      (arr) => Array.isArray(arr) && arr.some((v) => v != null && Number.isFinite(v)),
+    );
+
+  if (hasEngine && engineMap) {
+    const rows: RegimePathWinRateRow[] = ([0, 1, 2, 3] as const).map((rid) => {
+      const name = REGIME_PALETTE[rid].name;
+      const aliases = REGIME_LEGACY_ALIASES[rid];
+      let rawArr: Array<number | null> | null = null;
+      for (const a of aliases) {
+        if (Array.isArray(engineMap[a])) {
+          rawArr = engineMap[a];
+          break;
+        }
+        if (Array.isArray(engineMap[a.toLowerCase()])) {
+          rawArr = engineMap[a.toLowerCase()];
+          break;
+        }
+      }
+      const vals = (rawArr ?? [])
+        .filter((v): v is number => v != null && Number.isFinite(v))
+        .map((v) => (v > 1 ? v / 100 : v));
+      const regTrades = closed.filter(
+        (t) =>
+          (normalizeStressNameToRegimeId(t.entry_regime) ??
+            normalizeStressNameToRegimeId(t.entry_stress)) === rid,
+      );
+      return {
+        regime: rid,
+        name,
+        nPathsObserved: vals.length,
+        nTradesTotal: regTrades.length,
+        meanWinRate: sampleMean(vals),
+        stdWinRate: vals.length >= 2 ? sampleStd(vals) : null,
+        minWinRate: vals.length > 0 ? Math.min(...vals) : null,
+        maxWinRate: vals.length > 0 ? Math.max(...vals) : null,
+        isFallback: false,
+      };
+    });
+
+    return {
+      source: 'engine_pre_dedup_folds',
+      isFallback: false,
+      rows,
+      honestyNote:
+        'Computed directly from pre-deduplication Combinatorial Purged Cross-Validation (CPCV) fold telemetry across independent combinatorial splits (zero-trade fold regimes omitted as null).',
+    };
+  }
+
+  // Wave 1 honest fallback on first-split deduplicated trades.json
+  const rows: RegimePathWinRateRow[] = ([0, 1, 2, 3] as const).map((rid) => {
+    const name = REGIME_PALETTE[rid].name;
+    const regTrades = closed.filter(
+      (t) =>
+        (normalizeStressNameToRegimeId(t.entry_regime) ??
+          normalizeStressNameToRegimeId(t.entry_stress)) === rid,
+    );
+    const byPath = new Map<number, { wins: number; total: number }>();
+    for (const t of regTrades) {
+      const pid = t.backtest_path_id ?? 0;
+      const rec = byPath.get(pid) ?? { wins: 0, total: 0 };
+      rec.total += 1;
+      if ((t.realized_pnl ?? 0) > 0) rec.wins += 1;
+      byPath.set(pid, rec);
+    }
+    const pathRates = Array.from(byPath.values())
+      .filter((r) => r.total > 0)
+      .map((r) => r.wins / r.total);
+
+    return {
+      regime: rid,
+      name,
+      nPathsObserved: pathRates.length,
+      nTradesTotal: regTrades.length,
+      meanWinRate: sampleMean(pathRates),
+      stdWinRate: pathRates.length >= 2 ? sampleStd(pathRates) : null,
+      minWinRate: pathRates.length > 0 ? Math.min(...pathRates) : null,
+      maxWinRate: pathRates.length > 0 ? Math.max(...pathRates) : null,
+      isFallback: true,
+    };
+  });
+
+  return {
+    source: 'deduped_trades_fallback',
+    isFallback: true,
+    rows,
+    honestyNote:
+      'Fallback on first-split deduplicated trades (pre-dedup per-fold trade telemetry not yet hydrated in this fixture); path win-rate spread reflects assigned first-split buckets only rather than full 15-fold combinatorial variance.',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 14G. Wave 2 Walk-Forward Optimization Bundle Normalizer & Ratio Guards
+// ---------------------------------------------------------------------------
+
+export const WFO_RATIO_ABS_CAP = 10;
+
+export type WalkForwardWindowMode = 'rolling' | 'anchored';
+
+export interface NormalizedWalkForwardOpt {
+  defaultMode: WalkForwardWindowMode;
+  rolling: WalkForwardOptRunResult | null;
+  anchored: WalkForwardOptRunResult | null;
+  distinctGridEvaluationsAcrossModes: number | null;
+  totalAdditionalTrials: number | null;
+}
+
+export interface ResolvedParameterDrift {
+  uniqueParamSets: number | null;
+  score: number | null;
+  verdict: string | null;
+}
+
+/** Returns true iff a WFO efficiency/retention ratio is finite and within [-10, +10] (prevents near-zero IS blowups like -12,047%). */
+export function isValidWfoRatio(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(value) && Math.abs(value) <= WFO_RATIO_ABS_CAP;
+}
+
+/** Formats a guarded WFO ratio or returns "Undefined (non-positive / near-zero IS)" cleanly. */
+export function formatGuardedWfoRatio(value: number | null | undefined): string {
+  if (!isValidWfoRatio(value)) {
+    return 'Undefined (non-positive / near-zero IS)';
+  }
+  return `${(value * 100).toFixed(0)}%`;
+}
+
+/** Unwraps either nested Wave 2 `{ unique_param_sets, normalized_drift_score, stability_verdict }` or legacy bare number. */
+export function resolveParameterDrift(
+  drift: WalkForwardParameterDrift | number | null | undefined,
+): ResolvedParameterDrift {
+  if (drift == null) {
+    return { uniqueParamSets: null, score: null, verdict: null };
+  }
+  if (typeof drift === 'number') {
+    const score = Number.isFinite(drift) ? drift : null;
+    const verdict =
+      score == null
+        ? null
+        : score <= 0.15
+          ? 'Stable'
+          : score <= 0.35
+            ? 'Moderate Drift'
+            : 'High Drift';
+    return { uniqueParamSets: null, score, verdict };
+  }
+  const score =
+    drift.normalized_drift_score != null && Number.isFinite(drift.normalized_drift_score)
+      ? drift.normalized_drift_score
+      : null;
+  return {
+    uniqueParamSets:
+      typeof drift.unique_param_sets === 'number' && Number.isFinite(drift.unique_param_sets)
+        ? drift.unique_param_sets
+        : null,
+    score,
+    verdict: drift.stability_verdict ?? null,
+  };
+}
+
+/** Normalizes both nested Wave 2 `WalkForwardOptBundle` (`{ rolling, anchored }`) and legacy flat single-mode payloads. */
+export function normalizeWalkForwardOpt(
+  wfo: WalkForwardOptSnapshot | null | undefined,
+): NormalizedWalkForwardOpt | null {
+  if (!wfo) return null;
+  const maybeBundle = wfo as WalkForwardOptBundle;
+  if (maybeBundle.rolling != null || maybeBundle.anchored != null) {
+    const rolling = maybeBundle.rolling ?? null;
+    const anchored = maybeBundle.anchored ?? null;
+    const rawDefault = (maybeBundle.default_window_mode ?? 'rolling').toLowerCase();
+    const defaultMode: WalkForwardWindowMode =
+      rawDefault === 'anchored' && anchored != null
+        ? 'anchored'
+        : rolling != null
+          ? 'rolling'
+          : 'anchored';
+    return {
+      defaultMode,
+      rolling,
+      anchored,
+      distinctGridEvaluationsAcrossModes:
+        maybeBundle.distinct_grid_evaluations_across_modes ??
+        maybeBundle.wfo_additional_trials ??
+        null,
+      totalAdditionalTrials:
+        maybeBundle.wfo_additional_trials ??
+        maybeBundle.distinct_grid_evaluations_across_modes ??
+        null,
+    };
+  }
+
+  const single = wfo as WalkForwardOptRunResult;
+  if (!Array.isArray(single.folds)) return null;
+  const isAnchored =
+    single.window_mode === 'anchored' || single.window_mode === 'expanding';
+  return {
+    defaultMode: isAnchored ? 'anchored' : 'rolling',
+    rolling: isAnchored ? null : single,
+    anchored: isAnchored ? single : null,
+    distinctGridEvaluationsAcrossModes:
+      single.wfo_additional_trials ?? single.additional_search_trials ?? null,
+    totalAdditionalTrials:
+      single.wfo_additional_trials ?? single.additional_search_trials ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 15. Plain-English 4-Part Quant Glossary (57 Terms across 5 Categories)
 // ---------------------------------------------------------------------------
 
 export type GlossaryCategoryId =
@@ -5290,7 +7463,7 @@ const RAW_GLOSSARY_TERMS: readonly GlossaryTermInput[] = [
   },
 
   // =========================================================================
-  // Category 2: Statistical Proof (13)
+  // Category 2: Statistical Proof (18)
   // =========================================================================
   {
     key: 'dsr',
@@ -5525,9 +7698,101 @@ const RAW_GLOSSARY_TERMS: readonly GlossaryTermInput[] = [
     goodRange: 'Inspect left-tail departures closely; right-tail bends are favorable',
     chapterRef: 4,
   },
+  {
+    key: 'walk_forward_optimization',
+    term: 'Walk-Forward Optimization (WFO)',
+    abbreviation: 'WFO',
+    shortLabel: 'Walk-Forward Optimization (WFO)',
+    category: 'statistical_proof',
+    whatItIs:
+      'A rolling chronological validation test that repeatedly fits strategy parameters on an expanding or sliding in-sample window, enforces a purge gap, and trades the selected parameters untouched on the next out-of-sample window.',
+    whyItMatters:
+      'Static backtests check only one frozen parameter set across history, whereas real trading requires deciding whether periodically re-tuning parameters actually helps or simply chases recent noise.',
+    howItIsUsed:
+      'Compare the stitched Re-Optimized Walk-Forward curve directly against the Frozen-Parameter Sequential Out-of-Sample curve in Chapter 4, and inspect the additional search-trial disclosure.',
+    decisionImpact:
+      'Only trust adaptive re-optimization when out-of-sample Sharpe holds up cleanly against frozen parameters; if re-tuning underperforms frozen defaults, keep parameters fixed to avoid overfitting.',
+    formulaHint:
+      'IS window [t_0, t_k] → purge gap → OOS window [t_k + purge, t_{k+1}] stitched chronologically',
+    goodRange:
+      'Positive stitched OOS Sharpe matching or beating frozen defaults with low parameter churn',
+    chapterRef: 4,
+  },
+  {
+    key: 'walk_forward_efficiency',
+    term: 'Walk-Forward Efficiency (WFE)',
+    abbreviation: 'WFE',
+    shortLabel: 'Walk-Forward Efficiency (WFE)',
+    category: 'statistical_proof',
+    whatItIs:
+      'The ratio of annualized out-of-sample return to annualized in-sample return across rolling walk-forward folds, measuring how much of the tuned in-sample edge survives into unseen forward markets.',
+    whyItMatters:
+      'An optimizer can easily manufacture high in-sample returns that vanish immediately out-of-sample. Walk-Forward Efficiency quantifies degradation directly and is explicitly guarded as undefined when in-sample return is zero or negative.',
+    howItIsUsed:
+      'Read overall Walk-Forward Efficiency alongside Sharpe Retention and per-window in-sample versus out-of-sample bar charts in Chapter 4’s Rolling Walk-Forward exhibit.',
+    decisionImpact:
+      'Look for Walk-Forward Efficiency near or above 50% (0.50) alongside stable Sharpe retention. Readings far below 0.30 warn that in-sample parameter optimization is memorizing transient noise.',
+    formulaHint:
+      'WFE = Annualized OOS Return / Annualized IS Return (undefined when IS Return ≤ 0)',
+    goodRange: '≥ 0.50 sturdy retention; 0.30–0.50 modest; < 0.30 high decay risk',
+    chapterRef: 4,
+  },
+  {
+    key: 'parameter_drift',
+    term: 'Walk-Forward Parameter Drift',
+    shortLabel: 'Parameter Drift',
+    category: 'statistical_proof',
+    whatItIs:
+      'A normalized [0, 1] index measuring how violently the optimal strategy parameters jump from one rolling walk-forward training window to the next across the search grid.',
+    whyItMatters:
+      'A genuine market mechanism should point toward a coherent neighborhood of parameters over time. Wild swings from one edge of the parameter grid to the opposite edge signal curve-fitting to short-term noise.',
+    howItIsUsed:
+      'Track per-parameter trajectories across chronological folds and the normalized aggregate drift score in Chapter 4’s Rolling Walk-Forward panel beside the 2D Parameter Sensitivity Surface.',
+    decisionImpact:
+      'Low drift (≤ 0.25) supports parameter stability across market cycles; high drift (> 0.50) is a red flag against automated re-tuning and favors simpler fixed-parameter rules.',
+    formulaHint: 'Mean normalized step |θ_k − θ_{k−1}| / (θ_max − θ_min) ∈ [0, 1]',
+    goodRange: '≤ 0.25 stable parameter plateau; > 0.50 unstable regime chasing',
+    chapterRef: 4,
+  },
+  {
+    key: 'path_consistency',
+    term: 'CPCV Path Consistency',
+    shortLabel: 'Path Consistency',
+    category: 'statistical_proof',
+    whatItIs:
+      'The fraction of Combinatorial Purged Cross-Validation (CPCV) out-of-sample paths or splits that finish with a strictly positive annualized Sharpe Ratio.',
+    whyItMatters:
+      'An attractive average Sharpe Ratio can be carried by one lucky bull window while half the unseen combinations lose money. Path consistency measures whether profitability repeats across distinct calendar arrangements.',
+    howItIsUsed:
+      'Check Path Consistency in Chapter 4’s Multi-Path CPCV Fan scorecard alongside the 15-split rug plot, Minimum Split Sharpe, and Per-Regime Win-Rate Stability table.',
+    decisionImpact:
+      'Seek Path Consistency of 70% or higher with a non-negative 5th-percentile Sharpe. Consistency below 50% warns that performance depends heavily on calendar timing.',
+    formulaHint: 'Count(CPCV paths with Sharpe > 0) / Total CPCV paths',
+    goodRange: '≥ 70% strong repeatability; 50–70% mixed; < 50% fragile',
+    chapterRef: 4,
+  },
+  {
+    key: 'martingale_null_benchmark',
+    term: 'Layer-2 Martingale Null Benchmark',
+    shortLabel: 'Martingale Null Benchmark',
+    category: 'statistical_proof',
+    whatItIs:
+      'A formal zero-edge permutation benchmark that runs the exact same trading rules, friction tiers, and capital sizing across randomized drift-removed market tapes to test whether observed Sharpe beats pure chance.',
+    whyItMatters:
+      'Resampling a strategy’s own returns shows variance around its observed edge, not whether the edge beats a fair coin-flip market. A martingale null generates a genuine empirical p-value and z-score without relying on retired legacy defaults.',
+    howItIsUsed:
+      'Read the Layer-2 Martingale Null p-value, z-score, 95th-percentile null Sharpe, and null distribution histogram in Chapter 4 beside the 24-World Warped Stress test.',
+    decisionImpact:
+      'Require an empirical null p-value below 0.05 (observed Sharpe clearing the 95th-percentile null threshold) before treating backtest skill as statistically distinguished from random market structure.',
+    formulaHint:
+      'p = (1 + #{Sharpe_null ≥ Sharpe_obs}) / (1 + N_null); z = (Sharpe_obs − μ_null) / σ_null',
+    goodRange:
+      'Empirical p-value < 0.05 with observed Sharpe strictly above 95th-percentile null',
+    chapterRef: 4,
+  },
 
   // =========================================================================
-  // Category 3: Market Weather (6)
+  // Category 3: Market Weather (7)
   // =========================================================================
   {
     key: 'market_regime',
@@ -5631,6 +7896,23 @@ const RAW_GLOSSARY_TERMS: readonly GlossaryTermInput[] = [
     formulaHint: 'Return_t = (AdjPrice_t / AdjPrice_{t−1}) − 1 (invariant to split scale)',
     goodRange: 'Consistent adjustment basis across price curve, entries, and exits',
     chapterRef: 2,
+  },
+  {
+    key: 'regime_episode_span',
+    term: 'Regime Episode Span (Consecutive-Day Run)',
+    shortLabel: 'Regime Episode Span',
+    category: 'market_weather',
+    whatItIs:
+      'A contiguous calendar streak during which the market remains continuously inside a single volatility stress regime or 12-cell composite climate state before transitioning to a different state.',
+    whyItMatters:
+      'Aggregate regime averages mix one-day blips with multi-month environments. Breaking history into exact episode spans shows how long each weather pattern persists and whether profits hold across repeated episodes or only one stretch.',
+    howItIsUsed:
+      'Expand any 4-state or 12-cell row in Chapter 3’s Regime Performance Accordions to inspect consecutive-day span statistics (minimum, median, average, maximum) and the full chronological episode date-range table.',
+    decisionImpact:
+      'Verify that positive regime performance repeats across multiple separated calendar episodes rather than coming from a single isolated streak, and compare episode duration against your strategy’s typical holding period.',
+    formulaHint: 'Contiguous trading-session run [start_date, end_date] with constant regime label',
+    goodRange: 'Edge repeated across multiple distinct episodes longer than typical trade hold',
+    chapterRef: 3,
   },
 
   // =========================================================================

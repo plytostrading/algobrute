@@ -5,9 +5,11 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
+  EditorialProseColumns,
   ExhibitNarrativeReading,
   ExhibitNarrativeSetup,
   GlossaryTerm,
@@ -289,21 +291,23 @@ export function Chapter2Idea({
       </ChapterMasthead>
 
       {/* Bridging prose before Strategy DNA & Worked Median Trade */}
-      <div className="er-prose">
+      <EditorialProseColumns columns={2}>
         <p>
           Below left is the frozen rule sheet locked into the strategy passport — the exact
           knobs, holding rhythm, and data boundaries that generated every result in this dossier.
+        </p>
+        <p>
           Beside it, we walk through a single typical trade (selected at the exact median net P&amp;L)
           so you can see how a raw price move turns into net dollars after spreads and market impact.
         </p>
-      </div>
+      </EditorialProseColumns>
 
       {/* Asymmetric 2-column layout: Strategy DNA + Worked Median Trade */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
-        {/* Left 5 cols: Strategy DNA & Plain-English Rule Sheet */}
-        <EditorialExhibit
-          id="er-exhibit-ch2_strategy_dna"
-          className="xl:col-span-5"
+      <EditorialAsymmetricSpread
+        ratio="42/58"
+        primary={
+          <EditorialExhibit
+            id="er-exhibit-ch2_strategy_dna"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>Strategy Blueprint &amp; Plain-English Rule Sheet</span>
@@ -471,11 +475,10 @@ export function Chapter2Idea({
             />
           </div>
         </EditorialExhibit>
-
-        {/* Right 7 cols: Worked Median Trade Walkthrough */}
-        <EditorialExhibit
-          id="er-exhibit-ch2_worked_trade"
-          className="xl:col-span-7"
+        }
+        secondary={
+          <EditorialExhibit
+            id="er-exhibit-ch2_worked_trade"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>Worked Median Profit &amp; Loss (P&amp;L) Trade Walkthrough</span>
@@ -662,7 +665,8 @@ export function Chapter2Idea({
             </div>
           )}
         </EditorialExhibit>
-      </div>
+        }
+      />
 
       <ChapterSynthesisCard
         synthesis={narrative.chapter_synthesis}
@@ -769,7 +773,9 @@ export function Chapter2Idea({
                 ({bundle.holdoutSummary.sessions} sessions, {bundle.holdoutSummary.trades} trades,
                 mean Sharpe{' '}
                 <span className="font-mono text-text tabular-nums">
-                  {bundle.holdoutSummary.mean_sharpe.toFixed(2)}
+                  {bundle.holdoutSummary.mean_sharpe != null
+                    ? bundle.holdoutSummary.mean_sharpe.toFixed(2)
+                    : '—'}
                 </span>
                 )
               </span>

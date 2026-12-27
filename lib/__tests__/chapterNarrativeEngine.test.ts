@@ -189,13 +189,13 @@ describe('chapterNarrativeEngine (v10.2) — All 8 Chapters × All 3 AB-413 Stra
       expect(ch7.exhibits.ch7_brake_counterfactual.reading).toContain('raw_unbraked baseline parity');
     }
 
-    // Ch. 7 Donchian forward fan: 100x percentage-point units (+6.44%, +1.97%, +11.04%, -1.33%)
+    // Ch. 7 Donchian forward fan: 100x percentage-point units (+4.83%, +0.18%, +9.51%, -1.57%)
     const donchianCh7 = buildChapterNarrative(7, donchian, DEFAULT_NARRATIVE_SCENARIO);
     const fanReading = donchianCh7.exhibits.ch7_forward_fan.reading;
-    expect(fanReading).toContain('+6.44%');
-    expect(fanReading).toContain('+1.97%');
-    expect(fanReading).toContain('+11.04%');
-    expect(fanReading).toContain('-1.33%');
+    expect(fanReading).toContain('+4.83%');
+    expect(fanReading).toContain('+0.18%');
+    expect(fanReading).toContain('+9.51%');
+    expect(fanReading).toContain('-1.57%');
     expect(fanReading).not.toContain('+0.06%');
     expect(fanReading).not.toContain('-0.01%');
   });

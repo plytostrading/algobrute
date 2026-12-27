@@ -117,9 +117,11 @@ export function AskReportDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
+        role="dialog"
+        aria-modal="true"
         showCloseButton={false}
         data-er-theme={paperTheme}
-        className="er-paper w-full sm:max-w-2xl overflow-y-auto border-hairline-strong bg-surface text-text px-6"
+        className="er-paper er-drawer-body w-full sm:max-w-2xl overflow-y-auto border-hairline-strong bg-surface text-text px-4 sm:px-6"
       >
         <SheetHeader className="border-b border-hairline pb-4 px-0">
           <div className="flex items-start justify-between gap-4">
@@ -148,7 +150,7 @@ export function AskReportDrawer({
               type="button"
               onClick={() => onOpenChange(false)}
               aria-label="Close Ask Report drawer"
-              className="font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer shrink-0 pt-1"
+              className="er-drawer-action font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer shrink-0 pt-1"
             >
               Close ×
             </button>
@@ -178,12 +180,12 @@ export function AskReportDrawer({
                 onChange={(e) => setDraft(e.target.value)}
                 disabled={loading}
                 placeholder={`Ask ${avatar.characterName} about ${chapterMeta.title.toLowerCase()}…`}
-                className="flex-1 min-w-0 bg-bg border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
+                className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 bg-bg border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
               />
               <button
                 type="submit"
                 disabled={loading || draft.trim().length === 0}
-                className="px-4 py-2 bg-text text-bg font-mono text-[11px] tracking-[0.03em] hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shrink-0"
+                className="er-drawer-action justify-center px-4 py-2 bg-text text-bg font-mono text-[11px] tracking-[0.03em] hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shrink-0"
               >
                 {loading ? 'Analyzing…' : 'Ask'}
               </button>

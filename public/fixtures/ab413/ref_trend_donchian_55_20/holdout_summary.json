@@ -3,19 +3,20 @@
   "holdout_start": "2025-09-17",
   "holdout_end": "2026-12-17",
   "sessions": 316,
-  "trades": 9,
-  "mean_sharpe": 0.21999620425511926,
-  "cost_pct_per_trade": 0.05564542512093276,
+  "trades": 8,
+  "mean_sharpe": -0.3808,
+  "cost_pct_per_trade": 0.065956,
   "replay_summary": {
     "sessions": 316,
     "trades": 8,
-    "sharpe": 0.0397,
-    "cagr_pct": 0.0488,
-    "max_dd_pct": 2.1413,
+    "sharpe": -0.3808,
+    "cagr_pct": -0.5641,
+    "max_dd_pct": 2.1558,
     "win_rate": 0.375,
-    "expectancy_pct": 0.2413,
+    "expectancy_pct": -0.7635,
+    "cost_pct_per_trade": 0.065956,
     "start_date": "2025-09-17",
     "end_date": "2026-12-17"
   },
-  "note": "Real Stage 2 CPU float64 holdout diagnostic + single-pass causal holdout_replay.json; DB-backed TwoLegReport requires API validation run."
+  "note": "Post-freeze single-pass causal CPU float64 replay (holdout_replay.json) executed after discovery passport & data_hash freeze; DB-backed TwoLegReport requires API validation run."
 }

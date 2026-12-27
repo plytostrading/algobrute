@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -20,6 +20,8 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
@@ -40,6 +42,7 @@ import {
   computeCrashEpisodeSlices,
   computeForwardClimateMix,
   computeLabelLag,
+  computeRegimeEpisodesAndMetrics,
   computeRegimeMetrics,
   computeRegimeTransitions,
   computeRegimeViolinStats,
@@ -49,6 +52,7 @@ import {
   type ClimateDayObservation,
   type CrashEpisodeSlice,
   type DatedValue,
+  type RegimeAccordionRow,
   type RegimeId,
   type RegimeViolinRow,
 } from '@/lib/equityReportAnalytics';
@@ -112,6 +116,8 @@ const CLIMATE_STATE_ORDER = ['calm', 'normal', 'elevated', 'crisis'] as const;
 
 const REGIME_IDS: readonly RegimeId[] = [0, 1, 2, 3];
 
+export const EPISODE_PAGE_SIZE = 10;
+
 const HATCHED_BG_STYLE = {
   backgroundImage:
     'repeating-linear-gradient(-45deg, transparent, transparent 5px, var(--hairline) 5px, var(--hairline) 6px)',
@@ -166,6 +172,19 @@ export function Chapter3Weather({
   const [horizonTable, setHorizonTable] = useState(false);
   const [metricsTable, setMetricsTable] = useState(false);
   const [selectedCrashId, setSelectedCrashId] = useState<string>('rate_shock_2022');
+  const [expanded4State, setExpanded4State] = useState<Record<string, boolean>>({});
+  const [expanded12Cell, setExpanded12Cell] = useState<Record<string, boolean>>({});
+  const [showAll12Cells, setShowAll12Cells] = useState(true);
+  const [episodePages, setEpisodePages] = useState<Record<string, number>>({});
+
+  const episodeResetKey = `${bundle.summary.strategy_id}:${bundle.summary.job_id}:${scenario.dropTop3}:${scenario.regimeFilter}`;
+  useEffect(() => {
+    setEpisodePages({});
+  }, [episodeResetKey]);
+
+  const setRegimeEpisodePage = (stateKey: string, nextPage: number) => {
+    setEpisodePages((prev) => ({ ...prev, [stateKey]: Math.max(1, nextPage) }));
+  };
 
   const p = bundle.passport;
   const bars = useMemo(() => buildWeatherSeries(bundle.chartData), [bundle.chartData]);
@@ -346,6 +365,82 @@ export function Chapter3Weather({
     () => computeRegimeMetrics(activeTrades, p, bars),
     [activeTrades, p, bars],
   );
+
+  const regimeEpisodes = useMemo(
+    () =>
+      computeRegimeEpisodesAndMetrics({
+        chartData: bundle.chartData,
+        dailyReturns: bundle.dailyReturns,
+        trades: activeTrades,
+        v25Climate: bundle.v25Climate,
+        climateOutlook: bundle.climateOutlook,
+        passport: p,
+        matrix12: bundle.matrix12,
+      }),
+    [
+      bundle.chartData,
+      bundle.dailyReturns,
+      activeTrades,
+      bundle.v25Climate,
+      bundle.climateOutlook,
+      p,
+      bundle.matrix12,
+    ],
+  );
+
+  const fourStateRowByRegime = useMemo(() => {
+    const map = new Map<RegimeId, RegimeAccordionRow>();
+    for (const r of regimeEpisodes.fourState) {
+      if (r.regimeId != null) map.set(r.regimeId, r);
+    }
+    return map;
+  }, [regimeEpisodes.fourState]);
+
+  const toggle4StateRow = (key: string) => {
+    setExpanded4State((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const toggle12CellRow = (key: string) => {
+    setExpanded12Cell((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const all4StateExpanded = useMemo(
+    () =>
+      regimeEpisodes.fourState.length > 0 &&
+      regimeEpisodes.fourState.every((r) => Boolean(expanded4State[r.key])),
+    [regimeEpisodes.fourState, expanded4State],
+  );
+
+  const toggleAll4State = () => {
+    const nextVal = !all4StateExpanded;
+    const next: Record<string, boolean> = {};
+    for (const r of regimeEpisodes.fourState) next[r.key] = nextVal;
+    setExpanded4State(next);
+  };
+
+  const visible12CellRows = useMemo(
+    () =>
+      showAll12Cells
+        ? regimeEpisodes.twelveCell
+        : regimeEpisodes.twelveCell.filter(
+            (r) => r.duration.totalDays > 0 || r.nTrades > 0,
+          ),
+    [regimeEpisodes.twelveCell, showAll12Cells],
+  );
+
+  const all12CellExpanded = useMemo(
+    () =>
+      visible12CellRows.length > 0 &&
+      visible12CellRows.every((r) => Boolean(expanded12Cell[r.key])),
+    [visible12CellRows, expanded12Cell],
+  );
+
+  const toggleAll12Cell = () => {
+    const nextVal = !all12CellExpanded;
+    const next: Record<string, boolean> = {};
+    for (const r of visible12CellRows) next[r.key] = nextVal;
+    setExpanded12Cell(next);
+  };
 
   // Per-regime Hold Days & Worst MAE Dip (honest — never fabricates intraday MAE when absent)
   const regimeExtras = useMemo(() => {
@@ -793,13 +888,12 @@ export function Chapter3Weather({
         </EditorialExhibit>
       </div>
 
-      {/* Exhibit 2 & 3: Per-Regime Performance (with CI + Hold + MAE) + Grouped Regime Violin & IQR */}
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
-          {/* Left 7 cols: Per-Regime Performance with Wilson/Student-t CI + Hold Days + Worst MAE */}
+      {/* Exhibit 2 & 3: Per-Regime Performance Accordion (62%) + Grouped Regime Violin & IQR (38%) */}
+      <EditorialAsymmetricSpread
+        ratio="62/38"
+        primary={
           <EditorialExhibit
             id="er-exhibit-ch3_regime_table"
-            className="xl:col-span-7"
             title="Win Rate, Mean Return, Hold Duration & Maximum Adverse Excursion (MAE) by Regime"
             subtitle="Buckets under 30 trades are flagged insufficient; Wilson 95% and Student-t 95% confidence intervals shown."
             actions={
@@ -907,110 +1001,169 @@ export function Chapter3Weather({
                 </div>
               )}
 
-              {/* Complete per-regime table including Avg Hold Days & Worst MAE Dip */}
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
-                      <th className="py-2 pr-2 font-normal">
-                        Regime <GlossaryTerm termKey="market_regime" iconOnly />
-                      </th>
-                      <th className="py-2 px-2 text-right font-normal">Trades</th>
-                      <th className="py-2 px-2 text-right font-normal">
-                        Win Rate <GlossaryTerm termKey="wilson_ci" iconOnly />
-                      </th>
-                      <th className="py-2 px-2 text-right font-normal">
-                        Mean Return % <GlossaryTerm termKey="student_t_ci" iconOnly />
-                      </th>
-                      <th className="py-2 px-2 text-right font-normal">Average Hold</th>
-                      <th className="py-2 px-2 text-right font-normal">
-                        Worst MAE Dip <GlossaryTerm termKey="mae" iconOnly />
-                      </th>
-                      <th className="py-2 pl-2 text-right font-normal">
-                        Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
-                    {regimeMetrics.map((row) => {
-                      const pal = REGIME_PALETTE[row.regime];
-                      const mismatch = !scenario.dropTop3 && row.nTrades !== row.passportCount;
-                      const extra = regimeExtras.get(row.regime);
-                      const scaledPnl = row.netPnlUsd * capitalScale;
-                      return (
-                        <tr key={row.regime}>
-                          <td className="py-2.5 pr-2">
-                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                              <span
-                                className="inline-block h-2.5 w-2.5 shrink-0"
-                                style={{ backgroundColor: pal.color, opacity: 0.75 }}
-                                aria-hidden="true"
-                              />
-                              <span className="font-medium text-text">
-                                {pal.code} · {pal.name}
-                              </span>
-                              {row.insufficient && (
-                                <StatusWord tone="warn">Insufficient</StatusWord>
-                              )}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-2 text-right text-text">
-                            {row.nTrades}
-                            {mismatch && (
-                              <span className="block text-[9.5px] text-text-3">
-                                pass: {row.passportCount}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-2 text-right text-text">
-                            {row.winRate != null ? fmtPct(row.winRate * 100, 1, false) : '—'}
-                            <span className="block text-[9.5px] text-text-3">
-                              {row.winRateCi
-                                ? `[${(row.winRateCi[0] * 100).toFixed(0)}%, ${(row.winRateCi[1] * 100).toFixed(0)}%]`
-                                : '—'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-2 text-right text-text">
-                            {row.meanReturnPct != null ? fmtPct(row.meanReturnPct, 2) : '—'}
-                            <span className="block text-[9.5px] text-text-3">
-                              {row.meanReturnCi
-                                ? `[${row.meanReturnCi[0].toFixed(1)}%, ${row.meanReturnCi[1].toFixed(1)}%]`
-                                : '—'}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-2 text-right text-text-2">
-                            {extra?.avgHoldDays != null ? `${extra.avgHoldDays.toFixed(1)}d` : '—'}
-                          </td>
-                          <td className="py-2.5 px-2 text-right text-text-2">
-                            {extra?.worstMaePct != null ? (
-                              <span className="text-alert">{fmtPct(extra.worstMaePct, 2)}</span>
-                            ) : extra?.worstClosePct != null ? (
-                              <span>
-                                —
+              {/* Complete expandable 4-state per-regime accordion table */}
+              <div className="space-y-2" data-testid="ch3-regime-4state-accordion">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-text-2">
+                  <span>
+                    Select any regime row to inspect granular metrics, consecutive-day spans, and
+                    contiguous episode date ranges.
+                  </span>
+                  <ToggleTextButton active={all4StateExpanded} onClick={toggleAll4State}>
+                    {all4StateExpanded ? 'Collapse all 4 states' : 'Expand all 4 states'}
+                  </ToggleTextButton>
+                </div>
+                <div className="er-table-scroll overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                        <th className="sticky left-0 z-10 bg-surface py-2 pr-2 font-normal">
+                          Regime <GlossaryTerm termKey="market_regime" iconOnly />
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">
+                          Episodes / Days <GlossaryTerm termKey="regime_episode_span" iconOnly />
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">Trades</th>
+                        <th className="py-2 px-2 text-right font-normal">
+                          Win Rate <GlossaryTerm termKey="wilson_ci" iconOnly />
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">
+                          Mean Return % <GlossaryTerm termKey="student_t_ci" iconOnly />
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">Average Hold</th>
+                        <th className="py-2 px-2 text-right font-normal">
+                          Worst MAE Dip <GlossaryTerm termKey="mae" iconOnly />
+                        </th>
+                        <th className="py-2 pl-2 text-right font-normal">
+                          Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
+                      {regimeMetrics.map((row) => {
+                        const pal = REGIME_PALETTE[row.regime];
+                        const mismatch = !scenario.dropTop3 && row.nTrades !== row.passportCount;
+                        const extra = regimeExtras.get(row.regime);
+                        const scaledPnl = row.netPnlUsd * capitalScale;
+                        const accRow = fourStateRowByRegime.get(row.regime);
+                        const accKey = accRow?.key ?? pal.name;
+                        const isExpanded = Boolean(expanded4State[accKey]);
+                        const panelId = `ch3-4state-panel-${accKey.toLowerCase()}`;
+                        return (
+                          <Fragment key={row.regime}>
+                            <tr className={isExpanded ? 'bg-surface-2/40' : undefined}>
+                              <td className="sticky left-0 z-10 bg-surface py-2.5 pr-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  aria-controls={panelId}
+                                  onClick={() => toggle4StateRow(accKey)}
+                                  className="group flex w-full items-center gap-x-1.5 text-left focus-visible:outline-none focus-visible:underline"
+                                >
+                                  <span
+                                    className="inline-block w-3 shrink-0 text-[10px] text-text-3 group-hover:text-text"
+                                    aria-hidden="true"
+                                  >
+                                    {isExpanded ? '▾' : '▸'}
+                                  </span>
+                                  <span
+                                    className="inline-block h-2.5 w-2.5 shrink-0"
+                                    style={{ backgroundColor: pal.color, opacity: 0.75 }}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="font-medium text-text group-hover:underline">
+                                    {pal.code} · {pal.name}
+                                  </span>
+                                  {row.insufficient && (
+                                    <StatusWord tone="warn">Insufficient</StatusWord>
+                                  )}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text-2">
+                                {accRow ? (
+                                  <>
+                                    <span className="text-text">{accRow.duration.episodeCount} ep</span>
+                                    <span className="block text-[9.5px] text-text-3">
+                                      {accRow.duration.totalDays}d ({accRow.duration.occupancyPct.toFixed(0)}%)
+                                    </span>
+                                  </>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text">
+                                {row.nTrades}
+                                {mismatch && (
+                                  <span className="block text-[9.5px] text-text-3">
+                                    pass: {row.passportCount}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text">
+                                {row.winRate != null ? fmtPct(row.winRate * 100, 1, false) : '—'}
                                 <span className="block text-[9.5px] text-text-3">
-                                  min {fmtPct(extra.worstClosePct, 1)}
+                                  {row.winRateCi
+                                    ? `[${(row.winRateCi[0] * 100).toFixed(0)}%, ${(row.winRateCi[1] * 100).toFixed(0)}%]`
+                                    : '—'}
                                 </span>
-                              </span>
-                            ) : (
-                              '—'
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text">
+                                {row.meanReturnPct != null ? fmtPct(row.meanReturnPct, 2) : '—'}
+                                <span className="block text-[9.5px] text-text-3">
+                                  {row.meanReturnCi
+                                    ? `[${row.meanReturnCi[0].toFixed(1)}%, ${row.meanReturnCi[1].toFixed(1)}%]`
+                                    : '—'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text-2">
+                                {extra?.avgHoldDays != null ? `${extra.avgHoldDays.toFixed(1)}d` : '—'}
+                              </td>
+                              <td className="py-2.5 px-2 text-right text-text-2">
+                                {extra?.worstMaePct != null ? (
+                                  <span className="text-alert">{fmtPct(extra.worstMaePct, 2)}</span>
+                                ) : extra?.worstClosePct != null ? (
+                                  <span>
+                                    —
+                                    <span className="block text-[9.5px] text-text-3">
+                                      min {fmtPct(extra.worstClosePct, 1)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  '—'
+                                )}
+                              </td>
+                              <td
+                                className={`py-2.5 pl-2 text-right font-medium ${
+                                  scaledPnl > 0
+                                    ? 'text-mint'
+                                    : scaledPnl < 0
+                                      ? 'text-alert'
+                                      : 'text-text-2'
+                                }`}
+                              >
+                                {row.nTrades > 0 ? fmtUsd(scaledPnl, true) : '—'}
+                              </td>
+                            </tr>
+                            {isExpanded && accRow && (
+                              <tr id={panelId} data-testid={`ch3-4state-detail-${accKey.toLowerCase()}`}>
+                                <td colSpan={8} className="p-0">
+                                  <RegimeAccordionDetailPanel
+                                    row={accRow}
+                                    capitalScale={capitalScale}
+                                    accentColor={pal.color}
+                                    page={episodePages[`4state:${accRow.key}`] ?? 1}
+                                    onPageChange={(nextPage) =>
+                                      setRegimeEpisodePage(`4state:${accRow.key}`, nextPage)
+                                    }
+                                  />
+                                </td>
+                              </tr>
                             )}
-                          </td>
-                          <td
-                            className={`py-2.5 pl-2 text-right font-medium ${
-                              scaledPnl > 0
-                                ? 'text-mint'
-                                : scaledPnl < 0
-                                  ? 'text-alert'
-                                  : 'text-text-2'
-                            }`}
-                          >
-                            {row.nTrades > 0 ? fmtUsd(scaledPnl, true) : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {anyCountMismatch && !scenario.dropTop3 && (
@@ -1027,11 +1180,10 @@ export function Chapter3Weather({
               />
             </div>
           </EditorialExhibit>
-
-          {/* Right 5 cols: Grouped Regime Violin + IQR Plots */}
+        }
+        secondary={
           <EditorialExhibit
             id="er-exhibit-ch3_regime_violins"
-            className="xl:col-span-5"
             title={
               <span className="inline-flex flex-wrap items-baseline gap-1.5">
                 <span>Per-Regime Return Violins &amp; Interquartile Range (IQR)</span>
@@ -1050,8 +1202,8 @@ export function Chapter3Weather({
               />
             </div>
           </EditorialExhibit>
-        </div>
-      </div>
+        }
+      />
 
       {/* Exhibit 4: Forward Climate-Mix Expectancy Table */}
       <div className="space-y-4">
@@ -1182,7 +1334,10 @@ export function Chapter3Weather({
               {/* Advisor verdict & exact stress-transition hazard calibration warning (plain editorial typography — zero tinted boxes) */}
               <div className="border-t border-hairline pt-3 space-y-2">
                 <EditorialNote label="Advisor verdict:">
-                  {engineClimate.advisor_verdict}
+                  {engineClimate.advisor_verdict.replace(
+                    /\braw uncalibrated p01\s*=/gi,
+                    'raw uncalibrated stress-transition hazard = ',
+                  )}
                 </EditorialNote>
                 <EditorialNote label="Hazard calibration warning:" tone="warn">
                   {engineClimate.p01_calibration_warning}
@@ -1392,7 +1547,8 @@ export function Chapter3Weather({
                               onMouseEnter={(e) => showMatrixTooltip(e, cellTip)}
                               onMouseMove={(e) => moveMatrixTooltip(e, cellTip)}
                               onMouseLeave={hideMatrixTooltip}
-                              className={`border-l border-hairline px-2.5 py-2.5 align-top transition-colors hover:bg-surface-2/60 cursor-default ${
+                              onClick={() => toggle12CellRow(`${mr.toLowerCase()}.${stress.toLowerCase()}`)}
+                              className={`border-l border-hairline px-2.5 py-2.5 align-top transition-colors hover:bg-surface-2/60 cursor-pointer ${
                                 isInsuff ? 'bg-bg-2/70' : 'bg-surface'
                               }`}
                               style={isInsuff ? HATCHED_BG_STYLE : undefined}
@@ -1478,6 +1634,149 @@ export function Chapter3Weather({
                 ))}
               </div>
               <EditorialHoverTooltip tooltip={matrixTooltip} />
+
+              {/* Expandable 12-Cell Composite Regime Performance & Episode Accordion */}
+              <div
+                className="mt-6 pt-5 border-t border-hairline space-y-3"
+                data-testid="ch3-regime-12cell-accordion"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <div>
+                    <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text">
+                      12-Cell Composite Regime Performance &amp; Episode Accordions (v2.5 Shadow —
+                      Research Preview, Not Live Trading Authority)
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-text-2">
+                      Expand any cell (or click a cell in the matrix above) for granular behavioral
+                      metrics, consecutive-day spans, and full contiguous episode date ranges.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ToggleTextButton
+                      active={!showAll12Cells}
+                      onClick={() => setShowAll12Cells((v) => !v)}
+                    >
+                      {showAll12Cells ? 'Occupied cells only' : 'Show all 12 cells'}
+                    </ToggleTextButton>
+                    <ToggleTextButton active={all12CellExpanded} onClick={toggleAll12Cell}>
+                      {all12CellExpanded ? 'Collapse all cells' : 'Expand all cells'}
+                    </ToggleTextButton>
+                  </div>
+                </div>
+
+                <div className="er-table-scroll overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.05em] text-text-2">
+                        <th className="sticky left-0 z-10 bg-surface py-2 pr-2 font-normal">
+                          Composite Cell
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">Status</th>
+                        <th className="py-2 px-2 text-right font-normal">
+                          Episodes / Days <GlossaryTerm termKey="regime_episode_span" iconOnly />
+                        </th>
+                        <th className="py-2 px-2 text-right font-normal">Trades</th>
+                        <th className="py-2 px-2 text-right font-normal">Win Rate</th>
+                        <th className="py-2 px-2 text-right font-normal">Mean Return %</th>
+                        <th className="py-2 px-2 text-right font-normal">Sharpe</th>
+                        <th className="py-2 pl-2 text-right font-normal">Net P&amp;L</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline font-mono text-[11px] tabular-nums">
+                      {visible12CellRows.map((row) => {
+                        const isExpanded = Boolean(expanded12Cell[row.key]);
+                        const panelId = `ch3-12cell-panel-${row.key.replace(/[^a-z0-9]/gi, '-')}`;
+                        const accent = colorForStateKey(row.stressLevel ?? row.key);
+                        const scaledPnl = row.netPnlUsd * capitalScale;
+                        return (
+                          <Fragment key={row.key}>
+                            <tr className={isExpanded ? 'bg-surface-2/40' : undefined}>
+                              <td className="sticky left-0 z-10 bg-surface py-2 pr-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  aria-controls={panelId}
+                                  onClick={() => toggle12CellRow(row.key)}
+                                  className="group flex w-full items-center gap-x-1.5 text-left focus-visible:outline-none focus-visible:underline"
+                                >
+                                  <span
+                                    className="inline-block w-3 shrink-0 text-[10px] text-text-3 group-hover:text-text"
+                                    aria-hidden="true"
+                                  >
+                                    {isExpanded ? '▾' : '▸'}
+                                  </span>
+                                  <span
+                                    className="inline-block h-2.5 w-2.5 shrink-0"
+                                    style={{ backgroundColor: accent, opacity: 0.75 }}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="font-medium text-text group-hover:underline">
+                                    {row.key}
+                                  </span>
+                                </button>
+                              </td>
+                              <td className="py-2 px-2 text-right">
+                                {row.insufficient ? (
+                                  <StatusWord tone="muted">Insufficient</StatusWord>
+                                ) : (
+                                  <StatusWord tone={row.qualified ? 'good' : 'bad'}>
+                                    {row.qualified ? 'Qualified' : 'Unqualified'}
+                                  </StatusWord>
+                                )}
+                              </td>
+                              <td className="py-2 px-2 text-right text-text-2">
+                                <span className="text-text">{row.duration.episodeCount} ep</span>
+                                <span className="block text-[9.5px] text-text-3">
+                                  {row.duration.totalDays}d ({row.duration.occupancyPct.toFixed(1)}%)
+                                </span>
+                              </td>
+                              <td className="py-2 px-2 text-right text-text">{row.nTrades}</td>
+                              <td className="py-2 px-2 text-right text-text">
+                                {row.winRate != null ? fmtPct(row.winRate * 100, 1, false) : '—'}
+                              </td>
+                              <td className="py-2 px-2 text-right text-text">
+                                {row.meanReturnPct != null ? fmtPct(row.meanReturnPct, 2) : '—'}
+                              </td>
+                              <td className="py-2 px-2 text-right text-text-2">
+                                {fmtNum(row.sharpe, 2)}
+                              </td>
+                              <td
+                                className={`py-2 pl-2 text-right font-medium ${
+                                  scaledPnl > 0
+                                    ? 'text-mint'
+                                    : scaledPnl < 0
+                                      ? 'text-alert'
+                                      : 'text-text-2'
+                                }`}
+                              >
+                                {row.nTrades > 0 ? fmtUsd(scaledPnl, true) : '—'}
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr
+                                id={panelId}
+                                data-testid={`ch3-12cell-detail-${row.key.replace(/[^a-z0-9]/gi, '-')}`}
+                              >
+                                <td colSpan={8} className="p-0">
+                                  <RegimeAccordionDetailPanel
+                                    row={row}
+                                    capitalScale={capitalScale}
+                                    accentColor={accent}
+                                    page={episodePages[`12cell:${row.key}`] ?? 1}
+                                    onPageChange={(nextPage) =>
+                                      setRegimeEpisodePage(`12cell:${row.key}`, nextPage)
+                                    }
+                                  />
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </>
           )}
           <ExhibitNarrativeReading
@@ -1754,41 +2053,43 @@ export function Chapter3Weather({
             )}
 
             {/* Compact Markov Dwell & Label-Lag summary bar */}
-            <div className="border-t border-hairline pt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-xs tabular-nums">
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
-                  Regime Switches
+            <div className="pt-4">
+              <EditorialBand cols={4} hairlineGrid className="font-mono text-xs tabular-nums">
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Regime Switches
+                  </div>
+                  <div className="mt-0.5 text-sm font-medium text-text">
+                    {transitions.nTransitions}
+                  </div>
                 </div>
-                <div className="mt-0.5 text-sm font-medium text-text">
-                  {transitions.nTransitions}
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Median 3σ Shock Lag
+                  </div>
+                  <div className="mt-0.5 text-sm font-medium text-text">
+                    {labelLag.medianLagBars != null ? `${fmtNum(labelLag.medianLagBars, 1)} bars` : '—'}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
-                  Median 3σ Shock Lag
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    Shock Response Rate
+                  </div>
+                  <div className="mt-0.5 text-sm font-medium text-text">
+                    {labelLag.responseRate != null
+                      ? fmtPct(labelLag.responseRate * 100, 0, false)
+                      : '—'}
+                  </div>
                 </div>
-                <div className="mt-0.5 text-sm font-medium text-text">
-                  {labelLag.medianLagBars != null ? `${fmtNum(labelLag.medianLagBars, 1)} bars` : '—'}
+                <div className="bg-surface p-3">
+                  <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
+                    3σ Shocks Audited
+                  </div>
+                  <div className="mt-0.5 text-sm font-medium text-text">
+                    n = {labelLag.events.length}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
-                  Shock Response Rate
-                </div>
-                <div className="mt-0.5 text-sm font-medium text-text">
-                  {labelLag.responseRate != null
-                    ? fmtPct(labelLag.responseRate * 100, 0, false)
-                    : '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.05em] text-text-3">
-                  3σ Shocks Audited
-                </div>
-                <div className="mt-0.5 text-sm font-medium text-text">
-                  n = {labelLag.events.length}
-                </div>
-              </div>
+              </EditorialBand>
             </div>
             <ExhibitNarrativeReading
               reading={narrative.exhibits.ch3_price_equity_regimes?.reading}
@@ -2270,6 +2571,393 @@ function RegimeViolinPlot({ rows }: { rows: readonly RegimeViolinRow[] }) {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+function RegimeAccordionDetailPanel({
+  row,
+  capitalScale,
+  accentColor,
+  page,
+  onPageChange,
+}: {
+  row: RegimeAccordionRow;
+  capitalScale: number;
+  accentColor: string;
+  page: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  const exitEntries = Object.entries(row.exitReasonMix).sort((a, b) => b[1] - a[1]);
+  const driftEntries = Object.entries(row.entryToExitDrift.transitions)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+  const maxSpan = Math.max(1, row.duration.maxDays ?? 1);
+  const totalEpDays = Math.max(1, row.duration.totalDays);
+
+  const tradedEpisodes = row.episodes.filter((ep) => ep.nTrades > 0);
+  const omittedZeroTradeCount = row.episodes.length - tradedEpisodes.length;
+  const totalPages = Math.max(1, Math.ceil(tradedEpisodes.length / EPISODE_PAGE_SIZE));
+  const safePage = Math.max(1, Math.min(page, totalPages));
+  const startIdx = (safePage - 1) * EPISODE_PAGE_SIZE;
+  const pageEpisodes = tradedEpisodes.slice(startIdx, startIdx + EPISODE_PAGE_SIZE);
+  const showingStart = tradedEpisodes.length > 0 ? startIdx + 1 : 0;
+  const showingEnd = startIdx + pageEpisodes.length;
+
+  return (
+    <div className="bg-bg-2/40 border-y border-hairline px-4 py-4 space-y-5 font-sans text-xs">
+      {/* Header & Shadow/Sample Caveat */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-text">
+            {row.label} — Granular Performance &amp; Behavior Scorecard
+          </span>
+          {row.insufficient && (
+            <StatusWord tone="warn">Insufficient Sample (n = {row.nTrades} &lt; 30)</StatusWord>
+          )}
+        </div>
+        {row.kind === '12cell' && (
+          <span className="font-mono text-[10px] text-text-2">
+            v2.5 Shadow (Research Preview — Not Live Trading Authority)
+          </span>
+        )}
+      </div>
+
+      {/* Part 1: Granular Behavioral Scorecard (10-cell hairline grid) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Profit Factor / Payoff</div>
+          <div className="mt-0.5 text-text font-medium">
+            {fmtNum(row.profitFactor, 2)} ·{' '}
+            {row.payoffRatio != null ? `${row.payoffRatio.toFixed(2)}×` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Gross win/loss · Avg win/loss</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Expectancy / Net P&amp;L</div>
+          <div
+            className={`mt-0.5 font-medium ${
+              (row.expectancy ?? 0) > 0
+                ? 'text-mint'
+                : (row.expectancy ?? 0) < 0
+                  ? 'text-alert'
+                  : 'text-text'
+            }`}
+          >
+            {fmtPct(row.expectancy, 2)} ·{' '}
+            {row.nTrades > 0 ? fmtUsd(row.netPnlUsd * capitalScale, true) : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Mean trade % · Scaled USD</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Sortino / Sharpe</div>
+          <div className="mt-0.5 text-text font-medium">
+            {fmtNum(row.sortino, 2)} · {fmtNum(row.sharpe, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Conditional daily ratio</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Daily VaR-95 / CVaR-95</div>
+          <div className="mt-0.5 text-alert font-medium">
+            {fmtPct(row.var95Pct, 2)} / {fmtPct(row.cvar95Pct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">5th pct day / tail mean</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">MAE (Avg / Worst)</div>
+          <div className="mt-0.5 text-alert font-medium">
+            {fmtPct(row.avgMaePct, 2)} / {fmtPct(row.worstMaePct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Max adverse excursion</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">MFE (Avg / Best)</div>
+          <div className="mt-0.5 text-mint font-medium">
+            {fmtPct(row.avgMfePct, 2)} / {fmtPct(row.bestMfePct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Max favorable excursion</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Hold Bars (Avg / Med / P95)</div>
+          <div className="mt-0.5 text-text font-medium">
+            {fmtNum(row.avgHoldBars, 1)} / {fmtNum(row.medHoldBars, 1)} /{' '}
+            {fmtNum(row.p95HoldBars, 1)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Trading sessions open</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Streaks (Win / Loss)</div>
+          <div className="mt-0.5 text-text font-medium">
+            {row.maxWinStreak}W / {row.maxLossStreak}L
+          </div>
+          <div className="text-[9.5px] text-text-3">Longest consecutive run</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Fee Drag (Tier 0–2)</div>
+          <div className="mt-0.5 text-text font-medium">
+            {row.feeDragUsd != null ? fmtUsd(row.feeDragUsd * capitalScale) : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Single-counted friction</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Kelly / Max Position Cap</div>
+          <div className="mt-0.5 text-text font-medium">
+            {row.kellyFraction != null ? fmtPct(row.kellyFraction * 100, 1, false) : '—'} /{' '}
+            {row.maxPositionPct != null ? fmtPct(row.maxPositionPct * 100, 1, false) : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Passport regime rule</div>
+        </div>
+      </div>
+
+      {/* Exit Reason Mix & Entry-to-Exit Regime Drift */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px]">
+        <div className="space-y-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">
+            Exit Reason Mix
+          </div>
+          {exitEntries.length === 0 ? (
+            <p className="text-text-2">No closed trades recorded in this regime.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 font-mono text-[10.5px] tabular-nums">
+              {exitEntries.map(([reason, count]) => (
+                <span
+                  key={reason}
+                  className="border border-hairline bg-surface px-2 py-0.5 text-text"
+                >
+                  {reason}: <span className="font-medium">{count}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.05em] text-text-3">
+            Entry-to-Exit Regime Drift
+          </div>
+          {row.entryToExitDrift.stayedPct == null ? (
+            <p className="text-text-2">No entry-to-exit transitions tracked.</p>
+          ) : (
+            <div className="space-y-1 font-mono text-[10.5px] tabular-nums text-text-2">
+              <div>
+                Stayed{' '}
+                <span className="text-text font-medium">
+                  {row.entryToExitDrift.stayedPct.toFixed(0)}%
+                </span>{' '}
+                ({row.entryToExitDrift.stayedCount}) · Escalated{' '}
+                <span className="text-alert">{row.entryToExitDrift.escalatedCount}</span> · Cooled{' '}
+                <span className="text-mint">{row.entryToExitDrift.cooledCount}</span>
+              </div>
+              {driftEntries.length > 0 && (
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-text-3">
+                  {driftEntries.map(([trans, cnt]) => (
+                    <span key={trans}>
+                      {trans} ({cnt})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Part 2: Consecutive-Day Spans & Contiguous Episode Date-Range Table */}
+      <div className="space-y-3 pt-2 border-t border-hairline">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="inline-flex items-baseline gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.05em] text-text">
+            <span>Consecutive-Day Spans &amp; Contiguous Active Episodes</span>
+            <GlossaryTerm termKey="regime_episode_span" iconOnly />
+          </span>
+          <span className="font-mono text-[10px] text-text-3 tabular-nums">
+            {row.duration.episodeCount} episode{row.duration.episodeCount === 1 ? '' : 's'} ·{' '}
+            {row.duration.totalDays} total trading days ({row.duration.occupancyPct.toFixed(1)}% of
+            discovery)
+          </span>
+        </div>
+
+        {/* Duration distribution strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Episodes</div>
+            <div className="text-text font-medium">{row.duration.episodeCount}</div>
+          </div>
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Total Days</div>
+            <div className="text-text font-medium">{row.duration.totalDays}d</div>
+          </div>
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Min Span</div>
+            <div className="text-text">
+              {row.duration.minDays != null ? `${row.duration.minDays}d` : '—'}
+            </div>
+          </div>
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Median Span</div>
+            <div className="text-text font-medium">
+              {row.duration.medianDays != null ? `${fmtNum(row.duration.medianDays, 1)}d` : '—'}
+            </div>
+          </div>
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Average Span</div>
+            <div className="text-text">
+              {row.duration.avgDays != null ? `${fmtNum(row.duration.avgDays, 1)}d` : '—'}
+            </div>
+          </div>
+          <div className="bg-surface p-2">
+            <div className="text-[9.5px] uppercase text-text-3">Max Span</div>
+            <div className="text-text font-medium">
+              {row.duration.maxDays != null ? `${row.duration.maxDays}d` : '—'}
+            </div>
+          </div>
+        </div>
+
+        {/* Horizontal Consecutive-Day Span Strip */}
+        {row.episodes.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between font-mono text-[9.5px] text-text-3">
+              <span>Proportional Episode Span Strip (chronological left → right)</span>
+              <span>Longest streak: {maxSpan} consecutive trading days</span>
+            </div>
+            <div
+              className="flex h-3 w-full gap-px bg-hairline border border-hairline overflow-hidden"
+              role="img"
+              aria-label={`Horizontal consecutive-day span strip across ${row.episodes.length} episodes in ${row.label}`}
+            >
+              {row.episodes.map((ep) => {
+                const widthPct = Math.max(0.6, (ep.consecutiveDays / totalEpDays) * 100);
+                const opacity =
+                  ep.nTrades > 0 ? 0.85 : 0.35 + (ep.consecutiveDays / maxSpan) * 0.35;
+                return (
+                  <span
+                    key={`${ep.startDate}-${ep.endDate}`}
+                    title={`#${ep.episodeIndex}: ${ep.startDate} – ${ep.endDate} (${ep.consecutiveDays}d, Ret ${fmtPct(ep.episodeReturnPct, 2)}, ${ep.nTrades} trades)`}
+                    style={{
+                      width: `${widthPct.toFixed(2)}%`,
+                      backgroundColor: accentColor,
+                      opacity: Math.min(0.95, opacity),
+                    }}
+                    className="block h-full shrink-0"
+                  />
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Quiet filter note: ALL spans counted above; table shows traded episodes only */}
+        {row.episodes.length > 0 && (
+          <p className="font-mono text-[10.5px] text-text-2 tabular-nums">
+            Showing {tradedEpisodes.length} traded episode
+            {tradedEpisodes.length === 1 ? '' : 's'} ({omittedZeroTradeCount} zero-trade span
+            {omittedZeroTradeCount === 1 ? '' : 's'} omitted)
+          </p>
+        )}
+
+        {/* Traded-Only Paginated Episode Date-Range Table (EPISODE_PAGE_SIZE = 10) */}
+        {row.episodes.length === 0 ? (
+          <p className="py-3 text-text-2">
+            No contiguous sessions recorded for this regime state during discovery.
+          </p>
+        ) : tradedEpisodes.length === 0 ? (
+          <p className="py-3 font-mono text-[11px] text-text-2">
+            No closed trades entered across these {row.episodes.length} active span
+            {row.episodes.length === 1 ? '' : 's'}.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+              <table
+                className="w-full border-collapse text-left font-mono text-[10.5px] tabular-nums"
+                data-testid={`ch3-episode-table-${row.kind}-${row.key.replace(/[^a-z0-9]/gi, '-').toLowerCase()}`}
+              >
+                <thead className="bg-surface border-b border-hairline-strong text-text-2">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-surface py-1.5 pr-3 font-normal">
+                      Episode Date Range (Start – End)
+                    </th>
+                    <th className="py-1.5 px-2 text-right font-normal">Days</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Return</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Max DD</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Trades</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Win Rate</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Avg Ret</th>
+                    <th className="py-1.5 pl-2 text-right font-normal">Peak Stress Hazard</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline bg-surface">
+                  {pageEpisodes.map((ep) => (
+                    <tr key={`${ep.episodeIndex}-${ep.startDate}`}>
+                      <td className="sticky left-0 z-10 bg-surface py-1.5 pr-3 whitespace-nowrap text-text">
+                        <span className="text-text-3 mr-1.5">#{ep.episodeIndex}</span>
+                        {ep.startDate} – {ep.endDate}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-text">{ep.consecutiveDays}</td>
+                      <td
+                        className={`py-1.5 px-2 text-right font-medium ${
+                          (ep.episodeReturnPct ?? 0) > 0
+                            ? 'text-mint'
+                            : (ep.episodeReturnPct ?? 0) < 0
+                              ? 'text-alert'
+                              : 'text-text-2'
+                        }`}
+                      >
+                        {fmtPct(ep.episodeReturnPct, 2)}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-alert">
+                        {ep.episodeMaxDdPct != null ? `-${ep.episodeMaxDdPct.toFixed(2)}%` : '—'}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-text">{ep.nTrades}</td>
+                      <td className="py-1.5 px-2 text-right text-text-2">
+                        {ep.winRate != null ? fmtPct(ep.winRate * 100, 0, false) : '—'}
+                      </td>
+                      <td className="py-1.5 px-2 text-right text-text-2">
+                        {fmtPct(ep.avgTradeReturnPct, 2)}
+                      </td>
+                      <td className="py-1.5 pl-2 text-right text-text-2">
+                        {ep.peakStressHazard != null ? ep.peakStressHazard.toFixed(3) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {tradedEpisodes.length > EPISODE_PAGE_SIZE ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] tabular-nums text-text-2"
+                aria-label={`${row.label} episode table pagination`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onPageChange(safePage - 1)}
+                  disabled={safePage <= 1}
+                  className="er-tap-target border border-hairline-strong bg-surface px-3 py-1.5 text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  ← Previous
+                </button>
+                <span>
+                  Page {safePage} of {totalPages} (showing {showingStart}–{showingEnd} of{' '}
+                  {tradedEpisodes.length} traded episodes)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onPageChange(safePage + 1)}
+                  disabled={safePage >= totalPages}
+                  className="er-tap-target border border-hairline-strong bg-surface px-3 py-1.5 text-text transition-colors hover:border-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next →
+                </button>
+              </div>
+            ) : (
+              <div className="font-mono text-[10.5px] text-text-3 tabular-nums">
+                Showing all {tradedEpisodes.length} traded episode
+                {tradedEpisodes.length === 1 ? '' : 's'}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

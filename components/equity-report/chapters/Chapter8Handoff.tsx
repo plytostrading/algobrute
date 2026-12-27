@@ -22,9 +22,12 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
+  EditorialProseColumns,
   ExhibitNarrativeReading,
   ExhibitNarrativeSetup,
   GlossaryTerm,
@@ -1355,8 +1358,8 @@ export function Chapter8Handoff({
           </div>
 
           {/* Matched Trade Diff & Gate Flips Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-6 space-y-4">
+          <EditorialBand cols={2} gap="wide">
+            <div className="space-y-4 min-w-0">
               <ExhibitNarrativeSetup text={navSlot('ch8_trade_diff')?.setup ?? ''} />
               <EditorialExhibit
                 id="er-exhibit-ch8_trade_diff"
@@ -1427,7 +1430,7 @@ export function Chapter8Handoff({
               )}
             </div>
 
-            <div className="lg:col-span-6 space-y-4">
+            <div className="space-y-4 min-w-0">
               <ExhibitNarrativeSetup text={navSlot('ch8_gate_flips')?.setup ?? ''} />
               <EditorialExhibit
                 id="er-exhibit-ch8_gate_flips"
@@ -1514,7 +1517,7 @@ export function Chapter8Handoff({
                 />
               )}
             </div>
-          </div>
+          </EditorialBand>
         </div>
       )}
 
@@ -1549,37 +1552,44 @@ export function Chapter8Handoff({
               Plain-English Dollar Loss Statement · Active Scenario Capital{' '}
               {formatCompactUsd(scenario.capitalUsd)}
             </div>
-            <p className="text-sm leading-relaxed text-text max-w-[78ch]">
-              Running this strategy at{' '}
-              <LiveNum>{formatCompactUsd(scenario.capitalUsd)}</LiveNum> starting capital means
-              accepting a historical peak-to-trough drawdown near{' '}
-              <LiveNum tone="warn">
-                {maxDdDollars != null ? `−${formatCompactUsd(maxDdDollars)}` : '—'}
-              </LiveNum>{' '}
-              ({derivedMaxDdPct != null ? `−${derivedMaxDdPct.toFixed(2)}%` : '—'}), an average{' '}
-              <GlossaryTerm
-                termKey="var_cvar"
-                label="worst-5% losing day (CVaR-95)"
-                liveValue={cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
-              />{' '}
-              near{' '}
-              <LiveNum tone="bad">
-                {cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
-              </LiveNum>
-              , and a worst single realized trade of{' '}
-              <LiveNum tone="bad">
-                {worstSingleTradeUsd < 0 ? fmtUsd(worstSingleTradeUsd, true) : '—'}
-              </LiveNum>{' '}
-              before additional live slippage or regime shifts.
-            </p>
+            <EditorialProseColumns columns={2}>
+              <p className="text-sm leading-relaxed text-text">
+                Running this strategy at{' '}
+                <LiveNum>{formatCompactUsd(scenario.capitalUsd)}</LiveNum> starting capital means
+                accepting a historical peak-to-trough drawdown near{' '}
+                <LiveNum tone="warn">
+                  {maxDdDollars != null ? `−${formatCompactUsd(maxDdDollars)}` : '—'}
+                </LiveNum>{' '}
+                ({derivedMaxDdPct != null ? `−${derivedMaxDdPct.toFixed(2)}%` : '—'}).
+              </p>
+              <p className="text-sm leading-relaxed text-text">
+                It also carries an average{' '}
+                <GlossaryTerm
+                  termKey="var_cvar"
+                  label="worst-5% losing day (CVaR-95)"
+                  liveValue={cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
+                />{' '}
+                near{' '}
+                <LiveNum tone="bad">
+                  {cvar95Dollars != null ? `−${formatCompactUsd(cvar95Dollars)}` : '—'}
+                </LiveNum>
+                , and a worst single realized trade of{' '}
+                <LiveNum tone="bad">
+                  {worstSingleTradeUsd < 0 ? fmtUsd(worstSingleTradeUsd, true) : '—'}
+                </LiveNum>{' '}
+                before additional live slippage or regime shifts.
+              </p>
+            </EditorialProseColumns>
           </div>
 
           {/* 4-Item Read-Only Paper-Soak Readiness Checklist + Compact Lineage Summary */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-8 space-y-2">
-              <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                Paper-Soak Readiness Checklist (Read-Only)
-              </div>
+          <EditorialAsymmetricSpread
+            ratio="62/38"
+            primary={
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                  Paper-Soak Readiness Checklist (Read-Only)
+                </div>
               <div className="border-y border-hairline divide-y divide-hairline">
                 {soakChecklist.map((item) => (
                   <div
@@ -1597,8 +1607,9 @@ export function Chapter8Handoff({
                 ))}
               </div>
             </div>
-
-            <aside className="lg:col-span-4 border-t border-hairline pt-3 space-y-3">
+            }
+            secondary={
+              <aside className="border-t border-hairline pt-3 space-y-3">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
                   Lineage &amp; Rollback Rail
@@ -1638,10 +1649,11 @@ export function Chapter8Handoff({
                 )}
               </div>
             </aside>
-          </div>
+            }
+          />
 
           {/* 9-Promotion-Gate 3x3 Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-hairline border-y border-hairline">
+          <EditorialBand cols={3} hairlineGrid>
             {promotionGates.map((gate) => {
               const statusLabel =
                 gate.passed === true ? 'Pass' : gate.passed === false ? 'Fail' : 'Not evaluated';
@@ -1668,7 +1680,7 @@ export function Chapter8Handoff({
                 </div>
               );
             })}
-          </div>
+          </EditorialBand>
 
           {/* Explicit Disabled Sign & Approve Footer + Auditable Exports */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1">

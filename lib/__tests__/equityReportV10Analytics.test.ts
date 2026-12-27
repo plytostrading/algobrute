@@ -112,8 +112,8 @@ describe('equityReportAnalytics v10 expansion', () => {
       );
 
       expect(score.nDays).toBe(1685);
-      expect(score.nTrades).toBe(34);
-      expect(score.sharpe).toBeCloseTo(1.0031, 3);
+      expect(score.nTrades).toBe(35);
+      expect(score.sharpe).toBeCloseTo(1.0373, 3);
       expect(score.sortino).not.toBeNull();
       expect(score.omega).toBeGreaterThan(1.0);
       expect(score.profitFactor).toBeGreaterThan(1.0);
@@ -272,11 +272,11 @@ describe('equityReportAnalytics v10 expansion', () => {
       expect(tail.skewness).not.toBeNull();
       expect(tail.excessKurtosis).not.toBeNull();
       expect(tail.p95WinnerPct).toBeGreaterThan(0);
-      // Tier 1 fixture trades carry 100% populated real MFE/MAE
+      // Tier 1 fixture trades carry 100% populated real MFE/MAE (Commit 7 M7 intraday fill censoring)
       expect(tail.avgMfePct).not.toBeNull();
-      expect(tail.avgMfePct!).toBeCloseTo(7.33215, 4);
+      expect(tail.avgMfePct!).toBeCloseTo(7.13341, 4);
       expect(tail.avgMaePct).not.toBeNull();
-      expect(tail.avgMaePct!).toBeCloseTo(-3.51029, 4);
+      expect(tail.avgMaePct!).toBeCloseTo(-2.97857, 4);
 
       // Nullable MFE/MAE fallback guard
       const nullExcursion: EquityTradeRecord[] = [
@@ -413,9 +413,9 @@ describe('equityReportAnalytics v10 expansion', () => {
       expect(drift.rollingSeries[125].sharpe126).not.toBeNull();
       expect(drift.psi126.value).not.toBeNull();
       expect(['stable', 'moderate', 'severe']).toContain(drift.psi126.status);
-      expect(drift.varianceCusum).toHaveLength(34);
+      expect(drift.varianceCusum).toHaveLength(35);
       expect(drift.payoffSprt).not.toBeNull();
-      expect(drift.costBpsSeries).toHaveLength(34);
+      expect(drift.costBpsSeries).toHaveLength(35);
       expect(drift.meanCostBps).toBeGreaterThan(0);
 
       // Exact cost bps on first trade: (entry_fees_usd + exit_fees_usd) / (entry_price * quantity) * 1e4
@@ -657,8 +657,8 @@ describe('equityReportAnalytics v10 expansion', () => {
       expect(csv.split('\r\n')).toHaveLength(3);
     });
 
-    it('exports all 51 4-part plain-English glossary terms across 5 categories and chapter 0..8 watercolor avatars', () => {
-      expect(GLOSSARY_TERMS).toHaveLength(51);
+    it('exports all 57 4-part plain-English glossary terms across 5 categories and chapter 0..8 watercolor avatars', () => {
+      expect(GLOSSARY_TERMS).toHaveLength(57);
       expect(GLOSSARY_CATEGORIES).toHaveLength(5);
       expect(GLOSSARY_CATEGORIES.map((c) => c.id)).toEqual([
         'returns_risk',
@@ -697,6 +697,11 @@ describe('equityReportAnalytics v10 expansion', () => {
           'student_t_ci',
           'spa_mcs',
           'normal_qq_kde',
+          'walk_forward_optimization',
+          'walk_forward_efficiency',
+          'parameter_drift',
+          'path_consistency',
+          'martingale_null_benchmark',
         ],
         market_weather: [
           'market_regime',
@@ -705,6 +710,7 @@ describe('equityReportAnalytics v10 expansion', () => {
           'climate_mix',
           'markov_regime_sim',
           'split_adjusted_price',
+          'regime_episode_span',
         ],
         execution_costs: [
           'profit_factor',
@@ -733,8 +739,8 @@ describe('equityReportAnalytics v10 expansion', () => {
       };
 
       const allExpectedKeys = Object.values(expectedByCategory).flat();
-      expect(allExpectedKeys).toHaveLength(51);
-      expect(new Set(GLOSSARY_TERMS.map((g) => g.key)).size).toBe(51);
+      expect(allExpectedKeys).toHaveLength(57);
+      expect(new Set(GLOSSARY_TERMS.map((g) => g.key)).size).toBe(57);
 
       const seenAbbreviations = new Set<string>();
       for (const [catId, keys] of Object.entries(expectedByCategory) as Array<

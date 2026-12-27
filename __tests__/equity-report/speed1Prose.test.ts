@@ -77,13 +77,13 @@ describe('speed1Prose (real AB-413 payloads)', () => {
   it('computes exact drop-best-k fragility from Donchian trades', () => {
     const rows = computeDropBestK(donchian.trades, [0, 1, 3, 5]);
     expect(rows).toHaveLength(4);
-    expect(rows[0].remainingTrades).toBe(34);
+    expect(rows[0].remainingTrades).toBe(35);
     const total = donchian.trades.reduce((s, t) => s + (t.realized_pnl ?? 0), 0);
     expect(rows[0].netPnlUsd).toBeCloseTo(total, 6);
     const best = Math.max(...donchian.trades.map((t) => t.realized_pnl ?? -Infinity));
     expect(rows[1].netPnlUsd).toBeCloseTo(total - best, 6);
-    expect(rows[1].remainingTrades).toBe(33);
-    expect(rows[3].remainingTrades).toBe(29);
+    expect(rows[1].remainingTrades).toBe(34);
+    expect(rows[3].remainingTrades).toBe(30);
     expect(rows[3].netPnlUsd).toBeLessThanOrEqual(rows[1].netPnlUsd);
   });
 
@@ -101,7 +101,7 @@ describe('speed1Prose (real AB-413 payloads)', () => {
     expect(monthlySum).toBeCloseTo(total, 1);
 
     const wf = buildCumulativeTradeWaterfall(donchian.trades);
-    expect(wf).toHaveLength(34);
+    expect(wf).toHaveLength(35);
     expect(wf[wf.length - 1].cumulativePnlUsd).toBeCloseTo(total, 1);
   });
 

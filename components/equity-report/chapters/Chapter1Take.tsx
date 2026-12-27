@@ -22,6 +22,8 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
@@ -47,6 +49,7 @@ import {
   computeTradeProfitLorenz,
   dailyReturns,
   REGIME_PALETTE,
+  resolveBundlePbo,
   SERIES_PALETTE,
   type DatedValue,
   type RegimeId,
@@ -504,10 +507,15 @@ export function Chapter1Take({
                 ? clampMargin((p.actual_trl_observations - p.min_trl_observations) / p.min_trl_observations)
                 : null;
             break;
-          case 'ev_pbo':
+          case 'ev_pbo': {
             thresholdLabel = '≤ 30%';
-            margin = clampMargin((0.3 - p.pbo) / 0.3);
+            const resolvedPbo = resolveBundlePbo(bundle);
+            margin =
+              resolvedPbo != null
+                ? clampMargin((0.3 - resolvedPbo) / 0.3)
+                : null;
             break;
+          }
           case 'ev_sensitivity':
             thresholdLabel = '0 fragile';
             margin = p.fragile_parameters.length === 0 ? 0.65 : -0.65;
@@ -558,7 +566,7 @@ export function Chapter1Take({
     });
 
     return items.sort((a, b) => a.sortKey - b.sortKey);
-  }, [evidenceChecks, p, effectiveDsr]);
+  }, [bundle, evidenceChecks, p, effectiveDsr]);
 
   const meanDdPct = useMemo(
     () => computeMeanCurveMaxDdPct(bundle.chartData) ?? scorecard.maxDdPct,
@@ -1479,9 +1487,9 @@ export function Chapter1Take({
 
       {/* Exhibits 4 & 5: Monthly Return Rhythm Bars + Trade Waterfall Toggle */}
       <div className="space-y-4">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 items-start">
+        <EditorialBand cols={2} gap="wide">
           {/* Monthly Return Rhythm Bars */}
-          <div className="xl:col-span-6 space-y-4">
+          <div className="space-y-4 min-w-0">
             <ExhibitNarrativeSetup text={navSlot('ch1_monthly_rhythm')?.setup ?? ''} />
             <EditorialExhibit
               id="er-exhibit-ch1_monthly_rhythm"
@@ -1640,7 +1648,7 @@ export function Chapter1Take({
           </div>
 
           {/* Trade Waterfall Toggle: Chronological Cumulative vs Sorted Worst -> Best */}
-          <div className="xl:col-span-6 space-y-4">
+          <div className="space-y-4 min-w-0">
             <ExhibitNarrativeSetup text={navSlot('ch1_trade_waterfall')?.setup ?? ''} />
             <EditorialExhibit
               id="er-exhibit-ch1_trade_waterfall"
@@ -1873,7 +1881,7 @@ export function Chapter1Take({
               />
             )}
           </div>
-        </div>
+        </EditorialBand>
       </div>
 
       {/* Exhibit 6: Drop-Best-k Bar Chart & Cumulative Pareto Curve + Table */}
@@ -1899,62 +1907,63 @@ export function Chapter1Take({
           }
         >
           <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              {/* Drop-Best-k Bar Chart */}
-              <div className="lg:col-span-6 space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
-                  Net P&amp;L Under Top-k Removal ({fmtCompactUsd(capitalUsd)})
+            <EditorialAsymmetricSpread
+              ratio="58/42"
+              primary={
+                <div className="space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    Net P&amp;L Under Top-k Removal ({fmtCompactUsd(capitalUsd)})
+                  </div>
+                  <div className="h-[200px] w-full">
+                    <ResponsiveContainer width="100%" height={200}>
+                      <BarChart
+                        data={dropRows.map((r) => ({
+                          scenario: r.k === 0 ? 'All' : `−${r.k} best`,
+                          k: r.k,
+                          netUsd: Number((r.netPnlUsd * capitalScale).toFixed(2)),
+                        }))}
+                        margin={{ top: 8, right: 12, left: 12, bottom: 20 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                        <XAxis
+                          dataKey="scenario"
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                        />
+                        <YAxis
+                          tick={{ fontSize: 10, fill: 'var(--text-2)' }}
+                          tickFormatter={(v: number) => `$${Math.round(v)}`}
+                        />
+                        <ReferenceLine y={0} stroke="var(--text-2)" />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--hairline-strong)',
+                            color: 'var(--text)',
+                            fontSize: 11,
+                          }}
+                          formatter={(val: number) => [fmtUsd(val, true), 'Remaining Net P&L']}
+                        />
+                        <Bar dataKey="netUsd" isAnimationActive={false}>
+                          {dropRows.map((r) => {
+                            const highlighted = scenario.dropTop3 && r.k === 3;
+                            const fill =
+                              r.netPnlUsd >= 0
+                                ? highlighted
+                                  ? 'var(--warn)'
+                                  : 'var(--mint)'
+                                : 'var(--alert)';
+                            return <Cell key={r.k} fill={fill} />;
+                          })}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
-                <div className="h-[200px] w-full">
-                  <ResponsiveContainer width="100%" height={200}>
-                    <BarChart
-                      data={dropRows.map((r) => ({
-                        scenario: r.k === 0 ? 'All' : `−${r.k} best`,
-                        k: r.k,
-                        netUsd: Number((r.netPnlUsd * capitalScale).toFixed(2)),
-                      }))}
-                      margin={{ top: 8, right: 12, left: 12, bottom: 20 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
-                      <XAxis
-                        dataKey="scenario"
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                      />
-                      <YAxis
-                        tick={{ fontSize: 10, fill: 'var(--text-2)' }}
-                        tickFormatter={(v: number) => `$${Math.round(v)}`}
-                      />
-                      <ReferenceLine y={0} stroke="var(--text-2)" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--surface)',
-                          borderColor: 'var(--hairline-strong)',
-                          color: 'var(--text)',
-                          fontSize: 11,
-                        }}
-                        formatter={(val: number) => [fmtUsd(val, true), 'Remaining Net P&L']}
-                      />
-                      <Bar dataKey="netUsd" isAnimationActive={false}>
-                        {dropRows.map((r) => {
-                          const highlighted = scenario.dropTop3 && r.k === 3;
-                          const fill =
-                            r.netPnlUsd >= 0
-                              ? highlighted
-                                ? 'var(--warn)'
-                                : 'var(--mint)'
-                              : 'var(--alert)';
-                          return <Cell key={r.k} fill={fill} />;
-                        })}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Cumulative Profit Pareto / Lorenz Curve */}
-              <div className="lg:col-span-6 space-y-2">
-                <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
-                  <span>Winner Profit Pareto Curve</span>
+              }
+              secondary={
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    <span>Winner Profit Pareto Curve</span>
                   <span className="tabular-nums text-text-2">
                     Gini {fmtNum(lorenz.gini, 2)} · Top 10% ={' '}
                     {lorenz.top10PctProfitShare != null
@@ -2032,7 +2041,8 @@ export function Chapter1Take({
                   </div>
                 )}
               </div>
-            </div>
+              }
+            />
 
             {/* Drop-Best-k Numeric Table (Removed Trades column preserved for Evidence mode) */}
             <div className="overflow-x-auto border-t border-hairline pt-4">

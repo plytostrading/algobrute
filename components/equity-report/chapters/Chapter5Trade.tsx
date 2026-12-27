@@ -18,7 +18,10 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
+  EditorialFloatSpread,
   EditorialNote,
   ExhibitNarrativeReading,
   ExhibitNarrativeSetup,
@@ -1480,10 +1483,12 @@ export function Chapter5Trade({
         )}
       </div>
 
-      {/* Exhibit 3 + Exhibit 4 Row: 7-col Holding-Period Anatomy + 5-col Ex-Post Stop/Target What-If */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 space-y-4">
-          <ExhibitNarrativeSetup text={navSlot('ch5_holding_period')?.setup ?? ''} />
+      {/* Exhibit 3 + Exhibit 4 Row: Asymmetric Holding-Period Anatomy (58%) + Ex-Post Stop/Target Preview (42%) */}
+      <EditorialAsymmetricSpread
+        ratio="58/42"
+        primary={
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch5_holding_period')?.setup ?? ''} />
           <EditorialExhibit
             id="er-exhibit-ch5_holding_period"
             title="Holding-period anatomy: returns and winners vs. losers"
@@ -1732,9 +1737,10 @@ export function Chapter5Trade({
             />
           )}
         </div>
-
-        <div className="lg:col-span-5 space-y-4">
-          <ExhibitNarrativeSetup text={navSlot('ch5_stop_target')?.setup ?? ''} />
+        }
+        secondary={
+          <div className="space-y-4">
+            <ExhibitNarrativeSetup text={navSlot('ch5_stop_target')?.setup ?? ''} />
           <EditorialExhibit
             id="er-exhibit-ch5_stop_target"
             title="Stop / Target sensitivity preview"
@@ -1882,11 +1888,12 @@ export function Chapter5Trade({
             />
           )}
         </div>
-      </div>
+        }
+      />
 
-      {/* Exhibit 5 & 6: 7-col Setup Attribution Funnel + 5-col Exit Reason Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 space-y-4">
+      {/* Exhibit 5 & 6: 2-Column Setup Attribution Funnel + Exit Reason Breakdown */}
+      <EditorialBand cols={2} gap="wide">
+        <div className="space-y-4 min-w-0">
           <ExhibitNarrativeSetup text={navSlot('ch5_setup_funnel')?.setup ?? ''} />
           <EditorialExhibit
             id="er-exhibit-ch5_setup_funnel"
@@ -2031,7 +2038,7 @@ export function Chapter5Trade({
           )}
         </div>
 
-        <div className="lg:col-span-5 space-y-4">
+        <div className="space-y-4 min-w-0">
           <ExhibitNarrativeSetup text={navSlot('ch5_exit_reasons')?.setup ?? ''} />
           <EditorialExhibit
             id="er-exhibit-ch5_exit_reasons"
@@ -2198,85 +2205,91 @@ export function Chapter5Trade({
             />
           )}
         </div>
-      </div>
+      </EditorialBand>
 
-      {/* Exhibit 7: Long vs Short Breakdown Table */}
+      {/* Exhibit 7: Long vs Short Breakdown Table (Floated Text-Wrap Editorial Spread) */}
       <div className="space-y-4">
-        <ExhibitNarrativeSetup text={navSlot('ch5_long_short')?.setup ?? ''} />
         <EditorialExhibit
           id="er-exhibit-ch5_long_short"
           title="Long vs. short directional breakdown"
-        subtitle="Realized trade attribution split by position side."
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
-                <th className="py-2 pr-3 text-left font-normal">Side</th>
-                <th className="py-2 px-3 text-right font-normal">Trades</th>
-                <th className="py-2 px-3 text-right font-normal">Share</th>
-                <th className="py-2 px-3 text-right font-normal">Win Rate</th>
-                <th className="py-2 px-3 text-right font-normal">Average Return</th>
-                <th className="py-2 px-3 text-right font-normal">
-                  Profit Factor <GlossaryTerm termKey="profit_factor" iconOnly />
-                </th>
-                <th className="py-2 px-3 text-right font-normal">Gross P&amp;L</th>
-                <th className="py-2 pl-3 text-right font-normal">
-                  Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline font-mono tabular-nums">
-              {sideBreakdown.map((row) => (
-                <tr key={row.side}>
-                  <td className="py-2.5 pr-3 font-medium text-text">
-                    {row.side}
-                    {row.disabledNote && (
-                      <span className="block font-sans text-[11px] font-normal text-text-2 mt-0.5">
-                        {row.disabledNote}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-text">{row.trades}</td>
-                  <td className="py-2.5 px-3 text-right text-text-2">
-                    {row.trades > 0 ? `${row.sharePct.toFixed(1)}%` : '0.0%'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-text">
-                    {row.winRatePct != null ? `${row.winRatePct.toFixed(1)}%` : '—'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-text-2">
-                    {row.avgReturnPct != null ? fmtPct(row.avgReturnPct, 2) : '—'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-text-2">
-                    {row.profitFactor != null ? `${row.profitFactor.toFixed(2)}×` : '—'}
-                  </td>
-                  <td className="py-2.5 px-3 text-right text-text-2">
-                    {row.grossUsd != null ? fmtUsd(row.grossUsd, true) : '—'}
-                  </td>
-                  <td
-                    className={`py-2.5 pl-3 text-right font-semibold ${
-                      row.trades === 0
-                        ? 'text-text-2'
-                        : row.netUsd >= 0
-                          ? 'text-mint'
-                          : 'text-alert'
-                    }`}
-                  >
-                    {row.trades > 0 ? fmtUsd(row.netUsd, true) : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          subtitle="Realized trade attribution split by position side."
+        >
+          <EditorialFloatSpread
+            side="right"
+            visualWidth={54}
+            visual={
+              <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
+                      <th className="py-2 pr-3 text-left font-normal">Side</th>
+                      <th className="py-2 px-3 text-right font-normal">Trades</th>
+                      <th className="py-2 px-3 text-right font-normal">Share</th>
+                      <th className="py-2 px-3 text-right font-normal">Win Rate</th>
+                      <th className="py-2 px-3 text-right font-normal">Average Return</th>
+                      <th className="py-2 px-3 text-right font-normal">
+                        Profit Factor <GlossaryTerm termKey="profit_factor" iconOnly />
+                      </th>
+                      <th className="py-2 px-3 text-right font-normal">Gross P&amp;L</th>
+                      <th className="py-2 pl-3 text-right font-normal">
+                        Net P&amp;L <GlossaryTerm termKey="pnl" iconOnly />
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline font-mono tabular-nums">
+                    {sideBreakdown.map((row) => (
+                      <tr key={row.side}>
+                        <td className="py-2.5 pr-3 font-medium text-text">
+                          {row.side}
+                          {row.disabledNote && (
+                            <span className="block font-sans text-[11px] font-normal text-text-2 mt-0.5">
+                              {row.disabledNote}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-text">{row.trades}</td>
+                        <td className="py-2.5 px-3 text-right text-text-2">
+                          {row.trades > 0 ? `${row.sharePct.toFixed(1)}%` : '0.0%'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-text">
+                          {row.winRatePct != null ? `${row.winRatePct.toFixed(1)}%` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-text-2">
+                          {row.avgReturnPct != null ? fmtPct(row.avgReturnPct, 2) : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-text-2">
+                          {row.profitFactor != null ? `${row.profitFactor.toFixed(2)}×` : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-text-2">
+                          {row.grossUsd != null ? fmtUsd(row.grossUsd, true) : '—'}
+                        </td>
+                        <td
+                          className={`py-2.5 pl-3 text-right font-semibold ${
+                            row.trades === 0
+                              ? 'text-text-2'
+                              : row.netUsd >= 0
+                                ? 'text-mint'
+                                : 'text-alert'
+                          }`}
+                        >
+                          {row.trades > 0 ? fmtUsd(row.netUsd, true) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          >
+            <div className="space-y-3 text-sm leading-relaxed text-text-2">
+              {navSlot('ch5_long_short')?.setup && <p>{navSlot('ch5_long_short')!.setup}</p>}
+              {navSlot('ch5_long_short')?.reading && <p>{navSlot('ch5_long_short')!.reading}</p>}
+              {navSlot('ch5_long_short')?.cross_reference && (
+                <p className="text-xs text-text-3">{navSlot('ch5_long_short')!.cross_reference}</p>
+              )}
+            </div>
+          </EditorialFloatSpread>
         </EditorialExhibit>
-        {navSlot('ch5_long_short') && (
-          <ExhibitNarrativeReading
-            reading={navSlot('ch5_long_short')!.reading}
-            crossReference={navSlot('ch5_long_short')!.cross_reference}
-            collateralLinks={navSlot('ch5_long_short')!.collateralLinks}
-          />
-        )}
       </div>
 
       {/* Exhibit 8: Full Paginated, Searchable, Sortable Executed Trade Ledger */}

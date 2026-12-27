@@ -1,0 +1,179 @@
+{
+  "benchmark_type": "strategy_circular_shift_timing",
+  "legacy_mc_retired": true,
+  "distinct_from_layer3_warped_stress": true,
+  "n_simulations": 200,
+  "valid_null_sharpe_count": 200,
+  "entry_prob": 0.10261,
+  "seed": 42,
+  "observed_sharpe": 0.20292789918882645,
+  "null_sharpe_mean": 0.33198467494440975,
+  "null_sharpe_std": 0.3933730657822239,
+  "null_sharpe_95th": 0.9441047869315836,
+  "p_value": 0.6268656716417911,
+  "z_score": -0.3281,
+  "observed_percentile_rank": 37.5,
+  "null_sharpe_histogram": [
+    {
+      "bin_start": -0.6103978945693262,
+      "bin_end": -0.5288746053402094,
+      "count": 4,
+      "fraction": 0.02
+    },
+    {
+      "bin_start": -0.5288746053402094,
+      "bin_end": -0.44735131611109247,
+      "count": 5,
+      "fraction": 0.025
+    },
+    {
+      "bin_start": -0.44735131611109247,
+      "bin_end": -0.3658280268819756,
+      "count": 1,
+      "fraction": 0.005
+    },
+    {
+      "bin_start": -0.3658280268819756,
+      "bin_end": -0.2843047376528587,
+      "count": 3,
+      "fraction": 0.015
+    },
+    {
+      "bin_start": -0.2843047376528587,
+      "bin_end": -0.2027814484237418,
+      "count": 4,
+      "fraction": 0.02
+    },
+    {
+      "bin_start": -0.2027814484237418,
+      "bin_end": -0.1212581591946249,
+      "count": 6,
+      "fraction": 0.03
+    },
+    {
+      "bin_start": -0.1212581591946249,
+      "bin_end": -0.03973486996550801,
+      "count": 10,
+      "fraction": 0.05
+    },
+    {
+      "bin_start": -0.03973486996550801,
+      "bin_end": 0.04178841926360888,
+      "count": 19,
+      "fraction": 0.095
+    },
+    {
+      "bin_start": 0.04178841926360888,
+      "bin_end": 0.12331170849272577,
+      "count": 8,
+      "fraction": 0.04
+    },
+    {
+      "bin_start": 0.12331170849272577,
+      "bin_end": 0.20483499772184266,
+      "count": 15,
+      "fraction": 0.075
+    },
+    {
+      "bin_start": 0.20483499772184266,
+      "bin_end": 0.28635828695095955,
+      "count": 13,
+      "fraction": 0.065
+    },
+    {
+      "bin_start": 0.28635828695095955,
+      "bin_end": 0.36788157618007644,
+      "count": 18,
+      "fraction": 0.09
+    },
+    {
+      "bin_start": 0.36788157618007644,
+      "bin_end": 0.44940486540919333,
+      "count": 12,
+      "fraction": 0.06
+    },
+    {
+      "bin_start": 0.44940486540919333,
+      "bin_end": 0.5309281546383102,
+      "count": 14,
+      "fraction": 0.07
+    },
+    {
+      "bin_start": 0.5309281546383102,
+      "bin_end": 0.6124514438674271,
+      "count": 17,
+      "fraction": 0.085
+    },
+    {
+      "bin_start": 0.6124514438674271,
+      "bin_end": 0.693974733096544,
+      "count": 17,
+      "fraction": 0.085
+    },
+    {
+      "bin_start": 0.693974733096544,
+      "bin_end": 0.7754980223256609,
+      "count": 11,
+      "fraction": 0.055
+    },
+    {
+      "bin_start": 0.7754980223256609,
+      "bin_end": 0.8570213115547778,
+      "count": 4,
+      "fraction": 0.02
+    },
+    {
+      "bin_start": 0.8570213115547778,
+      "bin_end": 0.9385446007838947,
+      "count": 6,
+      "fraction": 0.03
+    },
+    {
+      "bin_start": 0.9385446007838947,
+      "bin_end": 1.0200678900130116,
+      "count": 5,
+      "fraction": 0.025
+    },
+    {
+      "bin_start": 1.0200678900130116,
+      "bin_end": 1.1015911792421285,
+      "count": 5,
+      "fraction": 0.025
+    },
+    {
+      "bin_start": 1.1015911792421285,
+      "bin_end": 1.1831144684712454,
+      "count": 0,
+      "fraction": 0.0
+    },
+    {
+      "bin_start": 1.1831144684712454,
+      "bin_end": 1.2646377577003622,
+      "count": 2,
+      "fraction": 0.01
+    },
+    {
+      "bin_start": 1.2646377577003622,
+      "bin_end": 1.3461610469294791,
+      "count": 1,
+      "fraction": 0.005
+    }
+  ],
+  "significant_at_95pct": false,
+  "non_inferential": false,
+  "inferential": true,
+  "production_fitting_bias_note": null,
+  "combined_hash_sha256": "7505bfe2b2d693dd2d80a93ba5ca1e63ec17e3b3e7b4005a1c42861988432adf",
+  "method_note": "Tests matched single-pass observed daily-volatility Sharpe (S_obs) against strategy-matched circular-shift timing null Sharpes (S_1..S_N, shift_b in [0 .. T - 1], complete cyclic group [0, T) sampled uniformly with replacement including identity 0) evaluated through the identical Rust ab-kernel simulator (10% deployment, strategy direction, regime-specific stops/targets, signal exits, Base friction, TouchDiagnostic fill mode, and identical daily-volatility Sharpe estimator over eligible sessions). generic_coin_flip_audit is retained strictly as an auxiliary non-inferential diagnostic.",
+  "generic_coin_flip_audit": {
+    "benchmark_type": "layer2_martingale_coin_flip",
+    "non_inferential": true,
+    "cpcv_observed_sharpe": 0.2859737355644991,
+    "n_draws": 200,
+    "entry_prob": 0.2,
+    "seed": 42,
+    "mean_return": -0.0009524834999999991,
+    "combined_hash_sha256": "fabebd599312910efa8fc99241ead64e5229b3ec7e2900aab6fabfe93aa950a4"
+  },
+  "job_id": "094f1e32-a151-422c-8ff4-d27cee65521c"
+}

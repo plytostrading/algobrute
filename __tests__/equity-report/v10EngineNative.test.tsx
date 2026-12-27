@@ -262,17 +262,17 @@ describe('Stream E.2 — Tier 2 Engine-Native Wiring & Live JIT CRUD', () => {
     const crashBlock = screen.getByTestId('ch3-crash-replay');
     const climateBlock = screen.getByTestId('ch3-climate-outlook');
 
-    // Fresh-capital $100K kernel replay & real Donchian 2022 Rate Bear -1.03%
+    // Fresh-capital $100K kernel replay & real Donchian 2022 Rate Bear -0.64%
     expect(crashBlock.textContent).toContain('Fresh-capital $100K kernel replay');
-    expect(crashBlock.textContent).toContain('-1.03%');
-    expect(crashBlock.textContent).toContain('Net friction $6.07');
+    expect(crashBlock.textContent).toContain('-0.64%');
+    expect(crashBlock.textContent).toContain('Net friction $5.92');
 
     // Climate outlook 4 scenarios, break-even share, advisor verdict, exact p01 calibration warning
     expect(climateBlock.textContent).toContain('Historical Discovery');
     expect(climateBlock.textContent).toContain('Trailing 63d Current');
     expect(climateBlock.textContent).toContain('1-Year Markov Forward P^h');
     expect(climateBlock.textContent).toContain('Adverse Bear-Stress 2x');
-    expect(climateBlock.textContent).toContain('90.6%');
+    expect(climateBlock.textContent).toContain('100.0%');
     expect(climateBlock.textContent).toContain(
       'Raw p01 hazard score, uncalibrated (v2.5 Shadow — not live authority)',
     );
@@ -326,19 +326,19 @@ describe('Stream E.2 — Tier 2 Engine-Native Wiring & Live JIT CRUD', () => {
     });
 
     expect(engineBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(forwardFan.textContent).toContain('+6.44%');
-    expect(forwardFan.textContent).toContain('99.4%');
+    expect(forwardFan.textContent).toContain('+4.83%');
+    expect(forwardFan.textContent).toContain('95.5%');
 
     // Toggle to Stationary Bootstrap 3Y (Client)
     await user.click(clientBtn);
     expect(clientBtn).toHaveAttribute('aria-pressed', 'true');
     expect(engineBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(forwardFan.textContent).not.toContain('1Y 93.7%');
+    expect(forwardFan.textContent).not.toContain('1Y 85.4%');
 
     // Toggle back to Regime-Markov 3Y (Engine)
     await user.click(engineBtn);
     expect(engineBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(forwardFan.textContent).toContain('+6.44%');
+    expect(forwardFan.textContent).toContain('+4.83%');
 
     // Warm Paper Editorial discipline
     expect(ch7.textContent).not.toContain('NaN');

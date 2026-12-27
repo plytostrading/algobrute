@@ -144,7 +144,7 @@ function JitSvgChart({ block }: { block: JitChartBlock }) {
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="er-table-scroll">
           <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
             <thead>
               <tr className="border-b border-hairline">
@@ -1143,7 +1143,9 @@ function NarrativeBlockView({ block }: { block: JitNarrativeBlock }) {
           {block.heading}
         </h4>
       )}
-      <p className="text-sm leading-[1.68] text-text-2 max-w-[74ch]">{block.body}</p>
+      <div className="er-prose-cols er-prose-cols--2 text-sm leading-[1.68] text-text-2">
+        <p>{block.body}</p>
+      </div>
       {block.highlights && block.highlights.length > 0 && (
         <ul className="space-y-1 pt-1 text-xs leading-relaxed text-text-2 list-disc pl-5">
           {block.highlights.map((item, idx) => (
@@ -1189,7 +1191,7 @@ function TableBlockView({ block }: { block: JitTableBlock }) {
           {block.title}
         </h4>
       )}
-      <div className="overflow-x-auto border-t border-hairline">
+      <div className="er-table-scroll border-t border-hairline">
         <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
           <thead>
             <tr className="border-b border-hairline-strong">
@@ -1264,7 +1266,7 @@ function TierBHandoffBlockView({
           Stage 2 required · +{block.trialCostDelta} DSR trial
         </span>
       </div>
-      <p className="text-xs leading-relaxed text-text-2 max-w-[74ch]">{block.reason}</p>
+      <p className="text-xs leading-relaxed text-text-2">{block.reason}</p>
       <p className="font-mono text-[11px] text-text">{block.proposedChangeSummary}</p>
       {block.previewCaveat && (
         <p className="text-[11px] text-text-3">{block.previewCaveat}</p>
@@ -1328,7 +1330,9 @@ export function JitLayoutEngine({
   return (
     <article
       aria-label={`JIT analysis: ${section.title}`}
-      className={`border-t border-hairline-strong pt-5 pb-6 space-y-5 min-w-0 ${className}`}
+      data-jit-section-id={section.id}
+      tabIndex={-1}
+      className={`border-t border-hairline-strong pt-5 pb-6 space-y-5 min-w-0 scroll-mt-20 focus:outline-none focus-visible:ring-1 focus-visible:ring-hairline-strong ${className}`}
     >
       {/* Editorial Header + Action Bar */}
       <header className="space-y-2">
@@ -1429,8 +1433,10 @@ export function JitLayoutEngine({
 }
 
 // ---------------------------------------------------------------------------
-// Calm "Ask This Chapter" Inline Composer
+// Calm "Ask This Chapter" Composer (Rail · Mobile Sheet · Standalone Inline)
 // ---------------------------------------------------------------------------
+
+export type ChapterJitComposerVariant = 'inline' | 'rail' | 'sheet';
 
 export interface ChapterJitComposerProps {
   chapterId: ReportChapterId;
@@ -1439,6 +1445,16 @@ export interface ChapterJitComposerProps {
   onSubmitQuestion: (question: string) => void | Promise<void>;
   loading?: boolean;
   disabled?: boolean;
+  /** Layout variant: 'inline' (default), 'rail' (pinned left rail), or 'sheet' (mobile bottom sheet). */
+  variant?: ChapterJitComposerVariant;
+  /** Optional cap on visible quick prompt suggestions (defaults to 3 in 'rail', all otherwise). */
+  maxStarters?: number;
+  /** Optional input ID prefix to keep DOM IDs unique across rail and mobile sheet instances. */
+  idPrefix?: string;
+  /** Optional callback triggered immediately after a question is submitted (e.g., to close a sheet). */
+  onSubmitted?: () => void;
+  /** Focus the prompt input on mount (useful inside the mobile bottom Ask sheet). */
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -1449,16 +1465,24 @@ export function ChapterJitComposer({
   onSubmitQuestion,
   loading = false,
   disabled = false,
+  variant = 'inline',
+  maxStarters,
+  idPrefix = 'jit-prompt',
+  onSubmitted,
+  autoFocus = false,
   className = '',
 }: ChapterJitComposerProps) {
   const [draft, setDraft] = useState('');
-  const starters = useMemo(
-    () =>
+  const starters = useMemo(() => {
+    const base =
       starterQuestions && starterQuestions.length > 0
         ? starterQuestions
-        : chapterStarterQuestions(chapterId),
-    [chapterId, starterQuestions],
-  );
+        : chapterStarterQuestions(chapterId);
+    const cap = maxStarters ?? (variant === 'rail' ? 3 : base.length);
+    return base.slice(0, Math.max(1, cap));
+  }, [chapterId, starterQuestions, maxStarters, variant]);
+
+  const inputId = `${idPrefix}-${chapterId}`;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -1466,13 +1490,144 @@ export function ChapterJitComposer({
     if (!cleaned || loading || disabled) return;
     setDraft('');
     void onSubmitQuestion(cleaned);
+    onSubmitted?.();
   };
 
   const handleStarterClick = (q: string) => {
     if (loading || disabled) return;
     setDraft('');
     void onSubmitQuestion(q);
+    onSubmitted?.();
   };
+
+  if (variant === 'rail') {
+    return (
+      <section
+        aria-label={`Ask ${chapterTitle ?? `Chapter ${chapterId}`}`}
+        data-testid="rail-ask-chapter"
+        className={`mt-4 pt-3.5 border-t border-hairline space-y-2.5 ${className}`.trim()}
+      >
+        <div className="flex items-baseline justify-between gap-2 px-1">
+          <h3 className="font-display text-[17px] leading-tight font-normal text-text">
+            Ask this chapter
+          </h3>
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3 shrink-0">
+            Ch. {chapterId}
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex items-stretch gap-1">
+          <label htmlFor={inputId} className="sr-only">
+            Ask an analytical question about this chapter
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={loading || disabled}
+            autoFocus={autoFocus}
+            placeholder={
+              chapterTitle
+                ? `Ask about ${chapterTitle.toLowerCase()}…`
+                : `Ask about Chapter ${chapterId}…`
+            }
+            className="flex-1 min-w-0 bg-surface border border-hairline-strong px-2.5 py-1.5 text-[11.5px] text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={loading || disabled || draft.trim().length === 0}
+            className="px-2.5 py-1.5 bg-text text-bg font-mono text-[10.5px] tracking-[0.02em] hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shrink-0"
+          >
+            {loading ? '…' : 'Ask'}
+          </button>
+        </form>
+
+        <div className="space-y-1 px-0.5">
+          <div className="font-mono text-[9.5px] uppercase tracking-[0.06em] text-text-3">
+            Quick prompts
+          </div>
+          <div className="flex flex-col items-start gap-1.5">
+            {starters.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={loading || disabled}
+                title={q}
+                onClick={() => handleStarterClick(q)}
+                className="text-left text-[11.5px] leading-[1.38] text-text-2 hover:text-text underline decoration-hairline-strong underline-offset-3 hover:decoration-text transition-colors cursor-pointer disabled:opacity-40 line-clamp-2"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <p className="px-0.5 font-mono text-[9.5px] leading-snug text-text-3">
+          Tier A: 0 trials · Tier B asks before +1 trial
+        </p>
+      </section>
+    );
+  }
+
+  if (variant === 'sheet') {
+    return (
+      <section
+        aria-label={`Ask ${chapterTitle ?? `Chapter ${chapterId}`}`}
+        data-testid="mobile-ask-sheet-composer"
+        className={`space-y-4 ${className}`.trim()}
+      >
+        <form onSubmit={handleSubmit} className="flex items-stretch gap-2">
+          <label htmlFor={inputId} className="sr-only">
+            Ask an analytical question about this chapter
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={loading || disabled}
+            autoFocus={autoFocus}
+            placeholder="Ask about drawdowns, regimes, crashes, or rules…"
+            className="flex-1 min-w-0 min-h-[44px] bg-bg border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={loading || disabled || draft.trim().length === 0}
+            className="min-h-[44px] px-4 py-2 bg-text text-bg font-mono text-xs tracking-[0.03em] hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shrink-0"
+          >
+            {loading ? 'Analyzing…' : 'Ask'}
+          </button>
+        </form>
+
+        <div className="space-y-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+            Quick prompts · {chapterTitle ? `Ch. ${chapterId} ${chapterTitle}` : `Chapter ${chapterId}`}
+          </div>
+          <div className="divide-y divide-hairline border-y border-hairline">
+            {starters.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={loading || disabled}
+                onClick={() => handleStarterClick(q)}
+                className="w-full min-h-[44px] py-2.5 text-left text-xs leading-snug text-text-2 hover:text-text transition-colors cursor-pointer disabled:opacity-40 flex items-center justify-between gap-3"
+              >
+                <span>{q}</span>
+                <span className="font-mono text-[11px] text-text-3 shrink-0" aria-hidden="true">
+                  →
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-text-3">
+          Tier A questions compute deterministically over this report’s verified artifacts with zero search-trial cost. Rule edits preview first and confirm before a Stage 2 backtest (+1 Deflated Sharpe Ratio trial).
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -1489,15 +1644,16 @@ export function ChapterJitComposer({
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
-        <label htmlFor={`jit-prompt-${chapterId}`} className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           Ask an analytical question about this chapter
         </label>
         <input
-          id={`jit-prompt-${chapterId}`}
+          id={inputId}
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={loading || disabled}
+          autoFocus={autoFocus}
           placeholder="Ask about drawdowns, regime filters, crash slices, edge decay, or parameter changes…"
           className="flex-1 min-w-0 bg-surface border border-hairline-strong px-3 py-2 text-xs text-text placeholder:text-text-3 focus:outline-none focus:border-text transition-colors"
         />

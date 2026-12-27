@@ -125,8 +125,8 @@ describe('EquityReportShell (Wave 2 — Chapters 3–8, AB-417..AB-422)', () => 
     expect(screen.getAllByText(/SignalExit/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/TakeProfit/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Linear Ex-Post Preview/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/59 of 59/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\$8,993\.52/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/36 of 36/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\$9,368\.29/).length).toBeGreaterThan(0);
   });
 
   it('loads Dual SMA 50/200 and enforces the Ch. 4 flat-axis guard on inert exit_spread_pct', async () => {
@@ -162,7 +162,7 @@ describe('EquityReportShell (Wave 2 — Chapters 3–8, AB-417..AB-422)', () => 
       screen.getAllByText(/Capacity not established: the edge interval includes zero/i).length,
     ).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Half-Kelly', pressed: false }));
-    expect(screen.getByTestId('ch6-applied-notional')).toHaveTextContent(/100%/);
+    expect(screen.getByTestId('ch6-applied-notional')).toHaveTextContent(/95%/);
     await user.click(screen.getByRole('button', { name: '$25M' }));
     expect(screen.getAllByText(/Modeled/i).length).toBeGreaterThan(0);
 

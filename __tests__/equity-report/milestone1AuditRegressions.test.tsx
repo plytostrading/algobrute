@@ -135,12 +135,12 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     expect(totalStressBytes).toBeLessThan(50 * 1024);
   });
 
-  it('MAJOR-3: fetchAB413Bundle hydrates columnar v25_climate.json to 2002 series points & current_cell', async () => {
+  it('MAJOR-3: fetchAB413Bundle hydrates columnar v25_climate.json to 1686 discovery-only series points & current_cell (zero holdout leak)', async () => {
     const bundle = await fetchAB413Bundle('ref_trend_donchian_55_20');
     expect(bundle.v25Climate).not.toBeNull();
-    expect(bundle.v25Climate?.series).toHaveLength(2002);
-    expect(bundle.v25Climate?.current_cell).toBe('bear.normal');
-    expect(bundle.v25Climate?.hazard_p01).toBeCloseTo(0.076846, 5);
+    expect(bundle.v25Climate?.series).toHaveLength(1686);
+    expect(bundle.v25Climate?.current_cell).toBe('bull.calm');
+    expect(bundle.v25Climate?.hazard_p01).toBeCloseTo(0.021848, 5);
     expect(bundle.v25Climate?.series?.[0]).toEqual({
       date: '2019-01-02',
       market_regime: 'bull',
@@ -229,9 +229,9 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     expect(text).toContain('Win Rate');
     expect(text).toContain('37.5%');
     expect(text).toContain('Expectancy');
-    expect(text).toContain('+0.24%');
+    expect(text).toContain('-0.76%');
     expect(text).toContain('6.4/yr');
-    expect(text).toContain('-2.14%');
+    expect(text).toContain('-2.16%');
   });
 
   it('MAJOR-2: Ch. 1 Donchian prose reflects DSR clearance & wide 48.5x cost headroom, and Hero chart defaults to Same Axis %', async () => {
@@ -250,7 +250,7 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     expect(text).toContain('clears discovery selection-bias hurdles');
     expect(text).toContain('Pending second-stage holdout verification');
     expect(text).toContain('cost headroom is wide');
-    expect(text).toContain('48.4×');
+    expect(text).toContain('49.3×');
 
     // Hero chart defaults to Same Axis % and discloses independent scales when Dual Axis is enabled
     const sameAxisBtn = within(ch1).getByRole('button', { name: /Same Axis %/i });
@@ -296,7 +296,7 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     });
 
     // Default MBB peer is Connors (91 trades); switch active pairwise MBB peer to Dual SMA (38 trades)
-    expect(ch8.textContent).toContain('34 → 91');
+    expect(ch8.textContent).toContain('35 → 91');
     const peerGroup = within(ch8).getByRole('group', {
       name: /Select pairwise MBB comparison peer/i,
     });
@@ -305,7 +305,7 @@ describe('Milestone 1 Audit Regressions (CRITICAL-1..2, MAJOR-2..5)', () => {
     await waitFor(() => {
       const text = ch8.textContent ?? '';
       expect(text).toContain('Candidate: Reference Momentum Dual SMA 50/200 (Long-Only)');
-      expect(text).toContain('34 → 38');
+      expect(text).toContain('35 → 38');
     });
   });
 });

@@ -1,15 +1,16 @@
-import type {
-  BotFrame,
-  Capacity,
-  CapitalPoint,
-  CostWaterfall,
-  DsrCurve,
-  GridDiagnostics,
-  RegimeMetricRow,
-  SetupFunnel,
-  SizingResult,
-  SprtResult,
-  WeatherBar,
+import {
+  resolveBundlePbo,
+  type BotFrame,
+  type Capacity,
+  type CapitalPoint,
+  type CostWaterfall,
+  type DsrCurve,
+  type GridDiagnostics,
+  type RegimeMetricRow,
+  type SetupFunnel,
+  type SizingResult,
+  type SprtResult,
+  type WeatherBar,
 } from '@/lib/equityReportAnalytics';
 import type {
   ComputedWallMetric,
@@ -270,6 +271,7 @@ export function buildCumulativeTradeWaterfall(
 
 export function buildGateRows(bundle: EquityReportBundle): GateCheckRow[] {
   const p = bundle.passport;
+  const resolvedPbo = resolveBundlePbo(bundle);
   const isStage2Evaluated = p?.stage2_certification_verdict != null;
 
   const evidenceChecks: GateCheckRow[] = [
@@ -315,9 +317,12 @@ export function buildGateRows(bundle: EquityReportBundle): GateCheckRow[] {
       id: 'ev_pbo',
       label: 'PBO ≤ 0.30',
       group: 'evidence',
-      passed: p ? p.pbo <= 0.3 : null,
-      displayValue: p ? `${(p.pbo * 100).toFixed(0)}%` : '—',
-      detail: 'Probability of Backtest Overfitting across CPCV splits.',
+      passed: resolvedPbo != null ? resolvedPbo <= 0.3 : null,
+      displayValue: resolvedPbo != null ? `${(resolvedPbo * 100).toFixed(0)}%` : '—',
+      detail:
+        resolvedPbo != null
+          ? 'Probability of Backtest Overfitting across CPCV splits.'
+          : 'Insufficient paired folds to compute Probability of Backtest Overfitting.',
     },
     {
       id: 'ev_sensitivity',
@@ -754,7 +759,10 @@ export function renderChapter4Narrative(
     ? ' Monte Carlo null p-values are Not evaluated (no zero-edge skill claim is made from the resampled 252-bar equity fan).'
     : ` Monte Carlo null rank is ${p.mc_strategy_sharpe_rank.toFixed(2)}.`;
 
-  const mcsClause = ` Model Confidence Set (MCS; ${V8_RELABELS.pairwiseComparison}) is ${p.mcs_included ? 'included' : 'excluded'}, Probability of Backtest Overfitting (PBO) is ${(p.pbo * 100).toFixed(0)}%, and Superior Predictive Ability (SPA) is ${p.spa_ran ? `p=${p.spa_p_value.toFixed(3)}` : 'Not evaluated'}.`;
+  const resolvedPbo = resolveBundlePbo(bundle);
+  const pboText =
+    resolvedPbo != null ? `${(resolvedPbo * 100).toFixed(0)}%` : '— (insufficient paired folds)';
+  const mcsClause = ` Model Confidence Set (MCS; ${V8_RELABELS.pairwiseComparison}) is ${p.mcs_included ? 'included' : 'excluded'}, Probability of Backtest Overfitting (PBO) is ${pboText}, and Superior Predictive Ability (SPA) is ${p.spa_ran ? `p=${p.spa_p_value.toFixed(3)}` : 'Not evaluated'}.`;
 
   return `${dsrClause}${gridClause}${mcClause}${mcsClause}`;
 }

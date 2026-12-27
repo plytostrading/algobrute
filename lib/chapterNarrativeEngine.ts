@@ -51,6 +51,7 @@ import {
   diagnoseGrid,
   isMcNullEvaluated,
   previewStopTarget,
+  resolveBundlePbo,
   resolveSizing,
   scaleCapital,
   simulateEdgeDecayBrake,
@@ -743,9 +744,9 @@ function buildChapter4Narrative(
     },
     {
       exhibit_id: 'ch4_equity_fan',
-      exhibit_title: 'Bootstrap Equity Fan — First 252 Sessions',
-      setup: `Inspect whether the observed first-year path tracks inside the shaded 25th–75th percentile inner band or hugs the 5th–95th percentile edges—remembering this shows bootstrap path dispersion, not a zero-edge null test.`,
-      reading: `${bundle.mcFan.length > 0 ? `Across ${bundle.mcFan.length} plotted sessions, the 5th–95th and 25th–75th percentile fan shows path-order sampling variance around ${strat}'s realized first-year trajectory.` : 'No 252-bar bootstrap fan checkpoints were attached to this snapshot.'} ${mcEvaluated ? `Monte Carlo null rank evaluates to ${fmtNum(p?.mc_strategy_sharpe_rank, 2)}.` : 'Formal zero-edge Monte Carlo null p-values remain Not evaluated in this snapshot, so no zero-edge p-value claim is inferred here.'}`,
+      exhibit_title: `In-Period Resampled Equity Fan — ${bundle.mcFan.length > 0 ? `${Math.max(bundle.mcFan.length, bundle.mcFan[bundle.mcFan.length - 1]?.trade_idx ?? 0).toLocaleString()} Sessions` : 'Resampled Window'}`,
+      setup: `Inspect whether the observed discovery path tracks inside the shaded 25th–75th percentile inner band or approaches the 5th–95th percentile edges—remembering this shows resampled path dispersion, distinct from the formal Layer-2 Martingale Null Benchmark.`,
+      reading: `${bundle.mcFan.length > 0 ? `Across ${Math.max(bundle.mcFan.length, bundle.mcFan[bundle.mcFan.length - 1]?.trade_idx ?? 0).toLocaleString()} plotted discovery sessions, the 1st–99th, 5th–95th, and 25th–75th percentile bands frame path-order sampling variance around ${strat}'s realized trajectory.` : 'No in-period bootstrap equity fan checkpoints were attached to this snapshot.'} ${bundle.nullBenchmark ? (bundle.nullBenchmark.inferential === false || bundle.nullBenchmark.non_inferential === true || bundle.nullBenchmark.p_value == null || !Number.isFinite(bundle.nullBenchmark.p_value) ? 'Null timing benchmark output is marked non-inferential for this snapshot (no empirical p-value or significance badge reported).' : `${bundle.nullBenchmark.benchmark_type === 'strategy_circular_shift_timing' ? 'Strategy Circular-Shift Timing Null' : 'Layer-2 Zero-Edge Null'} testing returns empirical p-value ${bundle.nullBenchmark.p_value.toFixed(3)} against ${bundle.nullBenchmark.n_simulations.toLocaleString()} zero-edge simulations.`) : mcEvaluated ? `Monte Carlo null rank evaluates to ${fmtNum(p?.mc_strategy_sharpe_rank, 2)}.` : 'Formal Layer-2 zero-edge null testing is separated below; retired legacy default p-values are never reported as real tests.'}`,
       cross_reference: `For a true forward multi-year uncertainty cone conditioned on market volatility transitions, jump to Chapter 7's 3-Year Regime-Markov Forward Fan.`,
       collateralLinks: [
         { label: 'Ch. 7 · 3-Year Forward Fan', targetChapter: 7, targetAnchor: 'ch7_forward_fan', relation: 'corroborates' },
@@ -772,7 +773,7 @@ function buildChapter4Narrative(
       exhibit_title: 'Combinatorial Purged Cross-Validation (CPCV) Split Sharpe Distribution',
       setup: `Examine both the histogram bars and individual split rug ticks below: tight clustering to the right of 0.00 signals durable edge across eras, whereas wide dispersion spanning zero exposes chronological dependence.`,
       reading: cpcvSplits.length > 0
-        ? `Across ${cpcvSplits.length} Combinatorial Purged Cross-Validation (CPCV) splits, Sharpe Ratio averages ${fmtNum(p?.sharpe_mean, 3)} with standard deviation ${fmtNum(p?.sharpe_std, 3)}; ${negSplits} split${negSplits === 1 ? '' : 's'} finish below zero, yielding a Probability of Backtest Overfitting (PBO) of ${p ? `${(p.pbo * 100).toFixed(0)}%` : '—'}. Hover individual rug ticks to isolate which chronological subsets drove the extremes.`
+        ? `Across ${cpcvSplits.length} Combinatorial Purged Cross-Validation (CPCV) splits, Sharpe Ratio averages ${fmtNum(p?.sharpe_mean, 3)} with standard deviation ${fmtNum(p?.sharpe_std, 3)}; ${negSplits} split${negSplits === 1 ? '' : 's'} finish below zero, yielding a Probability of Backtest Overfitting (PBO) of ${(() => { const pboVal = resolveBundlePbo(bundle); return pboVal != null ? `${(pboVal * 100).toFixed(0)}%` : '— (insufficient paired folds)'; })()}. Hover individual rug ticks to isolate which chronological subsets drove the extremes.`
         : `Individual Combinatorial Purged Cross-Validation (CPCV) split Sharpes were not attached to this snapshot.`,
       cross_reference: `Wide split-to-split dispersion mirrors the calendar clustering visible in Chapter 1's Monthly Return Rhythm and explains why Chapter 4's bootstrap confidence bar remains wide.`,
       collateralLinks: [
@@ -1252,10 +1253,10 @@ function buildChapter7Narrative(
         : clientFan?.terminalQuantilesPct
           ? `Across 2,000 Politis–Romano stationary block-bootstrap paths, 3-year median return projects to ${fmtPct(clientFan.terminalQuantilesPct.p50, 2)} (5th percentile ${fmtPct(clientFan.terminalQuantilesPct.p5, 2)} to 95th percentile ${fmtPct(clientFan.terminalQuantilesPct.p95, 2)}), positive in ${clientFan.pPositive != null ? `${(clientFan.pPositive * 100).toFixed(1)}%` : '—'} of draws.`
           : `Insufficient daily return history to project a 3-year forward wealth fan.`,
-      cross_reference: `Notice how this 3-year dispersion cone extends Chapter 4's 252-bar equity fan and incorporates the Markov stress transitions analyzed in Chapter 3's Climate-Mix Outlook.`,
+      cross_reference: `Notice how this 3-year dispersion cone extends Chapter 4's in-period equity fan and incorporates the Markov stress transitions analyzed in Chapter 3's Climate-Mix Outlook.`,
       collateralLinks: [
         { label: 'Ch. 3 · Climate-Mix Expectancy', targetChapter: 3, targetAnchor: 'ch3_climate_outlook', relation: 'corroborates' },
-        { label: 'Ch. 4 · 252-Bar Equity Fan', targetChapter: 4, targetAnchor: 'ch4_equity_fan', relation: 'corroborates' },
+        { label: 'Ch. 4 · In-Period Equity Fan', targetChapter: 4, targetAnchor: 'ch4_equity_fan', relation: 'corroborates' },
       ],
     },
   ];

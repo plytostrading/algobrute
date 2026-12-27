@@ -10,11 +10,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Speed2NarrativePanel } from '@/components/equity-report/Speed2NarrativePanel';
 import {
   ChapterFooterNav,
   DEFAULT_SCENARIO_STATE,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EquityReportScenarioProvider,
   GlossaryTerm,
   isScenarioModified,
@@ -372,6 +381,14 @@ export function EquityReportShell({
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [glossaryFocusKey, setGlossaryFocusKey] = useState<string | null>(null);
   const [mobileRailExpanded, setMobileRailExpanded] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileAskOpen, setMobileAskOpen] = useState(false);
+  const [pendingFocusJitId, setPendingFocusJitId] = useState<string | null>(null);
+  const mobileNavTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileAskTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileAskSubmittedRef = useRef(false);
+  const wasMobileNavOpenRef = useRef(false);
+  const wasMobileAskOpenRef = useRef(false);
   const [sourcePreference, setSourcePreference] = useState<'auto' | 'live' | 'fixture'>(
     forceFixture ? 'fixture' : 'auto',
   );
@@ -742,13 +759,52 @@ export function EquityReportShell({
           bundle,
           peerBundles,
         });
+        setActiveDynamicSectionId(null);
         upsertJitSection(result, { poppedOut: false });
+        setPendingFocusJitId(result.id);
       } finally {
         setChapterJitLoading(false);
       }
     },
     [bundle, activeChapter, peerBundles, upsertJitSection],
   );
+
+  // Scroll & focus newly submitted dynamic section inside the active chapter
+  useEffect(() => {
+    if (!pendingFocusJitId || typeof document === 'undefined') return undefined;
+    const raf = window.requestAnimationFrame(() => {
+      const candidates = document.querySelectorAll<HTMLElement>('[data-jit-section-id]');
+      const match = Array.from(candidates).find(
+        (el) => el.getAttribute('data-jit-section-id') === pendingFocusJitId,
+      );
+      if (match) {
+        match.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        match.focus?.({ preventScroll: true });
+      }
+      setPendingFocusJitId(null);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [pendingFocusJitId, jitSections, activeChapter]);
+
+  // Accessible focus restore when closing mobile chapter navigation drawer
+  useEffect(() => {
+    if (!mobileNavOpen && wasMobileNavOpenRef.current) {
+      mobileNavTriggerRef.current?.focus();
+    }
+    wasMobileNavOpenRef.current = mobileNavOpen;
+  }, [mobileNavOpen]);
+
+  // Accessible focus restore when dismissing mobile Ask Ch. X sheet without submitting
+  useEffect(() => {
+    if (!mobileAskOpen && wasMobileAskOpenRef.current) {
+      if (mobileAskSubmittedRef.current) {
+        mobileAskSubmittedRef.current = false;
+      } else {
+        mobileAskTriggerRef.current?.focus();
+      }
+    }
+    wasMobileAskOpenRef.current = mobileAskOpen;
+  }, [mobileAskOpen]);
 
   const handleRequestTierB = useCallback(() => {
     setShortlistOpen(true);
@@ -898,7 +954,7 @@ export function EquityReportShell({
   if (isLoading && !bundle) {
     return (
       <div className="er-paper min-h-full" data-er-theme={paperTheme}>
-        <div className="max-w-[1380px] mx-auto px-6 py-10 space-y-6">
+        <div className="er-container py-10 space-y-6">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-6 w-full" />
           <div className="grid grid-cols-1 md:grid-cols-4 gap-px bg-hairline border-y border-hairline">
@@ -919,7 +975,7 @@ export function EquityReportShell({
     return (
       <div className="er-paper min-h-full" data-er-theme={paperTheme}>
         <div
-          className="max-w-[1220px] mx-auto px-6 py-16 space-y-4"
+          className="er-container py-16 space-y-4"
           data-testid="equity-report-empty-state"
         >
           <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
@@ -1196,23 +1252,35 @@ export function EquityReportShell({
         className="er-paper min-h-full flex flex-col"
         data-er-theme={paperTheme}
       >
-        {/* Sticky 48px Editorial Topbar */}
+        {/* Sticky Fluid Editorial Topbar */}
         <header className="er-sticky-topbar">
-          <div className="max-w-[1380px] mx-auto px-5 sm:px-8 min-h-[48px] py-1.5 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-            {/* Brand + Strategy Selector */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
-              <div className="flex items-center gap-2.5 shrink-0">
+          <div className="er-container min-h-[48px] py-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+            {/* Brand + Mobile Chapter Drawer Trigger + Strategy Selector */}
+            <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <button
+                  ref={mobileNavTriggerRef}
+                  type="button"
+                  onClick={() => setMobileNavOpen(true)}
+                  aria-label="Open chapter navigation"
+                  aria-expanded={mobileNavOpen}
+                  aria-controls="er-mobile-chapter-drawer"
+                  className="er-mobile-nav-btn border border-hairline-strong px-2 py-1 font-mono text-[11px] text-text hover:bg-surface-2 transition-colors cursor-pointer"
+                >
+                  <span aria-hidden="true">☰</span>
+                  <span>Ch. {activeChapter}</span>
+                </button>
                 <Link
                   href="/insights"
                   aria-label="Back to classic Insights"
-                  className="font-mono text-xs text-text-3 hover:text-text transition-colors"
+                  className="er-tap-target font-mono text-xs text-text-3 hover:text-text transition-colors px-1"
                 >
                   ←
                 </Link>
                 <button
                   type="button"
                   onClick={() => selectChapter(0)}
-                  className="font-display text-[19px] leading-none tracking-[-0.01em] text-text hover:opacity-80 transition-opacity cursor-pointer"
+                  className="er-tap-target font-display text-[18px] sm:text-[19px] leading-none tracking-[-0.01em] text-text hover:opacity-80 transition-opacity cursor-pointer"
                 >
                   AlgoBrute Takes
                 </button>
@@ -1223,7 +1291,7 @@ export function EquityReportShell({
                 aria-hidden="true"
               />
 
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0 max-w-full">
                 {useFixtureMode ? (
                   <Select
                     value={selectedFixtureId}
@@ -1235,7 +1303,7 @@ export function EquityReportShell({
                   >
                     <SelectTrigger
                       id="equity-strategy-select"
-                      className="h-7 w-[220px] sm:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
+                      className="h-8 sm:h-7 w-[178px] sm:w-[236px] lg:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
                       aria-label="Select strategy"
                     >
                       <SelectValue placeholder="Choose AB-413 strategy" />
@@ -1263,7 +1331,7 @@ export function EquityReportShell({
                   >
                     <SelectTrigger
                       id="equity-strategy-select"
-                      className="h-7 w-[220px] sm:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
+                      className="h-8 sm:h-7 w-[178px] sm:w-[236px] lg:w-[250px] border-0 bg-transparent px-1.5 text-xs font-mono shadow-none hover:bg-surface-2 focus:ring-0"
                       aria-label="Select strategy"
                     >
                       <SelectValue placeholder="Choose live backtest" />
@@ -1285,7 +1353,7 @@ export function EquityReportShell({
             </div>
 
             {/* Quiet Utility Toggles & Drawer Triggers */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-[11px]">
+            <div className="er-topbar-controls flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 font-mono text-[11px]">
               <div
                 className="flex items-center gap-1.5"
                 role="group"
@@ -1440,11 +1508,11 @@ export function EquityReportShell({
           </div>
         </header>
 
-        {/* Body Layout: Sticky Left Chapter Rail + Main Reading Column */}
-        <div className="flex-1 w-full max-w-[1380px] mx-auto px-5 sm:px-8 py-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-6 lg:gap-9 items-start">
-            {/* Sticky Left Chapter Rail (240px desktop, collapsible horizontal strip on mobile) */}
-            <aside className="er-rail pb-3 lg:pb-0 lg:pr-5 lg:sticky lg:top-[60px] lg:max-h-[calc(100vh-116px)] lg:overflow-y-auto">
+        {/* Body Layout: Fluid Multi-Device Grid with 248px Sticky Left Rail */}
+        <div className="flex-1 w-full er-container py-5 sm:py-6">
+          <div className="er-shell-grid">
+            {/* Sticky Left Chapter Rail (248px desktop, collapsible tablet strip, slide-out drawer on phone) */}
+            <aside className="er-rail pb-3 lg:pb-0">
               <div className="flex items-center justify-between lg:hidden pb-2">
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
                   Chapters · {activeChapterMeta.shortLabel}
@@ -1474,38 +1542,51 @@ export function EquityReportShell({
                       onClick={() => selectChapter(ch.id)}
                       aria-label={ch.shortLabel}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`shrink-0 lg:w-full flex items-center justify-between gap-2.5 px-2.5 py-2 text-left transition-colors cursor-pointer border-b lg:border-b-0 ${
+                      className={`shrink-0 lg:w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors cursor-pointer border-b lg:border-b-0 ${
                         isActive
                           ? 'bg-surface-2 text-text border-text lg:border-transparent'
                           : 'text-text-2 hover:text-text hover:bg-surface-2/50 border-transparent'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <span className="er-avatar-frame w-7 h-7">
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="er-avatar-frame w-6 h-6">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={av.imagePath}
                             alt=""
-                            width={28}
-                            height={28}
-                            className="w-7 h-7 object-contain select-none"
+                            width={24}
+                            height={24}
+                            className="w-6 h-6 object-contain select-none"
                           />
                         </span>
                         <span
-                          className={`text-[13px] truncate ${
+                          className={`text-[12.5px] truncate ${
                             isActive ? 'font-medium text-text' : 'text-text-2'
                           }`}
                         >
                           {ch.shortLabel}
                         </span>
                       </span>
-                      <span className="hidden lg:inline font-mono text-[10.5px] tabular-nums text-text-3 shrink-0">
+                      <span className="hidden lg:inline font-mono text-[10px] tabular-nums text-text-3 shrink-0">
                         {railMetrics[ch.id]}
                       </span>
                     </button>
                   );
                 })}
               </nav>
+
+              {/* Pinned Left-Rail "Ask this Chapter" Composer (immediately below 0–8 chapters, above Dynamic Sections) */}
+              <div className="er-rail-ask-wrap">
+                <ChapterJitComposer
+                  variant="rail"
+                  idPrefix="rail-jit-prompt"
+                  chapterId={activeChapter}
+                  chapterTitle={activeChapterMeta.title}
+                  onSubmitQuestion={handleChapterJitSubmit}
+                  loading={chapterJitLoading}
+                  maxStarters={3}
+                />
+              </div>
 
               {/* Dynamic Sections sub-list (popped-out & pinned JIT analyses) */}
               {dynamicRailSections.length > 0 && (
@@ -1635,49 +1716,52 @@ export function EquityReportShell({
                   {/* Chapter 0: Tiled Character & Strategy Library Wall */}
                   {activeChapter === 0 && (
                     <div className="space-y-8" data-testid="overview-wall">
-                      {/* Frameless 2-column editorial lead + Reading Notes */}
-                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-                        <div className="xl:col-span-7 space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
-                              Strategy Library & Report Wall
-                            </span>
-                            <LensLink
-                              lensId="chrome.wall"
-                              label="GREEN · T1"
-                              lensOn={lensOn}
-                              onInspect={openLens}
-                            />
+                      {/* Frameless asymmetric editorial lead + Reading Notes */}
+                      <EditorialAsymmetricSpread
+                        ratio="58/42"
+                        ruled
+                        primary={
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-text-2">
+                                Strategy Library & Report Wall
+                              </span>
+                              <LensLink
+                                lensId="chrome.wall"
+                                label="GREEN · T1"
+                                lensOn={lensOn}
+                                onInspect={openLens}
+                              />
+                            </div>
+                            <h2 className="font-display text-[28px] sm:text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance">
+                              One strategy, eight verifiable chapters — zero black-box scores.
+                            </h2>
+                            <p className="er-prose">
+                              Every figure below is computed directly from{' '}
+                              {useFixtureMode
+                                ? 'the AB-413 AAPL snapshot'
+                                : 'your live backend job'}
+                              . Open{' '}
+                              <button
+                                type="button"
+                                onClick={() => selectChapter(1)}
+                                className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
+                              >
+                                Chapter 1 · The Take
+                              </button>{' '}
+                              for the verdict, or{' '}
+                              <button
+                                type="button"
+                                onClick={() => setAskDrawerOpen(true)}
+                                className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
+                              >
+                                Ask Report
+                              </button>{' '}
+                              for an instant deterministic slice across any chapter.
+                            </p>
                           </div>
-                          <h2 className="font-display text-[30px] sm:text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance">
-                            One strategy, eight verifiable chapters — zero black-box scores.
-                          </h2>
-                          <p className="er-prose">
-                            Every figure below is computed directly from{' '}
-                            {useFixtureMode
-                              ? 'the AB-413 AAPL snapshot'
-                              : 'your live backend job'}
-                            . Open{' '}
-                            <button
-                              type="button"
-                              onClick={() => selectChapter(1)}
-                              className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
-                            >
-                              Chapter 1 · The Take
-                            </button>{' '}
-                            for the verdict, or{' '}
-                            <button
-                              type="button"
-                              onClick={() => setAskDrawerOpen(true)}
-                              className="text-text underline decoration-hairline-strong underline-offset-4 hover:decoration-text cursor-pointer"
-                            >
-                              Ask Report
-                            </button>{' '}
-                            for an instant deterministic slice across any chapter.
-                          </p>
-                        </div>
-
-                        <div className="xl:col-span-5 xl:border-l xl:border-hairline xl:pl-8">
+                        }
+                        secondary={
                           <Speed2NarrativePanel
                             bundle={bundle}
                             activeChapter={activeChapter}
@@ -1687,8 +1771,8 @@ export function EquityReportShell({
                             lensOn={lensOn}
                             onInspectLens={openLens}
                           />
-                        </div>
-                      </div>
+                        }
+                      />
 
                       {/* Strategy Comparison Strip (2 or 3+ strategies) */}
                       {comparisonStrategies.length > 0 && (
@@ -1705,12 +1789,9 @@ export function EquityReportShell({
                             </span>
                           </div>
 
-                          <div
-                            className={`grid grid-cols-1 ${
-                              comparisonStrategies.length >= 3
-                                ? 'md:grid-cols-3'
-                                : 'md:grid-cols-2'
-                            } gap-px bg-hairline border-y border-hairline`}
+                          <EditorialBand
+                            cols={comparisonStrategies.length >= 3 ? 3 : 2}
+                            hairlineGrid
                           >
                             {comparisonStrategies.map((item) => (
                               <button
@@ -1747,7 +1828,7 @@ export function EquityReportShell({
                                   }
                                 />
 
-                                <div className="grid grid-cols-4 gap-2 pt-1 border-t border-hairline font-mono text-[11px] tabular-nums">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-hairline font-mono text-[11px] tabular-nums">
                                   <div>
                                     <div className="text-[9.5px] uppercase text-text-3">
                                       Sharpe Ratio
@@ -1791,7 +1872,7 @@ export function EquityReportShell({
                                 </div>
                               </button>
                             ))}
-                          </div>
+                          </EditorialBand>
                         </section>
                       )}
 
@@ -1806,9 +1887,10 @@ export function EquityReportShell({
                           </span>
                         </div>
 
-                        <div
-                          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-px bg-hairline border-y border-hairline"
-                          aria-label="Computed answer wall"
+                        <EditorialBand
+                          cols={4}
+                          hairlineGrid
+                          ariaLabel="Computed answer wall"
                         >
                           {chapterStoryCards.map((card) => {
                             const chMeta =
@@ -1893,7 +1975,7 @@ export function EquityReportShell({
                               </div>
                             );
                           })}
-                        </div>
+                        </EditorialBand>
                       </section>
                     </div>
                   )}
@@ -1990,39 +2072,31 @@ export function EquityReportShell({
                     />
                   )}
 
-                  {/* Per-Chapter Inline JIT Sections + Composer + Sequential Footer Nav */}
-                  {activeChapter !== 0 && (
-                    <div className="space-y-6 pt-2">
-                      {activeChapterInlineSections.length > 0 && (
-                        <div
-                          className="space-y-6"
-                          aria-label="Chapter dynamic analyses"
-                        >
-                          {activeChapterInlineSections.map((section) => (
-                            <JitLayoutEngine
-                              key={section.id}
-                              section={section}
-                              onTogglePin={handleTogglePinById}
-                              onTogglePopOut={handleTogglePopOutById}
-                              onRemove={handleRemoveJitSection}
-                              onRequestTierB={handleRequestTierB}
-                            />
-                          ))}
-                        </div>
-                      )}
-
-                      <ChapterJitComposer
-                        chapterId={activeChapter}
-                        chapterTitle={activeChapterMeta.title}
-                        onSubmitQuestion={handleChapterJitSubmit}
-                        loading={chapterJitLoading}
-                      />
-
-                      <ChapterFooterNav
-                        activeChapter={activeChapter}
-                        onSelectChapter={selectChapter}
-                      />
+                  {/* Per-Chapter Inline Dynamic JIT Analyses (populated from pinned Left-Rail or Mobile Ask Sheet) */}
+                  {activeChapterInlineSections.length > 0 && (
+                    <div
+                      className="space-y-6 pt-2"
+                      aria-label="Chapter dynamic analyses"
+                    >
+                      {activeChapterInlineSections.map((section) => (
+                        <JitLayoutEngine
+                          key={section.id}
+                          section={section}
+                          onTogglePin={handleTogglePinById}
+                          onTogglePopOut={handleTogglePopOutById}
+                          onRemove={handleRemoveJitSection}
+                          onRequestTierB={handleRequestTierB}
+                        />
+                      ))}
                     </div>
+                  )}
+
+                  {/* Sequential Footer Nav below Chapters 1–8 (Ask composer now lives pinned in Left Rail / Mobile Dock) */}
+                  {activeChapter !== 0 && (
+                    <ChapterFooterNav
+                      activeChapter={activeChapter}
+                      onSelectChapter={selectChapter}
+                    />
                   )}
                 </>
               )}
@@ -2030,8 +2104,222 @@ export function EquityReportShell({
           </div>
         </div>
 
-        {/* Quiet Sticky Bottom Scenario Bar (~40px collapsed) */}
-        <ScenarioBar defaultTrialsN={defaultTrialsN} />
+        {/* Sticky Bottom Dock: Mobile/Tablet "Ask Ch. X" Trigger + Quiet Scenario Bar */}
+        <div className="er-bottom-dock">
+          <div className="er-mobile-ask-dock">
+            <button
+              ref={mobileAskTriggerRef}
+              type="button"
+              onClick={() => setMobileAskOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={mobileAskOpen}
+              data-testid="mobile-ask-trigger"
+              className="er-mobile-ask-trigger"
+            >
+              <span className="truncate">
+                Ask Ch. {activeChapter} · {activeChapterMeta.title}
+              </span>
+              <span className="shrink-0 opacity-80" aria-hidden="true">
+                ↑
+              </span>
+            </button>
+          </div>
+
+          <ScenarioBar defaultTrialsN={defaultTrialsN} />
+        </div>
+
+        {/* Mobile Slide-Out Chapter Navigation Drawer (<= 767px) */}
+        <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+          <SheetContent
+            id="er-mobile-chapter-drawer"
+            side="left"
+            role="dialog"
+            aria-modal="true"
+            showCloseButton={false}
+            data-er-theme={paperTheme}
+            data-testid="mobile-chapter-drawer"
+            className="er-paper er-drawer-body w-[86vw] max-w-[320px] overflow-y-auto border-hairline-strong bg-surface text-text px-4 py-4"
+          >
+            <SheetHeader className="border-b border-hairline pb-3 px-0">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    Equity Report Navigation
+                  </div>
+                  <SheetTitle className="font-display text-xl font-normal text-text">
+                    Chapters 0–8
+                  </SheetTitle>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Close chapter navigation"
+                  className="er-drawer-action font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer px-2"
+                >
+                  Close ×
+                </button>
+              </div>
+              <SheetDescription className="text-xs text-text-2">
+                {bundle.summary.strategy_id} · {bundle.summary.ticker}
+              </SheetDescription>
+            </SheetHeader>
+
+            <nav aria-label="Mobile chapter list" className="divide-y divide-hairline py-2">
+              {REPORT_CHAPTERS.map((ch) => {
+                const isActive = !activeDynamicSection && activeChapter === ch.id;
+                const av = WATERCOLOR_AVATARS[ch.id];
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => {
+                      selectChapter(ch.id);
+                      setMobileNavOpen(false);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`er-drawer-nav-btn w-full min-h-[44px] flex items-center justify-between gap-2.5 px-2 py-2 text-left transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-surface-2 text-text font-medium'
+                        : 'text-text-2 hover:bg-surface-2/50 hover:text-text'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="er-avatar-frame w-7 h-7">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={av.imagePath}
+                          alt=""
+                          width={28}
+                          height={28}
+                          className="w-7 h-7 object-contain select-none"
+                        />
+                      </span>
+                      <span className="text-[13px] truncate">{ch.shortLabel}</span>
+                    </span>
+                    <span className="font-mono text-[10.5px] tabular-nums text-text-3 shrink-0">
+                      {railMetrics[ch.id]}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {dynamicRailSections.length > 0 && (
+              <div className="pt-3 border-t border-hairline space-y-1.5">
+                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                  Dynamic Sections ({dynamicRailSections.length})
+                </div>
+                <div className="space-y-1">
+                  {dynamicRailSections.map((sec) => (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDynamicSectionId(sec.id);
+                        setMobileNavOpen(false);
+                      }}
+                      className="er-drawer-nav-btn w-full min-h-[44px] flex items-center justify-between gap-2 px-2 py-1.5 text-left text-xs text-text-2 hover:bg-surface-2/50 hover:text-text cursor-pointer"
+                    >
+                      <span className="truncate text-text">{sec.title}</span>
+                      <span className="font-mono text-[10px] text-text-3 shrink-0">
+                        Ch {sec.chapterScope}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="pt-3 mt-2 border-t border-hairline flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  setMobileAskOpen(true);
+                }}
+                className="w-full min-h-[44px] px-3 py-2 bg-text text-bg font-mono text-xs text-left flex items-center justify-between cursor-pointer"
+              >
+                <span>Ask Ch. {activeChapter} · {activeChapterMeta.title}</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  openGlossary();
+                }}
+                className="w-full min-h-[44px] px-2 font-mono text-xs text-text-2 hover:text-text text-left underline underline-offset-4 cursor-pointer"
+              >
+                Open Report Glossary
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
+
+        {/* Mobile / Tablet Bottom Sheet "Ask Ch. X" Composer (< 1024px) */}
+        <Sheet open={mobileAskOpen} onOpenChange={setMobileAskOpen}>
+          <SheetContent
+            side="bottom"
+            role="dialog"
+            aria-modal="true"
+            showCloseButton={false}
+            data-er-theme={paperTheme}
+            data-testid="mobile-ask-sheet"
+            className="er-paper er-drawer-body max-h-[85vh] overflow-y-auto border-hairline-strong bg-surface text-text px-4 sm:px-6 py-4"
+          >
+            <SheetHeader className="border-b border-hairline pb-3 px-0">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+                    {activeChapterMeta.shortLabel} · Grounded Analysis
+                  </div>
+                  <SheetTitle className="font-display text-2xl font-normal text-text">
+                    Ask Ch. {activeChapter} · {activeChapterMeta.title}
+                  </SheetTitle>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileAskOpen(false);
+                      setAskDrawerOpen(true);
+                    }}
+                    className="er-drawer-action font-mono text-[11px] text-text-2 hover:text-text underline decoration-dotted underline-offset-4 cursor-pointer"
+                  >
+                    Full drawer →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileAskOpen(false)}
+                    aria-label="Close Ask this chapter sheet"
+                    className="er-drawer-action font-mono text-xs text-text-2 hover:text-text underline-offset-4 hover:underline cursor-pointer px-1"
+                  >
+                    Close ×
+                  </button>
+                </div>
+              </div>
+              <SheetDescription className="text-xs text-text-2">
+                Appends an inline verified analysis directly into {activeChapterMeta.title}.
+              </SheetDescription>
+            </SheetHeader>
+
+            <div className="py-4">
+              <ChapterJitComposer
+                variant="sheet"
+                idPrefix="mobile-jit-prompt"
+                chapterId={activeChapter}
+                chapterTitle={activeChapterMeta.title}
+                onSubmitQuestion={handleChapterJitSubmit}
+                loading={chapterJitLoading}
+                autoFocus
+                onSubmitted={() => {
+                  mobileAskSubmittedRef.current = true;
+                  setMobileAskOpen(false);
+                }}
+              />
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {/* Slide-Over Drawers */}
         <AskReportDrawer

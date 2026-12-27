@@ -1,7 +1,12 @@
 import type {
+  BacktestExportBootstrap,
+  BacktestExportCPCV,
+  BacktestExportMonteCarlo,
+  BacktestExportTradeAnalytics,
   BacktestJobSummary,
   BacktestRequest,
   CPCVChartData,
+  EquityCurvePoint,
   EquityFanPoint,
   TradeRecord,
 } from '@/types/api';
@@ -197,6 +202,7 @@ export interface SetupAttributionEntry {
   baseline_held_bars: number;
   adaptive_held_bars: number;
   backtest_path_id: number | null;
+  block_idx?: number | null;
 }
 
 export interface SetupAttributionResponse {
@@ -285,7 +291,7 @@ export interface StrategyPassportSnapshot {
   sharpe_distribution: number[];
   sharpe_mean: number;
   sharpe_std: number;
-  pbo: number;
+  pbo: number | null;
   n_trades_total: number;
   n_observation_duplication_factor: number;
   time_in_market_pct: number | null;
@@ -378,11 +384,12 @@ export interface BacktestDiagnosticsSnapshot {
 export interface HoldoutReplaySummary {
   sessions: number;
   trades: number;
-  sharpe: number;
-  cagr_pct: number;
-  max_dd_pct: number;
-  win_rate: number;
-  expectancy_pct: number;
+  sharpe: number | null;
+  cagr_pct: number | null;
+  max_dd_pct: number | null;
+  win_rate: number | null;
+  expectancy_pct: number | null;
+  cost_pct_per_trade?: number | null;
   start_date: string;
   end_date: string;
 }
@@ -393,8 +400,8 @@ export interface HoldoutSummarySnapshot {
   holdout_end: string;
   sessions: number;
   trades: number;
-  mean_sharpe: number;
-  cost_pct_per_trade: number;
+  mean_sharpe: number | null;
+  cost_pct_per_trade: number | null;
   replay_summary?: HoldoutReplaySummary | null;
   note: string;
 }
@@ -666,6 +673,281 @@ export interface ClimateOutlookSnapshot {
   label_source: string;
 }
 
+// ---------------------------------------------------------------------------
+// Wave 2 Extended Validation Snapshots (404-tolerant; hydrated when present)
+// ---------------------------------------------------------------------------
+
+export interface CompositeRegimeBand {
+  start_date: string;
+  end_date: string;
+  market_regime: string;
+  stress_level: string;
+  label: string;
+}
+
+export interface CPCVFoldCurve {
+  fold_id: number;
+  test_blocks?: number[];
+  test_groups?: number[];
+  sharpe?: number | null;
+  is_sharpe?: number | null;
+  oos_sharpe?: number | null;
+  n_trades?: number | null;
+  n_trades_pre_dedup?: number | null;
+  win_rate_pre_dedup?: number | null;
+  per_regime_win_rate?: Record<string, number | null> | null;
+  points: EquityCurvePoint[];
+}
+
+export interface CPCVStitchedPath {
+  path_id: number;
+  sharpe?: number | null;
+  n_trades?: number | null;
+  points: EquityCurvePoint[];
+}
+
+export interface ExtendedCPCVChartData extends Omit<CPCVChartData, 'pbo_probability'> {
+  pbo_probability: number | null;
+  composite_bands?: CompositeRegimeBand[] | null;
+  /** Canonical Wave 2 pre-dedup 15 fold curves */
+  per_fold_curves?: CPCVFoldCurve[] | null;
+  /** Canonical Wave 2 phi(6,2)=5 full-horizon stitched combinatorial paths */
+  combinatorial_paths?: CPCVStitchedPath[] | null;
+  /** Legacy aliases kept for compatibility with Wave 1 mocks */
+  fold_curves?: CPCVFoldCurve[] | null;
+  stitched_paths?: CPCVStitchedPath[] | null;
+  purge_days?: number | null;
+  embargo_days?: number | null;
+  requested_purge_days?: number | null;
+  effective_purge_days?: number | null;
+  requested_embargo_days?: number | null;
+  effective_embargo_days?: number | null;
+  fold_count?: number | null;
+  fold_consistency?: number | null;
+  combinatorial_path_count?: number | null;
+  combinatorial_path_consistency?: number | null;
+  frozen_param_block_invariance?: boolean | null;
+  frozen_param_block_invariance_note?: string | null;
+  per_regime_path_win_rates?: Record<string, Array<number | null>> | null;
+  regime_path_win_rates?: Record<string, Array<number | null>> | null;
+}
+
+export interface ValidationHistogramBin {
+  bin_start: number;
+  bin_end: number;
+  count: number;
+  fraction: number;
+}
+
+export interface ExportValidationCPCV
+  extends Partial<Omit<BacktestExportCPCV, 'trades_per_path' | 'pbo_probability'>> {
+  pbo_probability?: number | null;
+  is_sharpes?: (number | null)[] | null;
+  oos_sharpes?: (number | null)[] | null;
+  trades_per_path?: number[] | null;
+  fold_trades?: number[] | null;
+  requested_purge_days?: number | null;
+  effective_purge_days?: number | null;
+  requested_embargo_days?: number | null;
+  effective_embargo_days?: number | null;
+  fold_count?: number | null;
+  fold_consistency?: number | null;
+  combinatorial_path_count?: number | null;
+  combinatorial_path_consistency?: number | null;
+  frozen_param_block_invariance?: boolean | null;
+  frozen_param_block_invariance_note?: string | null;
+  per_regime_path_win_rates?: Record<string, Array<number | null>> | null;
+  regime_path_win_rates?: Record<string, Array<number | null>> | null;
+}
+
+export interface ExportValidationBootstrap extends Partial<BacktestExportBootstrap> {
+  bias?: number | null;
+  p_value_one_sided_gt?: number | null;
+  prob_sharpe_le_zero?: number | null;
+  /** Canonical PERCENT-scale (0..100) one-sided 95% upper drawdown bound */
+  bootstrap_max_dd_ci_upper?: number | null;
+  /** Legacy alias kept optional (PERCENT-scale 0..100) */
+  max_dd_ci_upper?: number | null;
+  observed_max_dd_pct?: number | null;
+  bootstrap_max_dd_mean_pct?: number | null;
+  sharpe_histogram?: ValidationHistogramBin[] | null;
+  /** PERCENT-scale (0..100) 24-bin drawdown histogram */
+  max_dd_histogram?: ValidationHistogramBin[] | null;
+  method_note?: string | null;
+  method?: string | null;
+  studentized?: boolean | null;
+  note?: string | null;
+}
+
+export interface ExportValidationSnapshot {
+  job_id?: string | null;
+  strategy_id?: string | null;
+  generated_at_utc?: string | null;
+  cpcv?: ExportValidationCPCV | null;
+  bootstrap?: ExportValidationBootstrap | null;
+  monte_carlo?: BacktestExportMonteCarlo | null;
+  trade_analytics?: BacktestExportTradeAnalytics | null;
+  combinatorial_path_audit?: Record<string, unknown> | null;
+  hygiene?: Record<string, unknown> | null;
+  note?: string | null;
+}
+
+export interface NullBenchmarkVariantEntry {
+  variant_code?: string;
+  variant_name: string;
+  observed_sharpe?: number | null;
+  real_sharpe?: number | null;
+  null_sharpe_mean: number;
+  null_sharpe_std: number;
+  null_sharpe_95th?: number | null;
+  z_score?: number | null;
+  p_value: number | null;
+  significant_at_95pct?: boolean | null;
+  n_simulations?: number | null;
+}
+
+export interface GenericCoinFlipAudit {
+  benchmark_type?: string | null;
+  non_inferential?: boolean | null;
+  cpcv_observed_sharpe?: number | null;
+  n_draws?: number | null;
+  entry_prob?: number | null;
+  seed?: number | null;
+  mean_return?: number | null;
+  combined_hash_sha256?: string | null;
+}
+
+export interface NullBenchmarkSnapshot {
+  job_id?: string | null;
+  strategy_id?: string | null;
+  ticker?: string | null;
+  benchmark_type?: string | null;
+  method?: string | null;
+  method_note?: string | null;
+  legacy_mc_retired?: boolean | null;
+  distinct_from_layer3_warped_stress?: boolean | null;
+  seed?: number | null;
+  entry_prob?: number | null;
+  n_simulations: number;
+  observed_sharpe: number | null;
+  null_sharpe_mean: number | null;
+  null_sharpe_std: number | null;
+  null_sharpe_95th: number | null;
+  p_value: number | null;
+  z_score: number | null;
+  observed_percentile_rank?: number | null;
+  significant_at_95pct: boolean | null;
+  inferential?: boolean | null;
+  non_inferential?: boolean | null;
+  production_fitting_bias_note?: string | null;
+  combined_hash_sha256?: string | null;
+  generic_coin_flip_audit?: GenericCoinFlipAudit | null;
+  null_sharpes?: number[] | null;
+  null_sharpe_histogram?: ValidationHistogramBin[] | null;
+  variants?: NullBenchmarkVariantEntry[] | Record<string, NullBenchmarkVariantEntry> | null;
+  retired_legacy_variants_excluded?: boolean | null;
+  note?: string | null;
+}
+
+export interface WalkForwardParameterDrift {
+  unique_param_sets: number;
+  normalized_drift_score: number | null;
+  stability_verdict: string;
+}
+
+export interface WalkForwardOptFold {
+  fold_id?: number;
+  /** Legacy alias kept optional */
+  fold_idx?: number;
+  is_start: string;
+  is_end: string;
+  is_sessions?: number | null;
+  oos_start: string;
+  oos_end: string;
+  oos_sessions?: number | null;
+  purge_bars?: number | null;
+  dominant_regime?: string | null;
+  is_sharpe: number | null;
+  oos_sharpe: number | null;
+  frozen_oos_sharpe?: number | null;
+  is_ann_return_pct?: number | null;
+  oos_ann_return_pct?: number | null;
+  oos_return_pct?: number | null;
+  frozen_oos_return_pct?: number | null;
+  oos_max_dd_pct?: number | null;
+  oos_win_rate?: number | null;
+  is_trades: number;
+  oos_trades: number;
+  wfe_ratio: number | null;
+  sharpe_retention?: number | null;
+  assessment?: string | null;
+  selected_params: Record<string, number | string | boolean>;
+  fallback_used?: boolean | null;
+  fallback_reason?: string | null;
+  /** Legacy alias kept optional */
+  fallback_to_default?: boolean | null;
+  oos_equity_curve?: EquityCurvePoint[] | null;
+  note?: string | null;
+}
+
+export interface WalkForwardOptRunResult {
+  job_id?: string | null;
+  strategy_id?: string | null;
+  ticker?: string | null;
+  window_mode?: 'rolling' | 'anchored' | 'expanding' | string | null;
+  discovery_start?: string | null;
+  discovery_end?: string | null;
+  oos_span_start?: string | null;
+  oos_span_end?: string | null;
+  is_sessions_config?: number | null;
+  oos_sessions_config?: number | null;
+  purge_bars: number;
+  min_is_trades: number;
+  grid_size?: number | null;
+  param_names?: string[] | null;
+  n_folds: number;
+  additional_search_trials: number;
+  wfo_additional_trials?: number | null;
+  fallback_folds_count?: number | null;
+  aggregate_wfe_ratio?: number | null;
+  /** Legacy alias kept optional */
+  wfe_ratio?: number | null;
+  mean_is_sharpe?: number | null;
+  mean_oos_sharpe?: number | null;
+  sharpe_retention?: number | null;
+  reopt_oos_sharpe: number | null;
+  frozen_oos_sharpe: number | null;
+  reopt_total_return_pct?: number | null;
+  frozen_total_return_pct?: number | null;
+  benchmark_total_return_pct?: number | null;
+  reopt_max_dd_pct?: number | null;
+  frozen_max_dd_pct?: number | null;
+  oos_degradation_pct?: number | null;
+  profitable_folds_pct?: number | null;
+  parameter_drift: WalkForwardParameterDrift | number | null;
+  parameter_drift_by_param?: Record<string, number> | null;
+  param_grid_bounds?: Record<string, [number, number]> | null;
+  folds: WalkForwardOptFold[];
+  stitched_reopt_curve: EquityCurvePoint[];
+  stitched_frozen_curve: EquityCurvePoint[];
+  benchmark_curve?: EquityCurvePoint[] | null;
+  holdout_excluded?: boolean | null;
+  note?: string | null;
+}
+
+export interface WalkForwardOptBundle {
+  strategy_id?: string | null;
+  ticker?: string | null;
+  default_window_mode?: 'rolling' | 'anchored' | string | null;
+  rolling?: WalkForwardOptRunResult | null;
+  anchored?: WalkForwardOptRunResult | null;
+  distinct_grid_evaluations_across_modes?: number | null;
+  wfo_additional_trials?: number | null;
+  note?: string | null;
+}
+
+export type WalkForwardOptSnapshot = WalkForwardOptBundle | WalkForwardOptRunResult;
+
 export interface CreateLiveJitSectionPayload {
   question: string;
   chapter_id?: number;
@@ -781,7 +1063,7 @@ export interface EquityReportBundle {
   summary: BacktestJobSummary;
   passport: StrategyPassportSnapshot | null;
   trades: EquityTradeRecord[];
-  chartData: CPCVChartData | null;
+  chartData: ExtendedCPCVChartData | null;
   mcFan: EquityFanPoint[];
   diagnostics: BacktestDiagnosticsSnapshot | null;
   setupAttribution: SetupAttributionEntry[];
@@ -802,6 +1084,10 @@ export interface EquityReportBundle {
   brakeCounterfactual?: BrakeCounterfactualSnapshot | null;
   stressEpisodes?: StressEpisodesSnapshot | null;
   climateOutlook?: ClimateOutlookSnapshot | null;
+  /** Optional Wave 2 validation snapshots (404-tolerant; null/undefined when absent). */
+  exportValidation?: ExportValidationSnapshot | null;
+  nullBenchmark?: NullBenchmarkSnapshot | null;
+  walkForwardOpt?: WalkForwardOptSnapshot | null;
 }
 
 // ---------------------------------------------------------------------------

@@ -23,9 +23,12 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
+  EditorialProseColumns,
   ExhibitNarrativeReading,
   ExhibitNarrativeSetup,
   GlossaryTerm,
@@ -2280,23 +2283,25 @@ export function Chapter7Bot({
       </section>
 
       {/* Bridging Prose → Exhibit 5: Drift Detector Suite */}
-      <div className="er-prose">
+      <EditorialProseColumns columns={2}>
         <p>
           Knowing when to stop a live strategy is harder than knowing when to start it. A four-part
           drift suite watches for edge decay from complementary angles: Mean &amp; Variance{' '}
           <GlossaryTerm termKey="cusum" /> catch subtle persistent shifts in trade returns or
-          volatility, Win-Rate &amp; Payoff <GlossaryTerm termKey="sprt" /> accumulate formal
-          likelihood evidence against the backtest baseline, rolling 63d/126d Sharpe tracks medium-term
-          momentum, and <GlossaryTerm termKey="psi" /> flags when the underlying market regime mix
-          itself has shifted away from discovery conditions.
+          volatility, while Win-Rate &amp; Payoff <GlossaryTerm termKey="sprt" /> accumulate formal
+          likelihood evidence against the backtest baseline.
         </p>
-      </div>
+        <p>
+          Alongside trade-by-trade surveillance, rolling 63-day and 126-day Sharpe Ratio tracks
+          medium-term momentum, and <GlossaryTerm termKey="psi" /> flags when the underlying market
+          regime mix itself has shifted away from discovery conditions.
+        </p>
+      </EditorialProseColumns>
 
       {/* Drift Suite Row 1: Mean/Variance CUSUM + Win-Rate/Payoff SPRT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <EditorialBand cols={2} gap="wide">
         <EditorialExhibit
           id="er-exhibit-ch7_cusum"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>
@@ -2520,7 +2525,6 @@ export function Chapter7Bot({
 
         <EditorialExhibit
           id="er-exhibit-ch7_sprt"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>
@@ -2756,13 +2760,12 @@ export function Chapter7Bot({
             collateralLinks={narrative.exhibits.ch7_sprt?.collateralLinks}
           />
         </EditorialExhibit>
-      </div>
+      </EditorialBand>
 
       {/* Drift Suite Row 2: Rolling 63d/126d Sharpe & Mean Z-Score + Regime-Occupancy PSI */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <EditorialBand cols={2} gap="wide">
         <EditorialExhibit
           id="er-exhibit-ch7_rolling_drift"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>
@@ -2925,7 +2928,6 @@ export function Chapter7Bot({
 
         <EditorialExhibit
           id="er-exhibit-ch7_psi"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>Regime-Occupancy Population Stability Index (PSI)</span>
@@ -3074,7 +3076,7 @@ export function Chapter7Bot({
             collateralLinks={narrative.exhibits.ch7_psi?.collateralLinks}
           />
         </EditorialExhibit>
-      </div>
+      </EditorialBand>
 
       {/* Engine-Native Paired Live-Brake Counterfactual (Rust kernel_paired) */}
       {brakeCf && brakeCf.legs.length > 0 && (
@@ -3514,12 +3516,13 @@ export function Chapter7Bot({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* 7-col 3Y Fan Chart */}
-              <div className="lg:col-span-7 space-y-2">
-                <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                  3-Year Wealth Fan (P5–P95 &amp; P25–P75 Bands + P50 Median)
-                </div>
+            <EditorialAsymmetricSpread
+              ratio="62/38"
+              primary={
+                <div className="space-y-2">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                    3-Year Wealth Fan (P5–P95 &amp; P25–P75 Bands + P50 Median)
+                  </div>
                 <div className="h-[250px] w-full">
                   <ResponsiveContainer width="100%" height={250}>
                     <ComposedChart
@@ -3608,11 +3611,11 @@ export function Chapter7Bot({
                   </ResponsiveContainer>
                 </div>
               </div>
-
-              {/* 5-col Terminal 3Y Return Histogram */}
-              <div className="lg:col-span-5 space-y-2">
-                <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
-                  <span>Terminal 3-Year Return Distribution</span>
+              }
+              secondary={
+                <div className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-text-2">
+                    <span>Terminal 3-Year Return Distribution</span>
                   <span className="tabular-nums text-text-3">
                     P5 {fmtPct(qTerm.p5, 1)} · P50 {fmtPct(qTerm.p50, 1)} · P95{' '}
                     {fmtPct(qTerm.p95, 1)}
@@ -3683,7 +3686,8 @@ export function Chapter7Bot({
                   </ResponsiveContainer>
                 </div>
               </div>
-            </div>
+              }
+            />
           </div>
         )}
         <ExhibitNarrativeReading

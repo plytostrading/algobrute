@@ -2,7 +2,6 @@ import { apiFetch, HttpError, parseApiError, parseApiJson } from '@/lib/api';
 import type {
   BacktestJobId,
   BacktestJobSummary,
-  CPCVChartData,
   EquityFanPoint,
   PassportPromotionResponse,
 } from '@/types/api';
@@ -21,11 +20,14 @@ import type {
   DeltaPacketRequest,
   EquityReportBundle,
   EquityTradeRecord,
+  ExportValidationSnapshot,
+  ExtendedCPCVChartData,
   ForwardProjectionFanSnapshot,
   HoldoutReplaySnapshot,
   HoldoutStatusResponse,
   HoldoutSummarySnapshot,
   KnobRegistryEntry,
+  NullBenchmarkSnapshot,
   Passport12CellMatrix,
   PatchLiveJitSectionPayload,
   SensitivityGridData,
@@ -39,6 +41,7 @@ import type {
   V25ClimateSeriesPoint,
   V25ClimateSnapshot,
   WaitOverlapPolicy,
+  WalkForwardOptSnapshot,
 } from '@/types/equityReport';
 import type { JitReportSectionSpec } from '@/lib/jitLayoutEngine';
 import type {
@@ -307,6 +310,42 @@ export async function fetchPassport12CellMatrix(
   return parseApiJson<Passport12CellMatrix>(res);
 }
 
+export async function fetchExportValidation(
+  jobId: string,
+): Promise<ExportValidationSnapshot | null> {
+  try {
+    const res = await apiFetch(`/api/backtest/${encodeURIComponent(jobId)}/export`);
+    if (!res.ok) return null;
+    return await parseApiJson<ExportValidationSnapshot>(res);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchNullBenchmark(
+  jobId: string,
+): Promise<NullBenchmarkSnapshot | null> {
+  try {
+    const res = await apiFetch(`/api/backtest/${encodeURIComponent(jobId)}/null-benchmark`);
+    if (!res.ok) return null;
+    return await parseApiJson<NullBenchmarkSnapshot>(res);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchWalkForwardOpt(
+  jobId: string,
+): Promise<WalkForwardOptSnapshot | null> {
+  try {
+    const res = await apiFetch(`/api/backtest/${encodeURIComponent(jobId)}/walk-forward-opt`);
+    if (!res.ok) return null;
+    return await parseApiJson<WalkForwardOptSnapshot>(res);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLiveEquityReportBundle(
   summary: BacktestJobSummary,
 ): Promise<EquityReportBundle> {
@@ -345,9 +384,12 @@ export async function fetchLiveEquityReportBundle(
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
+    exportValidation,
+    nullBenchmark,
+    walkForwardOpt,
   ] = await Promise.all([
     safeJson<EquityTradeRecord[]>(`/api/backtest/${jobId}/trades`),
-    safeJson<CPCVChartData>(`/api/backtest/${jobId}/chart-data`),
+    safeJson<ExtendedCPCVChartData>(`/api/backtest/${jobId}/chart-data`),
     safeJson<EquityFanPoint[]>(`/api/backtest/${jobId}/mc-fan`),
     safeJson<BacktestDiagnosticsSnapshot>(`/api/backtest/${jobId}/diagnostics`),
     safeJson<SetupAttributionResponse>(`/api/backtest/${jobId}/setup-attribution?limit=500`),
@@ -365,6 +407,9 @@ export async function fetchLiveEquityReportBundle(
     safeJson<BrakeCounterfactualSnapshot>(`/api/backtest/${jobId}/brake-counterfactual`),
     safeJson<StressEpisodesSnapshot>(`/api/backtest/${jobId}/stress-episodes`),
     safeJson<ClimateOutlookSnapshot>(`/api/backtest/${jobId}/climate-outlook`),
+    safeJson<ExportValidationSnapshot>(`/api/backtest/${jobId}/export`),
+    safeJson<NullBenchmarkSnapshot>(`/api/backtest/${jobId}/null-benchmark`),
+    safeJson<WalkForwardOptSnapshot>(`/api/backtest/${jobId}/walk-forward-opt`),
   ]);
 
   let passport: StrategyPassportSnapshot | null = null;
@@ -396,6 +441,9 @@ export async function fetchLiveEquityReportBundle(
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
+    exportValidation,
+    nullBenchmark,
+    walkForwardOpt,
   };
 }
 
@@ -623,7 +671,7 @@ const FRONTEND_EXHIBIT_META: Record<
   ch4_discovery_holdout: { chapter: 4, label: 'Ch. 4 · Discovery → Holdout' },
   ch4_bootstrap_ci: { chapter: 4, label: 'Ch. 4 · Bootstrap 95% CI' },
   ch4_dsr_decay: { chapter: 4, label: 'Ch. 4 · DSR Trial Decay' },
-  ch4_equity_fan: { chapter: 4, label: 'Ch. 4 · 252-Bar Equity Fan' },
+  ch4_equity_fan: { chapter: 4, label: 'Ch. 4 · In-Period Equity Fan' },
   ch4_param_surface: { chapter: 4, label: 'Ch. 4 · Parameter Sensitivity Grid' },
   ch4_cpcv_splits: { chapter: 4, label: 'Ch. 4 · CPCV Split Dispersion' },
   ch4_tail_ribbon: { chapter: 4, label: 'Ch. 4 · Return Distribution Ribbon' },
@@ -1108,12 +1156,15 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
+    exportValidation,
+    nullBenchmark,
+    walkForwardOpt,
   ] = await Promise.all([
     fetchAB413Receipt(),
     load<BacktestJobSummary>('by_passport.json'),
     load<StrategyPassportSnapshot>('passport.json'),
     load<EquityTradeRecord[]>('trades.json'),
-    load<CPCVChartData>('chart_data.json'),
+    load<ExtendedCPCVChartData>('chart_data.json'),
     load<EquityFanPoint[]>('mc_fan.json'),
     load<BacktestDiagnosticsSnapshot>('diagnostics.json'),
     load<SetupAttributionEntry[]>('setup_attribution.json'),
@@ -1128,6 +1179,9 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     loadOptional<BrakeCounterfactualSnapshot>('brake_counterfactual.json'),
     loadOptional<StressEpisodesSnapshot>('stress_episodes.json'),
     loadOptional<ClimateOutlookSnapshot>('climate_outlook.json'),
+    loadOptional<ExportValidationSnapshot>('export_validation.json'),
+    loadOptional<NullBenchmarkSnapshot>('null_benchmark.json'),
+    loadOptional<WalkForwardOptSnapshot>('walk_forward_opt.json'),
   ]);
 
   const v25Climate = hydrateV25Climate(v25ClimateRaw);
@@ -1178,6 +1232,9 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
+    exportValidation,
+    nullBenchmark,
+    walkForwardOpt,
   };
 }
 

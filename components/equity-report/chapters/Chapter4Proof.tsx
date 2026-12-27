@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   LineChart,
@@ -20,6 +20,8 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialHoverTooltip,
   EditorialNote,
@@ -38,19 +40,36 @@ import { Surface3DCanvas } from '@/components/equity-report/charts/Surface3DCanv
 import {
   buildDsrCurve,
   closedTradesByExit,
+  computeBootstrapDistributions,
   computeFullRiskScorecard,
+  computeInPeriodMcSamplePaths,
   computeMeanCurveMaxDdPct,
   computeNormalQQ,
+  computePerRegimePathWinRates,
   computeReturnHistogramAndKde,
+  computeSequentialWindowOos,
   computeTailRibbon,
   dailyReturns,
   diagnoseGrid,
+  formatGuardedWfoRatio,
   histogram,
   isMcNullEvaluated,
+  isValidWfoRatio,
+  normalizeWalkForwardOpt,
+  REGIME_PALETTE,
+  resolveBundlePbo,
+  resolveParameterDrift,
   SERIES_PALETTE,
   sharpeStandardError,
+  type BootstrapDistributionsResult,
+  type BootstrapHistogramBin,
   type DatedValue,
+  type InPeriodMcSamplePathsResult,
   type NormalQQResult,
+  type PerRegimePathWinRatesResult,
+  type RegimeId,
+  type SequentialWindowOosResult,
+  type WalkForwardWindowMode,
 } from '@/lib/equityReportAnalytics';
 import {
   fmtNum,
@@ -59,8 +78,11 @@ import {
 } from '@/lib/speed1Prose';
 import type {
   EquityReportBundle,
+  NullBenchmarkSnapshot,
   ReportViewMode,
   SensitivityGridData,
+  StressBranchesSnapshot,
+  WalkForwardOptSnapshot,
 } from '@/types/equityReport';
 
 interface Chapter4ProofProps {
@@ -72,6 +94,7 @@ interface Chapter4ProofProps {
 
 type GridMetricKey = 'sharpe' | 'total_return' | 'max_drawdown';
 type CpcvViewMode = 'hist' | 'sequence' | 'table';
+type CpcvFanMode = 'splits' | 'stitched';
 type PortraitMode = 'kde' | 'split';
 type QQSource = 'daily' | 'trade';
 
@@ -128,6 +151,7 @@ export function Chapter4Proof({
   const [dsrTable, setDsrTable] = useState(false);
   const [fanTable, setFanTable] = useState(false);
   const [cpcvMode, setCpcvMode] = useState<CpcvViewMode>('hist');
+  const [cpcvFanMode, setCpcvFanMode] = useState<CpcvFanMode>('splits');
   const [portraitMode, setPortraitMode] = useState<PortraitMode>('kde');
   const [qqSource, setQqSource] = useState<QQSource>('daily');
   const [gridMetric, setGridMetric] = useState<GridMetricKey>('sharpe');
@@ -290,6 +314,52 @@ export function Chapter4Proof({
   const qqDaily = useMemo(() => computeNormalQQ(dailyPctReturns), [dailyPctReturns]);
   const qqTrade = useMemo(() => computeNormalQQ(tradePctReturns), [tradePctReturns]);
   const activeQQ = qqSource === 'daily' ? qqDaily : qqTrade;
+
+  // v10.4 Additive Legacy Validation Analytics (all discovery-only; Wave 2 auto-hydrates)
+  const inPeriodMc = useMemo(
+    () => computeInPeriodMcSamplePaths(bundle.mcFan, dailySeries),
+    [bundle.mcFan, dailySeries],
+  );
+
+  const bootstrapDist = useMemo(
+    () =>
+      computeBootstrapDistributions(
+        dailySeries,
+        p,
+        bundle.exportValidation?.bootstrap ?? null,
+      ),
+    [dailySeries, p, bundle.exportValidation?.bootstrap],
+  );
+
+  const seqWindowOos = useMemo(
+    () =>
+      computeSequentialWindowOos({
+        chartData: bundle.chartData,
+        dailyReturns: bundle.dailyReturns,
+        trades: closedTrades,
+        holdoutReplay: bundle.holdoutReplay,
+        holdoutSummary: bundle.holdoutSummary,
+        nWindows: p?.cpcv_n_splits && p.cpcv_n_splits >= 4 ? p.cpcv_n_splits : 6,
+      }),
+    [
+      bundle.chartData,
+      bundle.dailyReturns,
+      closedTrades,
+      bundle.holdoutReplay,
+      bundle.holdoutSummary,
+      p?.cpcv_n_splits,
+    ],
+  );
+
+  const perRegimeWinRates = useMemo(
+    () =>
+      computePerRegimePathWinRates({
+        trades: closedTrades,
+        chartData: bundle.chartData,
+        exportValidation: bundle.exportValidation,
+      }),
+    [closedTrades, bundle.chartData, bundle.exportValidation],
+  );
 
   // Paired Discovery -> Holdout 6-metric comparison (graceful when holdoutReplay is absent)
   const holdoutMetrics = useMemo(() => {
@@ -508,11 +578,29 @@ export function Chapter4Proof({
     return [Number((lo - pad).toFixed(4)), Number((hi + pad).toFixed(4))];
   }, [fanChartData]);
 
+  const fanMaxBar = useMemo(() => {
+    if (fanChartData.length === 0) return 1;
+    const lastBar = fanChartData[fanChartData.length - 1].bar;
+    return Math.max(1, Number.isFinite(lastBar) ? lastBar : fanChartData.length - 1);
+  }, [fanChartData]);
+
   const fanTableRows = useMemo(() => {
     if (fanChartData.length === 0) return [];
     const lastIdx = fanChartData.length - 1;
-    return fanChartData.filter((_, i) => i === 0 || i % 25 === 0 || i === lastIdx);
+    const step = Math.max(1, Math.round(fanChartData.length / 12));
+    return fanChartData.filter((_, i) => i === 0 || i % step === 0 || i === lastIdx);
   }, [fanChartData]);
+
+  const fanXTicks = useMemo(() => {
+    const step = fanMaxBar >= 600 ? 150 : fanMaxBar >= 300 ? 100 : 50;
+    const ticks: number[] = [];
+    for (let x = 0; x < fanMaxBar; x += step) ticks.push(x);
+    if (ticks[ticks.length - 1] !== fanMaxBar) ticks.push(fanMaxBar);
+    return ticks;
+  }, [fanMaxBar]);
+
+  // Nullable-safe PBO resolution (never fabricate 0% or NaN when pbo_probability is null)
+  const resolvedPbo = useMemo<number | null>(() => resolveBundlePbo(bundle), [bundle]);
 
   // CPCV Split Sharpe Histogram + Chronological sequence
   const cpcvSplits = useMemo(() => p?.sharpe_distribution ?? [], [p]);
@@ -647,9 +735,17 @@ export function Chapter4Proof({
               <GlossaryTerm
                 termKey="pbo"
                 label="PBO"
-                liveValue={`${(p.pbo * 100).toFixed(0)}%`}
+                liveValue={
+                  resolvedPbo != null
+                    ? `${(resolvedPbo * 100).toFixed(0)}%`
+                    : 'Insufficient paired folds'
+                }
               />{' '}
-              sits at <LiveNum>{(p.pbo * 100).toFixed(0)}%</LiveNum> across{' '}
+              sits at{' '}
+              <LiveNum>
+                {resolvedPbo != null ? `${(resolvedPbo * 100).toFixed(0)}%` : '—'}
+              </LiveNum>{' '}
+              across{' '}
               <LiveNum>{p.cpcv_n_paths}</LiveNum>{' '}
               <GlossaryTerm termKey="cpcv" label="CPCV" /> splits. On the reserved holdout window,
               mean Sharpe printed{' '}
@@ -674,12 +770,11 @@ export function Chapter4Proof({
       </ChapterMasthead>
 
       {/* Exhibit 1 & 2: Paired Discovery -> Holdout Comparison Strip + Visual Block-Bootstrap ScaleBar */}
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Left 7 cols: Paired Discovery -> Holdout 6-Metric Comparison Strip */}
+      <EditorialAsymmetricSpread
+        ratio="58/42"
+        primary={
           <EditorialExhibit
             id="er-exhibit-ch4_discovery_holdout"
-            className="lg:col-span-7"
             title={
               <span className="inline-flex flex-wrap items-baseline gap-1.5">
                 <span>Paired Discovery → Quarantined Holdout Comparison</span>
@@ -688,8 +783,8 @@ export function Chapter4Proof({
             }
             subtitle={
               holdoutMetrics.start && holdoutMetrics.end
-                ? `Holdout window ${holdoutMetrics.start} → ${holdoutMetrics.end} (${holdoutMetrics.sessions ?? '—'} sessions).`
-                : 'Out-of-sample holdout comparison strip.'
+                ? `Isolated post-freeze single-pass causal replay (${holdoutMetrics.start} → ${holdoutMetrics.end}, ${holdoutMetrics.sessions ?? '—'} sessions — strictly excluded from Discovery CPCV, WFO, and Bootstrap).`
+                : 'Isolated post-freeze single-pass causal holdout comparison strip.'
             }
             actions={
               <LensLink
@@ -749,11 +844,10 @@ export function Chapter4Proof({
               />
             </div>
           </EditorialExhibit>
-
-          {/* Right 5 cols: Visual Block-Bootstrap 95% Sharpe CI ScaleBar */}
+        }
+        secondary={
           <EditorialExhibit
             id="er-exhibit-ch4_bootstrap_ci"
-            className="lg:col-span-5"
             title={
               <span className="inline-flex flex-wrap items-baseline gap-1.5">
                 <span>Block-Bootstrap 95% Sharpe Confidence Interval</span>
@@ -782,16 +876,32 @@ export function Chapter4Proof({
               />
             </div>
           </EditorialExhibit>
-        </div>
+        }
+      />
+
+      {/* Exhibit 2B (Additive v10.4): Block Bootstrap 8-Cell Summary Strip + Sharpe & Max-DD Histograms */}
+      <div className="space-y-4">
+        <EditorialExhibit
+          id="er-exhibit-ch4_bootstrap_distributions"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Stationary Block Bootstrap Distributions — Sharpe Ratio &amp; In-Period Maximum Drawdown</span>
+              <GlossaryTerm termKey="stationary_block_bootstrap" iconOnly />
+            </span>
+          }
+          subtitle={`B = ${bootstrapDist.nReplicates.toLocaleString()} Politis–Romano replicates (optimal block length L = ${bootstrapDist.optimalBlockLength}) · Percentile One-Sided 95% Upper Bound (P5/P95 = central 90%) on PERCENT drawdown scale alongside the Sharpe CI ScaleBar above.`}
+          footnote={bootstrapDist.methodNote ?? bootstrapDist.note}
+        >
+          <BootstrapDistributionsPanel dist={bootstrapDist} />
+        </EditorialExhibit>
       </div>
 
-      {/* Exhibit 3 & 4: Anchored DSR Decay Curve + Resampled Equity Fan (First 252 Bars) */}
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Left 5 cols: Anchored DSR Decay Curve */}
+      {/* Exhibit 3 & 4: Anchored DSR Decay Curve + Resampled Equity Fan (Exact mc_fan.json Horizon) */}
+      <EditorialAsymmetricSpread
+        ratio="42/58"
+        primary={
           <EditorialExhibit
             id="er-exhibit-ch4_dsr_decay"
-            className="lg:col-span-5"
             title={
               <span className="inline-flex flex-wrap items-baseline gap-1.5">
                 <span>Deflated Sharpe Ratio (DSR) decay across N = 1 to {maxTrials} search trials</span>
@@ -966,13 +1076,12 @@ export function Chapter4Proof({
               collateralLinks={narrative.exhibits.ch4_dsr_decay?.collateralLinks}
             />
           </EditorialExhibit>
-
-          {/* Right 7 cols: Resampled Equity Fan — First 252 Bars */}
+        }
+        secondary={
           <EditorialExhibit
             id="er-exhibit-ch4_equity_fan"
-            className="lg:col-span-7"
-            title="Resampled equity fan — first 252 bars"
-            subtitle="Pointwise p5–p95 and p25–p75 quantiles beside observed 2019 equity (not a zero-edge null)."
+            title={`Resampled equity fan — ${bundle.mcFan.length > 0 ? `${inPeriodMc.horizonBars.toLocaleString()} trading bars` : 'in-period window'}`}
+            subtitle={`Pointwise 5th–95th and 25th–75th percentiles beside observed discovery equity${inPeriodMc.startDate && inPeriodMc.endDate ? ` (${inPeriodMc.startDate} → ${inPeriodMc.endDate})` : ''} — not a zero-edge null test.`}
             actions={
               <>
                 <GlossaryTerm termKey="stationary_block_bootstrap" iconOnly />
@@ -992,14 +1101,16 @@ export function Chapter4Proof({
               <ExhibitNarrativeSetup text={narrative.exhibits.ch4_equity_fan?.setup} />
               {fanChartData.length === 0 ? (
                 <p className="py-10 text-center text-xs text-text-2">
-                  No 252-bar equity fan data attached to this run.
+                  No in-period resampled equity fan data attached to this run.
                 </p>
               ) : fanTable ? (
                 <div className="max-h-[265px] overflow-auto border-y border-hairline">
                   <table className="w-full border-collapse font-mono text-[11px] tabular-nums">
                     <thead className="sticky top-0 bg-bg border-b border-hairline-strong text-text-2">
                       <tr>
-                        <th className="py-1.5 pr-2 text-left font-normal">Bar (0–251)</th>
+                        <th className="py-1.5 pr-2 text-left font-normal">
+                          Bar (0–{fanMaxBar})
+                        </th>
                         <th className="py-1.5 px-2 text-right font-normal">p5</th>
                         <th className="py-1.5 px-2 text-right font-normal">p25</th>
                         <th className="py-1.5 px-2 text-right font-normal">p50</th>
@@ -1094,11 +1205,11 @@ export function Chapter4Proof({
                         <XAxis
                           dataKey="bar"
                           type="number"
-                          domain={[0, Math.max(251, fanChartData.length - 1)]}
-                          ticks={[0, 50, 100, 150, 200, 251]}
+                          domain={[0, fanMaxBar]}
+                          ticks={fanXTicks}
                           tick={{ fontSize: 10, fill: 'var(--text-2)' }}
                           label={{
-                            value: 'Trading bar (0–251)',
+                            value: `Trading bar (0–${fanMaxBar})`,
                             position: 'insideBottom',
                             offset: -16,
                             style: { fontSize: 10, fill: 'var(--text-2)' },
@@ -1174,10 +1285,16 @@ export function Chapter4Proof({
               )}
 
               <EditorialNote label="Scope caveat:" tone="warn">
-                n = {bundle.mcFan.length} trading bars (2019 only — first {bundle.mcFan.length} of{' '}
-                {p?.actual_trl_observations.toLocaleString() ?? '1,686'} bars). Bands are pointwise
-                quantiles from a resample of the strategy&apos;s own returns rather than a zero-edge
-                null distribution; no skill claim is made from this fan.
+                n = {inPeriodMc.horizonBars.toLocaleString()} trading bars
+                {bundle.mcFan.length > 0 && bundle.mcFan.length < inPeriodMc.horizonBars
+                  ? ` (${bundle.mcFan.length.toLocaleString()} checkpoints)`
+                  : ''}
+                {inPeriodMc.startDate && inPeriodMc.endDate
+                  ? ` (${inPeriodMc.startDate} → ${inPeriodMc.endDate} — first ${inPeriodMc.horizonBars.toLocaleString()} of ${(p?.actual_trl_observations ?? dailySeries.length).toLocaleString()} discovery bars)`
+                  : ''}
+                . Bands are pointwise quantiles from resampling the strategy&apos;s own discovery
+                returns rather than a zero-edge null distribution; see the Layer-2 Martingale Null
+                Benchmark below for formal null testing.
               </EditorialNote>
               <ExhibitNarrativeReading
                 reading={narrative.exhibits.ch4_equity_fan?.reading}
@@ -1186,7 +1303,51 @@ export function Chapter4Proof({
               />
             </div>
           </EditorialExhibit>
-        </div>
+        }
+      />
+
+      {/* Exhibit 4B (Additive v10.4): In-Period Multi-Path Shaded MC Fan + Terminal Return Histogram */}
+      <div className="space-y-4">
+        <EditorialExhibit
+          id="er-exhibit-ch4_mc_multipath"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                In-Period Multi-Path Shaded Monte Carlo Fan ({inPeriodMc.horizonBars.toLocaleString()}{' '}
+                Bars) &amp; Terminal Return Distribution
+              </span>
+              <GlossaryTerm termKey="stationary_block_bootstrap" iconOnly />
+            </span>
+          }
+          subtitle={`${inPeriodMc.nSamplePaths} deterministic Politis–Romano trajectories (L = ${inPeriodMc.avgBlockLength}) over P1–P99 / P5–P95 / P25–P75 engine bands, paired with historical terminal return histogram and observed percentile rank.`}
+          footnote={`Deterministic seed = ${inPeriodMc.seed}, ${inPeriodMc.nTerminalDraws.toLocaleString()} terminal draws over pure discovery returns (quarantined holdout excluded). Compare against the 3-Year Forward Regime-Markov Fan in Chapter 7.`}
+        >
+          <InPeriodMultiPathMcPanel result={inPeriodMc} />
+        </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 4C (Additive v10.4): Layer-2 Circular-Shift Timing Null Benchmark vs. 24-World Warped Stress */}
+      <div className="space-y-4">
+        <EditorialExhibit
+          id="er-exhibit-ch4_null_vs_stress"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>
+                {bundle.nullBenchmark?.benchmark_type === 'strategy_circular_shift_timing'
+                  ? 'Layer-2 Strategy Circular-Shift Timing Null Benchmark vs. 24-World Warped Stress'
+                  : 'Layer-2 Zero-Edge Null Benchmark vs. 24-World Warped Stress'}
+              </span>
+              <GlossaryTerm termKey="martingale_null_benchmark" iconOnly />
+            </span>
+          }
+          subtitle="Strategy-matched timing null test cleanly separated from 24-world deformed-bar execution stress — retired legacy sentinel defaults (p = 1.0) and generic coin-flip diagnostics are never shown as significance tests."
+        >
+          <NullBenchmarkVsStressPanel
+            nullBenchmark={bundle.nullBenchmark ?? null}
+            stressBranches={bundle.stressBranches ?? null}
+            observedSharpe={p?.sharpe_mean ?? scorecard.sharpe}
+          />
+        </EditorialExhibit>
       </div>
 
       {/* Exhibit 5: 3D/2D Parameter Stability Surface */}
@@ -1727,6 +1888,84 @@ export function Chapter4Proof({
         </EditorialExhibit>
       </div>
 
+      {/* Exhibit 6B (Additive v10.4): Multi-Path CPCV Equity Curve Fan + IS vs OOS Fold Bars + Per-Regime Path Stability */}
+      <div className="space-y-4">
+        <EditorialExhibit
+          id="er-exhibit-ch4_cpcv_multipath"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Multi-Path Combinatorial Purged Cross-Validation (CPCV) Equity Fan &amp; Stability Suite</span>
+              <GlossaryTerm termKey="cpcv" iconOnly />
+              <GlossaryTerm termKey="path_consistency" iconOnly />
+            </span>
+          }
+          subtitle={`Compares 15 split trajectories and ${fullCpcvPaths} stitched combinatorial paths over 4-state regime bands alongside the split Sharpe histogram above.`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="CPCV trajectory view">
+              <ToggleTextButton
+                active={cpcvFanMode === 'splits'}
+                onClick={() => setCpcvFanMode('splits')}
+              >
+                15 Split Trajectories
+              </ToggleTextButton>
+              <ToggleTextButton
+                active={cpcvFanMode === 'stitched'}
+                onClick={() => setCpcvFanMode('stitched')}
+              >
+                {fullCpcvPaths} Stitched Combinatorial Paths
+              </ToggleTextButton>
+            </div>
+          }
+        >
+          <CpcvMultiPathSuitePanel
+            bundle={bundle}
+            mode={cpcvFanMode}
+            fullCpcvPaths={fullCpcvPaths}
+            perRegimeWinRates={perRegimeWinRates}
+          />
+        </EditorialExhibit>
+      </div>
+
+      {/* Exhibit 6C (Additive v10.4): Walk-Forward Validation Pair — Frozen Sequential OOS + Rolling IS→OOS WFO */}
+      <div className="space-y-4">
+        <EditorialExhibit
+          id="er-exhibit-ch4_walk_forward_frozen"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Frozen-Parameter Sequential Out-of-Sample Windows (6 Chronological Discovery Windows)</span>
+              <GlossaryTerm termKey="out_of_sample" iconOnly />
+            </span>
+          }
+          subtitle="Parameters stay frozen across 6 non-overlapping discovery windows with stitched regime-colored equity, Buy & Hold benchmark, and regime ribbon — strictly distinct from Rolling IS → OOS Parameter-Reoptimizing WFO below."
+          footnote={seqWindowOos.parameterBasisNote}
+        >
+          <SequentialWindowOosPanel
+            result={seqWindowOos}
+            ticker={bundle.summary.ticker}
+          />
+        </EditorialExhibit>
+
+        <EditorialExhibit
+          id="er-exhibit-ch4_walk_forward_opt"
+          title={
+            <span className="inline-flex flex-wrap items-baseline gap-1.5">
+              <span>Rolling &amp; Anchored In-Sample → Out-of-Sample Walk-Forward Optimization (Parameter-Reoptimizing)</span>
+              <GlossaryTerm termKey="walk_forward_optimization" iconOnly />
+              <GlossaryTerm termKey="walk_forward_efficiency" iconOnly />
+              <GlossaryTerm termKey="parameter_drift" iconOnly />
+            </span>
+          }
+          subtitle="Chronological rolling and anchored in-sample parameter search with purge gap, out-of-sample stitching against frozen defaults and benchmark, guarded Walk-Forward Efficiency (WFE), Parameter Drift, and additional search-trial disclosure."
+        >
+          <RollingWalkForwardOptPanel
+            wfo={bundle.walkForwardOpt ?? null}
+            frozenResult={seqWindowOos}
+            ticker={bundle.summary.ticker}
+            strategyKey={`${bundle.summary.strategy_id}:${bundle.summary.job_id}`}
+          />
+        </EditorialExhibit>
+      </div>
+
       {/* Exhibit 7: 10-Metric Return Distribution, Tails & Excursion Ribbon */}
       <div className="space-y-4">
         <ExhibitNarrativeSetup text={narrative.exhibits.ch4_tail_ribbon?.setup} />
@@ -1979,11 +2218,9 @@ export function Chapter4Proof({
       </div>
 
       {/* Exhibit 9: Normal Q-Q Plot + Daily Return Tail Risk vs. Bell Curve Histogram */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-        {/* Left 6 cols: Normal Q-Q Plot */}
+      <EditorialBand cols={2} gap="wide">
         <EditorialExhibit
           id="er-exhibit-ch4_normal_qq"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>Normal Quantile-Quantile (Q-Q) Plot</span>
@@ -2023,7 +2260,6 @@ export function Chapter4Proof({
         {/* Right 6 cols: Daily Return Tail Risk vs. Bell Curve Histogram */}
         <EditorialExhibit
           id="er-exhibit-ch4_tail_histogram"
-          className="lg:col-span-6"
           title={
             <span className="inline-flex flex-wrap items-baseline gap-1.5">
               <span>Daily Return Tail Risk vs. Gaussian Bell Curve</span>
@@ -2116,7 +2352,7 @@ export function Chapter4Proof({
             />
           </div>
         </EditorialExhibit>
-      </div>
+      </EditorialBand>
 
       <ChapterSynthesisCard
         synthesis={narrative.chapter_synthesis}
@@ -2128,7 +2364,11 @@ export function Chapter4Proof({
       <AppendixDrawer
         title="Technical Appendix · Statistical Proofs, Multiple-Testing Audit & Raw 5×5 Grid"
         summary="implied_V / κ DSR derivation, MCS/PBO/SPA/MC-Null audit table, and raw sensitivity matrix"
-        countLabel={p ? `PBO ${(p.pbo * 100).toFixed(0)}% · V=${dsrCurve?.impliedV.toFixed(2) ?? '—'}` : undefined}
+        countLabel={
+          p
+            ? `PBO ${resolvedPbo != null ? `${(resolvedPbo * 100).toFixed(0)}%` : '—'} · V=${dsrCurve?.impliedV.toFixed(2) ?? '—'}`
+            : undefined
+        }
         evidenceMode={isEvidence}
       >
         <div className="space-y-8">
@@ -2176,15 +2416,19 @@ export function Chapter4Proof({
                     <td className="py-2.5 pr-3 align-top">
                       <div className="font-medium text-text">PBO (Backtest Overfitting)</div>
                       <div className="text-[11px] text-text-2 mt-0.5 leading-snug">
-                        Discovery gate ≤ 30% across CPCV splits (equivalent to{' '}
-                        {Math.round(p.pbo * 20)} of 20 splits; observed across {p.cpcv_n_paths}{' '}
-                        combinatorial paths).
+                        {resolvedPbo != null
+                          ? `Discovery gate ≤ 30% across CPCV splits (equivalent to ${Math.round(resolvedPbo * 20)} of 20 splits; observed across ${p.cpcv_n_paths} combinatorial paths).`
+                          : 'Insufficient paired folds to estimate Probability of Backtest Overfitting.'}
                       </div>
                     </td>
                     <td className="py-2.5 pl-3 text-right align-top font-mono tabular-nums">
-                      <StatusWord tone={p.pbo <= 0.3 ? 'good' : 'bad'}>
-                        {fmtPct(p.pbo * 100, 0, false)}
-                      </StatusWord>
+                      {resolvedPbo != null ? (
+                        <StatusWord tone={resolvedPbo <= 0.3 ? 'good' : 'bad'}>
+                          {fmtPct(resolvedPbo * 100, 0, false)}
+                        </StatusWord>
+                      ) : (
+                        <StatusWord tone="muted">Insufficient paired folds</StatusWord>
+                      )}
                     </td>
                   </tr>
 
@@ -2791,6 +3035,2867 @@ function TailCell({
         {value}
       </div>
       <div className="font-mono text-[10.5px] text-text-2 truncate">{sub}</div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Additive v10.4 Validation Sub-Components (Warm Paper Hairline Grammar)
+// ---------------------------------------------------------------------------
+
+function BootstrapHistogramSvg({
+  bins,
+  observed,
+  boundValue,
+  boundLabel,
+  xUnit,
+  xAxisLabel,
+  ariaLabel,
+  tailTone = 'alert',
+}: {
+  bins: readonly BootstrapHistogramBin[];
+  observed: number | null;
+  boundValue: number | null;
+  boundLabel: string;
+  xUnit: string;
+  xAxisLabel: string;
+  ariaLabel: string;
+  tailTone?: 'alert' | 'warn';
+}) {
+  if (bins.length === 0) {
+    return (
+      <p className="py-8 text-center text-xs text-text-2">
+        Insufficient bootstrap draws to render empirical histogram.
+      </p>
+    );
+  }
+  const w = 480;
+  const h = 195;
+  const pL = 38;
+  const pR = 16;
+  const pT = 22;
+  const pB = 34;
+  const iW = w - pL - pR;
+  const iH = h - pT - pB;
+
+  const minX = bins[0].binStart;
+  const maxX = bins[bins.length - 1].binEnd;
+  const spanX = Math.max(1e-6, maxX - minX);
+  const maxFrac = Math.max(1e-6, ...bins.map((b) => b.fraction));
+
+  const toX = (v: number) => pL + ((v - minX) / spanX) * iW;
+  const toY = (frac: number) => pT + (1 - frac / maxFrac) * iH;
+  const clampX = (x: number) => Math.max(pL, Math.min(w - pR, x));
+
+  const tailColor = tailTone === 'alert' ? 'var(--alert)' : 'var(--warn)';
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-full h-auto block select-none"
+      role="img"
+      aria-label={ariaLabel}
+    >
+      {/* Baseline & horizontal guides */}
+      {[0.25, 0.5, 0.75, 1].map((t) => {
+        const y = pT + (1 - t) * iH;
+        return (
+          <line
+            key={t}
+            x1={pL}
+            x2={w - pR}
+            y1={y}
+            y2={y}
+            stroke="var(--hairline)"
+            strokeDasharray="2 3"
+          />
+        );
+      })}
+      <line x1={pL} x2={w - pR} y1={pT + iH} y2={pT + iH} stroke="var(--hairline-strong)" />
+
+      {/* 24 histogram bars */}
+      {bins.map((b, i) => {
+        const x0 = toX(b.binStart);
+        const x1 = toX(b.binEnd);
+        const barW = Math.max(1.5, x1 - x0 - 1.2);
+        const y = toY(b.fraction);
+        const barH = Math.max(0, pT + iH - y);
+        return (
+          <rect
+            key={i}
+            x={x0 + 0.6}
+            y={y}
+            width={barW}
+            height={barH}
+            fill={b.highlightTail ? tailColor : SERIES_PALETTE.strategy}
+            fillOpacity={b.highlightTail ? 0.68 : 0.42}
+            stroke={b.highlightTail ? tailColor : SERIES_PALETTE.strategy}
+            strokeOpacity={0.7}
+            strokeWidth={0.6}
+          >
+            <title>
+              [{b.binStart.toFixed(2)}
+              {xUnit}, {b.binEnd.toFixed(2)}
+              {xUnit}]: {b.count} draws ({(b.fraction * 100).toFixed(1)}%)
+            </title>
+          </rect>
+        );
+      })}
+
+      {/* Bound reference vertical dashed line */}
+      {boundValue != null && Number.isFinite(boundValue) && boundValue >= minX && boundValue <= maxX && (
+        <g>
+          <line
+            x1={clampX(toX(boundValue))}
+            x2={clampX(toX(boundValue))}
+            y1={pT - 4}
+            y2={pT + iH}
+            stroke="var(--alert)"
+            strokeDasharray="3 3"
+            strokeWidth={1.3}
+          />
+          <text
+            x={clampX(toX(boundValue))}
+            y={pT - 7}
+            textAnchor={toX(boundValue) > pL + iW * 0.72 ? 'end' : 'middle'}
+            fontSize="10"
+            fontFamily="var(--f-mono)"
+            fill="var(--alert)"
+          >
+            {boundLabel}
+          </text>
+        </g>
+      )}
+
+      {/* Observed vertical solid marker */}
+      {observed != null && Number.isFinite(observed) && observed >= minX && observed <= maxX && (
+        <g>
+          <line
+            x1={clampX(toX(observed))}
+            x2={clampX(toX(observed))}
+            y1={pT}
+            y2={pT + iH}
+            stroke="var(--text)"
+            strokeWidth={1.8}
+          />
+          <text
+            x={clampX(toX(observed)) + (toX(observed) > pL + iW * 0.75 ? -5 : 5)}
+            y={pT + 11}
+            textAnchor={toX(observed) > pL + iW * 0.75 ? 'end' : 'start'}
+            fontSize="10"
+            fontFamily="var(--f-mono)"
+            fill="var(--text)"
+          >
+            Obs {observed.toFixed(2)}
+            {xUnit}
+          </text>
+        </g>
+      )}
+
+      {/* Axis ticks */}
+      <text
+        x={pL}
+        y={h - 17}
+        textAnchor="start"
+        fontSize="10"
+        fontFamily="var(--f-mono)"
+        fill="var(--text-3)"
+      >
+        {minX.toFixed(2)}
+        {xUnit}
+      </text>
+      <text
+        x={pL + iW / 2}
+        y={h - 4}
+        textAnchor="middle"
+        fontSize="10.5"
+        fontFamily="var(--f-mono)"
+        fill="var(--text-2)"
+      >
+        {xAxisLabel}
+      </text>
+      <text
+        x={w - pR}
+        y={h - 17}
+        textAnchor="end"
+        fontSize="10"
+        fontFamily="var(--f-mono)"
+        fill="var(--text-3)"
+      >
+        {maxX.toFixed(2)}
+        {xUnit}
+      </text>
+      <text
+        x={pL - 5}
+        y={pT + 5}
+        textAnchor="end"
+        fontSize="9.5"
+        fontFamily="var(--f-mono)"
+        fill="var(--text-3)"
+      >
+        {(maxFrac * 100).toFixed(0)}%
+      </text>
+      <text
+        x={pL - 5}
+        y={pT + iH}
+        textAnchor="end"
+        fontSize="9.5"
+        fontFamily="var(--f-mono)"
+        fill="var(--text-3)"
+      >
+        0%
+      </text>
+    </svg>
+  );
+}
+
+function BootstrapDistributionsPanel({ dist }: { dist: BootstrapDistributionsResult }) {
+  return (
+    <div className="space-y-5" data-testid="ch4-bootstrap-distributions">
+      {/* 8-Cell Politis-Romano Stationary Bootstrap Summary Strip */}
+      <EditorialBand cols={4} hairlineGrid className="font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Observed Sharpe</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {fmtNum(dist.observedSharpe, 3)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Aligned discovery daily</div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Bootstrap Mean</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {fmtNum(dist.bootstrapMean, 3)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Std {fmtNum(dist.bootstrapStd, 3)}</div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Bias (Obs − Mean)</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {dist.bias != null ? `${dist.bias >= 0 ? '+' : ''}${dist.bias.toFixed(3)}` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Small-sample shift</div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Sharpe CI (Fixed-Std)</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {dist.ciLower != null && dist.ciUpper != null
+              ? `[${dist.ciLower.toFixed(2)}, ${dist.ciUpper.toFixed(2)}]`
+              : '—'}
+          </div>
+          <div className="text-[9.5px]">
+            <StatusWord tone={dist.ciExcludesZero ? 'good' : 'bad'}>
+              {dist.ciExcludesZero ? 'Excludes 0.00' : 'Crosses 0.00'}
+            </StatusWord>
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Optimal Block Length</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            L = {dist.optimalBlockLength} bars
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            n^(1/3), n = {dist.nObs.toLocaleString()}
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Replicates (B)</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {dist.nReplicates.toLocaleString()}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {dist.source === 'engine' ? 'Engine hydrated' : 'Stationary block draws'}
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">P(Sharpe* ≤ 0)</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              dist.probSharpeLeZero != null && dist.probSharpeLeZero <= 0.05
+                ? 'text-mint'
+                : 'text-alert'
+            }`}
+          >
+            {dist.probSharpeLeZero != null ? `${(dist.probSharpeLeZero * 100).toFixed(1)}%` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {dist.pValueOneSidedGt != null
+              ? `HAC 1-sided p = ${dist.pValueOneSidedGt.toFixed(4)}`
+              : 'Non-positive replicate share'}
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Max DD 95% Upper Bound</div>
+          <div className="mt-0.5 text-sm font-medium text-alert">
+            {dist.maxDdCiUpper95Pct != null ? `-${dist.maxDdCiUpper95Pct.toFixed(2)}%` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            Percentile 1-sided 95% (P5/P95 = central 90%) · Obs{' '}
+            {dist.observedMaxDdPct != null ? `-${dist.observedMaxDdPct.toFixed(2)}%` : '—'}
+          </div>
+        </div>
+      </EditorialBand>
+
+      {/* Paired 24-Bin Sharpe & Max Drawdown Empirical Histograms */}
+      <EditorialBand cols={2} gap="wide">
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2 font-mono text-[10.5px] text-text-2">
+            <span className="uppercase tracking-[0.04em] text-text">
+              Bootstrapped Sharpe Ratio Distribution (24 Bins)
+            </span>
+            <span className="tabular-nums text-alert">
+              Tail ≤ 0:{' '}
+              {dist.probSharpeLeZero != null ? `${(dist.probSharpeLeZero * 100).toFixed(1)}%` : '—'}
+            </span>
+          </div>
+          <BootstrapHistogramSvg
+            bins={dist.sharpeHistogram}
+            observed={dist.observedSharpe}
+            boundValue={0}
+            boundLabel="0.00"
+            xUnit=""
+            xAxisLabel="Bootstrapped Annualized Sharpe Ratio"
+            ariaLabel="24-bin empirical histogram of bootstrapped Sharpe Ratio with non-positive tail highlighted"
+            tailTone="alert"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2 font-mono text-[10.5px] text-text-2">
+            <span className="uppercase tracking-[0.04em] text-text">
+              In-Period Max Drawdown Distribution (24 Bins, Percent Scale)
+            </span>
+            <span className="tabular-nums text-alert">
+              One-Sided 95% Bound:{' '}
+              {dist.maxDdCiUpper95Pct != null ? `-${dist.maxDdCiUpper95Pct.toFixed(2)}%` : '—'}
+            </span>
+          </div>
+          <BootstrapHistogramSvg
+            bins={dist.maxDdHistogram}
+            observed={dist.observedMaxDdPct}
+            boundValue={dist.maxDdCiUpper95Pct}
+            boundLabel={`P95 (${dist.maxDdCiUpper95Pct != null ? dist.maxDdCiUpper95Pct.toFixed(2) : '—'}%)`}
+            xUnit="%"
+            xAxisLabel="In-Period Bootstrapped Maximum Drawdown (%)"
+            ariaLabel="24-bin empirical histogram of in-period bootstrapped maximum drawdown in percent with percentile one-sided 95% upper bound"
+            tailTone="alert"
+          />
+        </div>
+      </EditorialBand>
+    </div>
+  );
+}
+
+function InPeriodMultiPathMcPanel({ result }: { result: InPeriodMcSamplePathsResult }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const { tooltip, showTooltip, hideTooltip } = useFloatingTooltip();
+
+  if (result.points.length < 2) {
+    return (
+      <p className="py-8 text-center text-xs text-text-2">
+        No in-period Monte Carlo fan points available for multi-path rendering.
+      </p>
+    );
+  }
+
+  const pts = result.points;
+  const lastIdx = pts.length - 1;
+  const w = 640;
+  const h = 250;
+  const pL = 52;
+  const pR = 16;
+  const pT = 18;
+  const pB = 30;
+  const iW = w - pL - pR;
+  const iH = h - pT - pB;
+
+  let yMin = Number.POSITIVE_INFINITY;
+  let yMax = Number.NEGATIVE_INFINITY;
+  for (const pt of pts) {
+    yMin = Math.min(yMin, pt.p1, pt.observed);
+    yMax = Math.max(yMax, pt.p99, pt.observed);
+  }
+  for (const path of result.samplePaths) {
+    for (const v of path) {
+      if (v < yMin) yMin = v;
+      if (v > yMax) yMax = v;
+    }
+  }
+  const pad = Math.max(0.004, (yMax - yMin) * 0.06);
+  yMin -= pad;
+  yMax += pad;
+  const spanY = Math.max(1e-6, yMax - yMin);
+
+  const toX = (idx: number) => pL + (idx / Math.max(1, lastIdx)) * iW;
+  const toY = (v: number) => pT + (1 - (v - yMin) / spanY) * iH;
+
+  // Build SVG band path from downsampled indices for compact crisp SVG
+  const idxs = result.sampleIndices;
+  const bandPath = (loKey: 'p1' | 'p5' | 'p25', hiKey: 'p99' | 'p95' | 'p75') => {
+    const top = idxs
+      .map((idx, k) => `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pts[idx][hiKey]).toFixed(1)}`)
+      .join(' ');
+    const bot = [...idxs]
+      .reverse()
+      .map((idx) => `L${toX(idx).toFixed(1)},${toY(pts[idx][loKey]).toFixed(1)}`)
+      .join(' ');
+    return `${top} ${bot} Z`;
+  };
+  const linePath = (key: 'p50' | 'observed') =>
+    idxs
+      .map((idx, k) => `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pts[idx][key]).toFixed(1)}`)
+      .join(' ');
+
+  // Terminal histogram SVG helper
+  const hist = result.terminalHistogram;
+  const histW = 340;
+  const histH = 250;
+  const hpL = 36;
+  const hpR = 14;
+  const hpT = 22;
+  const hpB = 34;
+  const hiW = histW - hpL - hpR;
+  const hiH = histH - hpT - hpB;
+  const hMin = hist.length > 0 ? hist[0].binStart : -5;
+  const hMax = hist.length > 0 ? hist[hist.length - 1].binEnd : 10;
+  const hSpan = Math.max(1e-6, hMax - hMin);
+  const hMaxFrac = Math.max(1e-6, ...hist.map((b) => b.fraction));
+  const hToX = (v: number) => hpL + ((v - hMin) / hSpan) * hiW;
+  const hToY = (f: number) => hpT + (1 - f / hMaxFrac) * hiH;
+  const hClampX = (x: number) => Math.max(hpL, Math.min(histW - hpR, x));
+
+  const handleFanMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * w;
+    const frac = Math.max(0, Math.min(1, (svgX - pL) / iW));
+    const idx = Math.round(frac * lastIdx);
+    const pt = pts[idx];
+    if (!pt) return;
+    setHoverIdx(idx);
+    showTooltip(e, {
+      title: `Bar #${pt.bar}${pt.date ? ` · ${pt.date}` : ''}`,
+      subtitle: pt.isOutsideP5P95
+        ? 'Outside expected range (beyond 5th–95th band)'
+        : 'Inside 5th–95th resampled range',
+      rows: [
+        {
+          label: 'Observed Return',
+          value: fmtPct((pt.observed - 1) * 100, 2),
+          tone: pt.isOutsideP5P95 ? 'warn' : pt.observed >= 1 ? 'good' : 'bad',
+        },
+        { label: 'Median (50th)', value: fmtPct((pt.p50 - 1) * 100, 2) },
+        {
+          label: 'Inner Band (25th–75th)',
+          value: `${fmtPct((pt.p25 - 1) * 100, 1)} to ${fmtPct((pt.p75 - 1) * 100, 1)}`,
+        },
+        {
+          label: 'Outer Band (5th–95th)',
+          value: `${fmtPct((pt.p5 - 1) * 100, 1)} to ${fmtPct((pt.p95 - 1) * 100, 1)}`,
+        },
+      ],
+      context: pt.isOutsideP5P95
+        ? 'Outside expected range — observed trajectory sits beyond the 5th–95th percentile resampled corridor.'
+        : 'Observed equity tracks inside the expected stationary block-bootstrap dispersion corridor.',
+    });
+  };
+
+  return (
+    <div className="space-y-4" data-testid="ch4-mc-multipath">
+      {/* Top 4-KPI readout strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Observed Terminal Return</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              (result.observedTerminalReturnPct ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+            }`}
+          >
+            {fmtPct(result.observedTerminalReturnPct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            Bar {pts[0].bar} → {pts[lastIdx].bar} ({result.horizonBars} bars)
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Resampled Median (50th)</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {fmtPct(result.medianTerminalReturnPct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            5th–95th: {fmtPct(result.p5TerminalReturnPct, 1)} to{' '}
+            {fmtPct(result.p95TerminalReturnPct, 1)}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Observed Percentile Rank</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {result.observedPercentileRank != null
+              ? `${result.observedPercentileRank.toFixed(1)}th pct`
+              : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            vs. {result.nTerminalDraws.toLocaleString()} simulated paths
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Range Status</div>
+          <div className="mt-0.5">
+            <StatusWord tone={result.outsideExpectedRange ? 'warn' : 'good'}>
+              {result.outsideExpectedRange ? 'Outside expected range' : 'Inside 5th–95th range'}
+            </StatusWord>
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {result.pctBarsOutsideP5P95.toFixed(1)}% of bars outside 5th–95th
+          </div>
+        </div>
+      </div>
+
+      {/* Multi-Path Shaded Fan + Terminal Histogram side-by-side */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-8 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-text-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span>{result.nSamplePaths} Politis–Romano trajectories</span>
+              <span>Bands: 1st–99th · 5th–95th · 25th–75th</span>
+              <span className="font-medium text-text">Bold: Observed</span>
+            </div>
+            {result.outsideExpectedRange && (
+              <StatusWord tone="warn">Outside expected range</StatusWord>
+            )}
+          </div>
+
+          <svg
+            viewBox={`0 0 ${w} ${h}`}
+            className="w-full h-auto block select-none"
+            role="img"
+            aria-label={`In-period multi-path shaded Monte Carlo fan across ${result.horizonBars} trading bars with ${result.nSamplePaths} sample trajectories`}
+            onMouseMove={handleFanMouseMove}
+            onMouseLeave={() => {
+              setHoverIdx(null);
+              hideTooltip();
+            }}
+          >
+            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+              const v = yMin + t * spanY;
+              const y = toY(v);
+              return (
+                <g key={t}>
+                  <line
+                    x1={pL}
+                    x2={w - pR}
+                    y1={y}
+                    y2={y}
+                    stroke="var(--hairline)"
+                    strokeDasharray="2 3"
+                  />
+                  <text
+                    x={pL - 6}
+                    y={y + 3}
+                    textAnchor="end"
+                    fontSize="9.5"
+                    fontFamily="var(--f-mono)"
+                    fill="var(--text-3)"
+                  >
+                    {`${(v - 1) * 100 >= 0 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Start 0% baseline */}
+            <line
+              x1={pL}
+              x2={w - pR}
+              y1={toY(1.0)}
+              y2={toY(1.0)}
+              stroke="var(--hairline-strong)"
+              strokeDasharray="3 3"
+            />
+
+            {/* Shaded P1-P99, P5-P95, P25-P75 bands */}
+            <path d={bandPath('p1', 'p99')} fill={SERIES_PALETTE.strategy} fillOpacity={0.07} />
+            <path d={bandPath('p5', 'p95')} fill={SERIES_PALETTE.strategy} fillOpacity={0.13} />
+            <path d={bandPath('p25', 'p75')} fill={SERIES_PALETTE.strategy} fillOpacity={0.22} />
+
+            {/* ~80 individual Politis–Romano trajectories */}
+            {result.samplePaths.map((traj, pi) => {
+              const d = traj
+                .map((v, k) => `${k === 0 ? 'M' : 'L'}${toX(idxs[k]).toFixed(1)},${toY(v).toFixed(1)}`)
+                .join(' ');
+              return (
+                <path
+                  key={pi}
+                  d={d}
+                  fill="none"
+                  stroke={SERIES_PALETTE.strategy}
+                  strokeOpacity={0.12}
+                  strokeWidth={0.7}
+                />
+              );
+            })}
+
+            {/* Dashed P50 median */}
+            <path
+              d={linePath('p50')}
+              fill="none"
+              stroke="var(--text-2)"
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+            />
+
+            {/* Bold Observed trajectory */}
+            <path
+              d={linePath('observed')}
+              fill="none"
+              stroke={result.outsideExpectedRange ? 'var(--warn)' : 'var(--text)'}
+              strokeWidth={2.4}
+            />
+
+            {/* Endpoint marker */}
+            <circle
+              cx={toX(lastIdx)}
+              cy={toY(pts[lastIdx].observed)}
+              r={3.8}
+              fill={result.outsideExpectedRange ? 'var(--warn)' : 'var(--text)'}
+              stroke="var(--surface)"
+              strokeWidth={1.5}
+            />
+
+            {/* Hover crosshair */}
+            {hoverIdx != null && pts[hoverIdx] && (
+              <g>
+                <line
+                  x1={toX(hoverIdx)}
+                  x2={toX(hoverIdx)}
+                  y1={pT}
+                  y2={pT + iH}
+                  stroke="var(--text-2)"
+                  strokeDasharray="2 2"
+                />
+                <circle
+                  cx={toX(hoverIdx)}
+                  cy={toY(pts[hoverIdx].observed)}
+                  r={4.2}
+                  fill={pts[hoverIdx].isOutsideP5P95 ? 'var(--warn)' : SERIES_PALETTE.strategy}
+                  stroke="var(--surface)"
+                  strokeWidth={1.5}
+                />
+              </g>
+            )}
+
+            {/* X-axis ticks */}
+            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+              const idx = Math.round(t * lastIdx);
+              return (
+                <text
+                  key={t}
+                  x={toX(idx)}
+                  y={h - 9}
+                  textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'}
+                  fontSize="9.5"
+                  fontFamily="var(--f-mono)"
+                  fill="var(--text-3)"
+                >
+                  {pts[idx]?.date ? pts[idx].date!.slice(0, 7) : `Bar ${idx}`}
+                </text>
+              );
+            })}
+          </svg>
+          <EditorialHoverTooltip tooltip={tooltip} />
+        </div>
+
+        {/* Historical Terminal Return Histogram */}
+        <div className="xl:col-span-4 space-y-2">
+          <div className="flex items-baseline justify-between gap-2 font-mono text-[10px] text-text-2">
+            <span className="uppercase tracking-[0.04em] text-text">
+              Terminal Return Histogram ({result.horizonBars}b)
+            </span>
+            <span className="tabular-nums">
+              {result.observedPercentileRank != null
+                ? `${result.observedPercentileRank.toFixed(1)}th pct`
+                : '—'}
+            </span>
+          </div>
+          {hist.length === 0 ? (
+            <p className="py-10 text-center text-xs text-text-2">
+              Terminal histogram unavailable.
+            </p>
+          ) : (
+            <svg
+              viewBox={`0 0 ${histW} ${histH}`}
+              className="w-full h-auto block select-none"
+              role="img"
+              aria-label={`Historical terminal return histogram across ${result.nTerminalDraws} draws with observed percentile rank ${result.observedPercentileRank?.toFixed(1) ?? 'unavailable'}`}
+            >
+              <line
+                x1={hpL}
+                x2={histW - hpR}
+                y1={hpT + hiH}
+                y2={hpT + hiH}
+                stroke="var(--hairline-strong)"
+              />
+              {hist.map((b, i) => {
+                const x0 = hToX(b.binStart);
+                const x1 = hToX(b.binEnd);
+                const bw = Math.max(1.5, x1 - x0 - 1);
+                const y = hToY(b.fraction);
+                const bh = Math.max(0, hpT + hiH - y);
+                const isNeg = b.binEnd <= 0;
+                return (
+                  <rect
+                    key={i}
+                    x={x0 + 0.5}
+                    y={y}
+                    width={bw}
+                    height={bh}
+                    fill={isNeg ? 'var(--alert)' : SERIES_PALETTE.strategy}
+                    fillOpacity={isNeg ? 0.55 : 0.42}
+                  >
+                    <title>
+                      [{b.binStart.toFixed(1)}%, {b.binEnd.toFixed(1)}%]: {b.count} paths (
+                      {(b.fraction * 100).toFixed(1)}%)
+                    </title>
+                  </rect>
+                );
+              })}
+
+              {/* Median vertical dashed line */}
+              {result.medianTerminalReturnPct != null && (
+                <line
+                  x1={hClampX(hToX(result.medianTerminalReturnPct))}
+                  x2={hClampX(hToX(result.medianTerminalReturnPct))}
+                  y1={hpT}
+                  y2={hpT + hiH}
+                  stroke="var(--text-2)"
+                  strokeDasharray="3 2"
+                  strokeWidth={1.3}
+                />
+              )}
+
+              {/* Observed vertical solid line */}
+              {result.observedTerminalReturnPct != null && (
+                <g>
+                  <line
+                    x1={hClampX(hToX(result.observedTerminalReturnPct))}
+                    x2={hClampX(hToX(result.observedTerminalReturnPct))}
+                    y1={hpT - 4}
+                    y2={hpT + hiH}
+                    stroke={result.outsideExpectedRange ? 'var(--warn)' : 'var(--text)'}
+                    strokeWidth={2}
+                  />
+                  <text
+                    x={hClampX(hToX(result.observedTerminalReturnPct))}
+                    y={hpT - 7}
+                    textAnchor={
+                      hToX(result.observedTerminalReturnPct) > hpL + hiW * 0.65 ? 'end' : 'middle'
+                    }
+                    fontSize="10"
+                    fontFamily="var(--f-mono)"
+                    fill={result.outsideExpectedRange ? 'var(--warn)' : 'var(--text)'}
+                  >
+                    Obs {fmtPct(result.observedTerminalReturnPct, 1)}
+                  </text>
+                </g>
+              )}
+
+              <text
+                x={hpL}
+                y={histH - 16}
+                textAnchor="start"
+                fontSize="9.5"
+                fontFamily="var(--f-mono)"
+                fill="var(--text-3)"
+              >
+                {hMin.toFixed(1)}%
+              </text>
+              <text
+                x={hpL + hiW / 2}
+                y={histH - 4}
+                textAnchor="middle"
+                fontSize="10"
+                fontFamily="var(--f-mono)"
+                fill="var(--text-2)"
+              >
+                Terminal Return (%)
+              </text>
+              <text
+                x={histW - hpR}
+                y={histH - 16}
+                textAnchor="end"
+                fontSize="9.5"
+                fontFamily="var(--f-mono)"
+                fill="var(--text-3)"
+              >
+                +{hMax.toFixed(1)}%
+              </text>
+            </svg>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NullBenchmarkVsStressPanel({
+  nullBenchmark,
+  stressBranches,
+  observedSharpe,
+}: {
+  nullBenchmark: NullBenchmarkSnapshot | null;
+  stressBranches: StressBranchesSnapshot | null;
+  observedSharpe: number | null;
+}) {
+  const isNonInferential = Boolean(
+    nullBenchmark &&
+      (nullBenchmark.inferential === false ||
+        nullBenchmark.non_inferential === true ||
+        nullBenchmark.p_value == null ||
+        !Number.isFinite(nullBenchmark.p_value)),
+  );
+  const effectiveObsSharpe =
+    nullBenchmark?.observed_sharpe != null && Number.isFinite(nullBenchmark.observed_sharpe)
+      ? nullBenchmark.observed_sharpe
+      : observedSharpe;
+
+  const nullHistBins = useMemo<BootstrapHistogramBin[]>(() => {
+    if (!nullBenchmark) return [];
+    const obs =
+      nullBenchmark.observed_sharpe != null && Number.isFinite(nullBenchmark.observed_sharpe)
+        ? nullBenchmark.observed_sharpe
+        : null;
+    if (nullBenchmark.null_sharpe_histogram && nullBenchmark.null_sharpe_histogram.length > 0) {
+      return nullBenchmark.null_sharpe_histogram.map((b) => ({
+        binStart: b.bin_start,
+        binEnd: b.bin_end,
+        mid: (b.bin_start + b.bin_end) / 2,
+        count: b.count,
+        fraction: b.fraction,
+        highlightTail: obs != null && b.bin_start >= obs - 1e-9,
+      }));
+    }
+    if (nullBenchmark.null_sharpes && nullBenchmark.null_sharpes.length >= 4) {
+      const vals = nullBenchmark.null_sharpes.filter((v) => Number.isFinite(v));
+      if (vals.length < 4) return [];
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals, obs ?? vals[0]);
+      const span = Math.max(0.1, maxV - minV);
+      const k = 20;
+      const w = span / k;
+      const counts = new Array<number>(k).fill(0);
+      for (const v of vals) {
+        const idx = Math.max(0, Math.min(k - 1, Math.floor((v - minV) / w)));
+        counts[idx] += 1;
+      }
+      return counts.map((count, i) => ({
+        binStart: minV + i * w,
+        binEnd: minV + (i + 1) * w,
+        mid: minV + (i + 0.5) * w,
+        count,
+        fraction: count / vals.length,
+        highlightTail: obs != null && minV + i * w >= obs - 1e-9,
+      }));
+    }
+    return [];
+  }, [nullBenchmark]);
+
+  const variantRows = useMemo(() => {
+    if (!nullBenchmark?.variants) return [];
+    return Array.isArray(nullBenchmark.variants)
+      ? nullBenchmark.variants
+      : Object.values(nullBenchmark.variants);
+  }, [nullBenchmark]);
+
+  const branches = useMemo(
+    () => stressBranches?.branch_summaries ?? [],
+    [stressBranches?.branch_summaries],
+  );
+  const positiveBranches = branches.filter((b) => b.sharpe > 0).length;
+  const medianStressSharpe = useMemo(() => {
+    if (
+      stressBranches?.quantiles?.sharpe_p50 != null &&
+      Number.isFinite(stressBranches.quantiles.sharpe_p50)
+    ) {
+      return stressBranches.quantiles.sharpe_p50;
+    }
+    const vals = branches
+      .map((b) => b.sharpe)
+      .filter((v) => Number.isFinite(v))
+      .sort((a, b) => a - b);
+    if (vals.length === 0) return null;
+    const mid = Math.floor(vals.length / 2);
+    return vals.length % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+  }, [stressBranches?.quantiles?.sharpe_p50, branches]);
+
+  const p5StressReturnPct = useMemo(() => {
+    const q = stressBranches?.quantiles;
+    if (q?.return_p05 != null && Number.isFinite(q.return_p05)) return q.return_p05;
+    if (q?.p5 != null && Number.isFinite(q.p5)) return q.p5 * 100;
+    const vals = branches
+      .map((b) => b.final_return_pct)
+      .filter((v) => Number.isFinite(v))
+      .sort((a, b) => a - b);
+    if (vals.length === 0) return null;
+    const pos = 0.05 * (vals.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(vals.length - 1, lo + 1);
+    return vals[lo] * (1 - (pos - lo)) + vals[hi] * (pos - lo);
+  }, [stressBranches?.quantiles, branches]);
+  const benchmarkTypeLabel =
+    nullBenchmark?.benchmark_type === 'strategy_circular_shift_timing'
+      ? 'Strategy Circular-Shift Timing Null'
+      : 'Layer-2 Zero-Edge Null Benchmark';
+
+  return (
+    <div
+      className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+      data-testid="ch4-null-vs-stress"
+    >
+      {/* Left 7 cols: Layer-2 Strategy Circular-Shift Timing Null Benchmark */}
+      <div className="lg:col-span-7 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text">
+              {benchmarkTypeLabel}
+            </span>
+            {nullBenchmark?.benchmark_type && (
+              <span className="font-mono text-[9.5px] text-text-3">
+                ({nullBenchmark.benchmark_type})
+              </span>
+            )}
+          </div>
+          {nullBenchmark ? (
+            isNonInferential ? (
+              <StatusWord tone="warn">Non-Inferential (Diagnostic Only)</StatusWord>
+            ) : (
+              <StatusWord tone={nullBenchmark.significant_at_95pct ? 'good' : 'bad'}>
+                {nullBenchmark.significant_at_95pct ? 'Significant (p < 0.05)' : 'Not Significant'}
+              </StatusWord>
+            )
+          ) : (
+            <StatusWord tone="muted">Awaiting Layer-2 Null Artifact</StatusWord>
+          )}
+        </div>
+
+        {nullBenchmark ? (
+          <div className="space-y-4">
+            {isNonInferential && (
+              <EditorialNote label="Non-inferential null state:" tone="warn">
+                {nullBenchmark.production_fitting_bias_note ??
+                  nullBenchmark.method_note ??
+                  'This null benchmark artifact is flagged non-inferential; no empirical p-value or 95% significance claim is displayed.'}
+              </EditorialNote>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Empirical p-value</div>
+                {isNonInferential ? (
+                  <div className="mt-0.5 text-sm font-medium text-text-2">Non-inferential</div>
+                ) : (
+                  <div
+                    className={`mt-0.5 text-sm font-medium ${
+                      (nullBenchmark.p_value ?? 1) < 0.05 ? 'text-mint' : 'text-alert'
+                    }`}
+                  >
+                    {nullBenchmark.p_value != null ? nullBenchmark.p_value.toFixed(4) : '—'}
+                  </div>
+                )}
+                <div className="text-[9.5px] text-text-3">
+                  N = {nullBenchmark.n_simulations.toLocaleString()} shifts
+                  {nullBenchmark.entry_prob != null
+                    ? ` · entry ${(nullBenchmark.entry_prob * 100).toFixed(1)}%`
+                    : ''}
+                </div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Null z-score / Rank</div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {!isNonInferential && nullBenchmark.z_score != null
+                    ? `${nullBenchmark.z_score.toFixed(2)}σ`
+                    : '—'}
+                </div>
+                <div className="text-[9.5px] text-text-3">
+                  Obs {fmtNum(effectiveObsSharpe, 3)}
+                  {!isNonInferential && nullBenchmark.observed_percentile_rank != null
+                    ? ` · ${nullBenchmark.observed_percentile_rank.toFixed(1)}th pct`
+                    : ''}
+                </div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Null Mean ± Std</div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {nullBenchmark.null_sharpe_mean != null && nullBenchmark.null_sharpe_std != null
+                    ? `${nullBenchmark.null_sharpe_mean.toFixed(3)} ± ${nullBenchmark.null_sharpe_std.toFixed(3)}`
+                    : '—'}
+                </div>
+                <div className="text-[9.5px] text-text-3">
+                  {nullBenchmark.seed != null ? `Seed ${nullBenchmark.seed}` : 'Zero-edge baseline'}
+                </div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">95th-Pct Null Sharpe</div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {fmtNum(nullBenchmark.null_sharpe_95th, 3)}
+                </div>
+                <div className="text-[9.5px] text-text-3">
+                  {isNonInferential
+                    ? 'Diagnostic only'
+                    : effectiveObsSharpe != null && nullBenchmark.null_sharpe_95th != null
+                      ? effectiveObsSharpe > nullBenchmark.null_sharpe_95th
+                        ? 'Observed clears 95th'
+                        : 'Below 95th threshold'
+                      : '—'}
+                </div>
+              </div>
+            </div>
+
+            {!isNonInferential && nullBenchmark.production_fitting_bias_note && (
+              <EditorialNote label="Fitting bias note:" tone="warn">
+                {nullBenchmark.production_fitting_bias_note}
+              </EditorialNote>
+            )}
+
+            {nullHistBins.length > 0 && (
+              <BootstrapHistogramSvg
+                bins={nullHistBins}
+                observed={effectiveObsSharpe}
+                boundValue={nullBenchmark.null_sharpe_95th}
+                boundLabel={`Null 95th (${fmtNum(nullBenchmark.null_sharpe_95th, 2)})`}
+                xUnit=""
+                xAxisLabel={
+                  nullBenchmark.benchmark_type === 'strategy_circular_shift_timing'
+                    ? 'Circular-Shift Timing Null Sharpe Distribution'
+                    : 'Layer-2 Null Sharpe Distribution'
+                }
+                ariaLabel="Layer-2 null Sharpe distribution with observed Sharpe and 95th percentile threshold"
+                tailTone="warn"
+              />
+            )}
+
+            {variantRows.length > 0 && (
+              <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+                <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline-strong text-text-2">
+                      <th className="sticky left-0 bg-surface py-1.5 pr-2 text-left font-normal">
+                        Null Variant
+                      </th>
+                      <th className="py-1.5 px-2 text-right font-normal">Real Sharpe</th>
+                      <th className="py-1.5 px-2 text-right font-normal">Null Mean ± Std</th>
+                      <th className="py-1.5 px-2 text-right font-normal">p-value</th>
+                      <th className="py-1.5 pl-2 text-right font-normal">95% Sig.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {variantRows.map((v, idx) => (
+                      <tr key={v.variant_code ?? idx}>
+                        <td className="sticky left-0 bg-surface py-1.5 pr-2 text-text">
+                          {v.variant_name}
+                        </td>
+                        <td className="py-1.5 px-2 text-right text-text">
+                          {fmtNum(v.observed_sharpe ?? v.real_sharpe, 3)}
+                        </td>
+                        <td className="py-1.5 px-2 text-right text-text-2">
+                          {v.null_sharpe_mean.toFixed(3)} ± {v.null_sharpe_std.toFixed(3)}
+                        </td>
+                        <td className="py-1.5 px-2 text-right text-text">
+                          {v.p_value != null ? v.p_value.toFixed(4) : '—'}
+                        </td>
+                        <td className="py-1.5 pl-2 text-right">
+                          {v.p_value == null ? (
+                            <StatusWord tone="muted">Non-Inferential</StatusWord>
+                          ) : (
+                            <StatusWord tone={v.significant_at_95pct ? 'good' : 'bad'}>
+                              {v.significant_at_95pct ? 'Yes' : 'No'}
+                            </StatusWord>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <p className="text-[10.5px] text-text-3 leading-relaxed border-t border-hairline pt-2">
+              Legacy retired notice: unset passport defaults (
+              <span className="font-mono text-text-2">mc_variant_a..d = 1.0</span>) are withheld,
+              and the legacy generic coin-flip benchmark (
+              <span className="font-mono text-text-2">generic_coin_flip_audit</span>) is
+              retired/non-inferential — distinct from Layer-3 24-world warped stress.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 border-y border-hairline py-4 text-xs text-text-2">
+            <EditorialNote label="Statistical honesty disclosure:" tone="warn">
+              Retired legacy passport fields (
+              <span className="font-mono text-text">mc_variant_a..d = 1.0</span>) are unset
+              placeholder defaults and are strictly withheld — never presented as test p-values. The
+              legacy generic coin-flip benchmark (
+              <span className="font-mono text-text">generic_coin_flip_audit</span>) is
+              retired/non-inferential. This panel hydrates automatically when engine timing-null
+              output (<span className="font-mono text-text">null_benchmark.json</span> or{' '}
+              <span className="font-mono text-text">/null-benchmark</span>) is attached.
+            </EditorialNote>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border border-hairline font-mono text-[10.5px] tabular-nums">
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Observed Sharpe</div>
+                <div className="text-text font-medium mt-0.5">{fmtNum(observedSharpe, 3)}</div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Null 95th Sharpe</div>
+                <div className="text-text-3 mt-0.5">Not hydrated</div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Empirical p-value</div>
+                <div className="text-text-3 mt-0.5">Not hydrated</div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Null z-score</div>
+                <div className="text-text-3 mt-0.5">Not hydrated</div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Right 5 cols: Layer-3 24-World Warped Stress Comparison */}
+      <div className="lg:col-span-5 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-hairline">
+          <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text">
+            Layer-3 24-World Warped Stress ({branches.length} Worlds)
+          </span>
+          {stressBranches?.warped_stress_passed != null ? (
+            <StatusWord tone={stressBranches.warped_stress_passed ? 'good' : 'bad'}>
+              {stressBranches.warped_stress_passed ? 'Stress Cleared' : 'Stress Caution'}
+            </StatusWord>
+          ) : (
+            <StatusWord tone="muted">Unavailable</StatusWord>
+          )}
+        </div>
+
+        {branches.length === 0 ? (
+          <p className="py-6 text-xs text-text-2">
+            No 24-world warped stress branches attached to this snapshot.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Positive Worlds</div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {positiveBranches}/{branches.length}
+                </div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">Median Sharpe</div>
+                <div className="mt-0.5 text-sm font-medium text-text">
+                  {fmtNum(medianStressSharpe, 2)}
+                </div>
+              </div>
+              <div className="bg-surface p-2.5">
+                <div className="text-[9.5px] uppercase text-text-3">P5 Stress Return</div>
+                <div className="mt-0.5 text-sm font-medium text-alert">
+                  {fmtPct(p5StressReturnPct, 2)}
+                </div>
+              </div>
+            </div>
+
+            <div className="er-table-scroll max-h-[210px] overflow-auto border-y border-hairline">
+              <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
+                <thead className="sticky top-0 bg-surface border-b border-hairline-strong text-text-2">
+                  <tr>
+                    <th className="py-1.5 pr-2 text-left font-normal">World</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Sharpe</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Return</th>
+                    <th className="py-1.5 px-2 text-right font-normal">Max DD</th>
+                    <th className="py-1.5 pl-2 text-right font-normal">Trades</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {branches.map((b) => (
+                    <tr key={b.branch_idx}>
+                      <td className="py-1 pr-2 text-text-2">W{b.branch_idx + 1}</td>
+                      <td
+                        className={`py-1 px-2 text-right font-medium ${
+                          b.sharpe >= 0 ? 'text-mint' : 'text-alert'
+                        }`}
+                      >
+                        {b.sharpe.toFixed(2)}
+                      </td>
+                      <td className="py-1 px-2 text-right text-text">
+                        {fmtPct(b.final_return_pct, 2)}
+                      </td>
+                      <td className="py-1 px-2 text-right text-alert">
+                        -{Math.abs(b.max_dd_pct).toFixed(2)}%
+                      </td>
+                      <td className="py-1 pl-2 text-right text-text-2">{b.trades}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[10.5px] text-text-2 leading-relaxed">
+              Deformed-bar stress tests execution robustness under warped volatility/gaps (fill
+              mode: <span className="font-mono text-text">{stressBranches?.fill_mode ?? 'standard'}</span>) —
+              complementary to, not a substitute for, zero-edge Layer-2 Martingale Null testing.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CpcvMultiPathSuitePanel({
+  bundle,
+  mode,
+  fullCpcvPaths,
+  perRegimeWinRates,
+}: {
+  bundle: EquityReportBundle;
+  mode: CpcvFanMode;
+  fullCpcvPaths: number;
+  perRegimeWinRates: PerRegimePathWinRatesResult;
+}) {
+  const p = bundle.passport;
+  const cd = bundle.chartData;
+  const expCpcv = bundle.exportValidation?.cpcv ?? null;
+
+  const sharpes = useMemo(
+    () => expCpcv?.path_sharpes ?? p?.sharpe_distribution ?? [],
+    [expCpcv?.path_sharpes, p?.sharpe_distribution],
+  );
+  const sortedSharpes = useMemo(() => [...sharpes].sort((a, b) => a - b), [sharpes]);
+  const quantileAt = (q: number): number | null => {
+    if (sortedSharpes.length === 0) return null;
+    const pos = q * (sortedSharpes.length - 1);
+    const lo = Math.floor(pos);
+    const hi = Math.min(sortedSharpes.length - 1, lo + 1);
+    return sortedSharpes[lo] * (1 - (pos - lo)) + sortedSharpes[hi] * (pos - lo);
+  };
+
+  const positiveSplits = sharpes.filter((s) => s > 0).length;
+  const foldCount =
+    expCpcv?.fold_count ?? cd?.fold_count ?? p?.cpcv_n_paths ?? sharpes.length;
+  const foldConsistency =
+    expCpcv?.fold_consistency ??
+    cd?.fold_consistency ??
+    expCpcv?.path_consistency ??
+    cd?.path_consistency ??
+    (sharpes.length > 0 ? positiveSplits / sharpes.length : null);
+  const combPathCount =
+    expCpcv?.combinatorial_path_count ??
+    cd?.combinatorial_path_count ??
+    cd?.combinatorial_paths?.length ??
+    fullCpcvPaths;
+  const combPathConsistency =
+    expCpcv?.combinatorial_path_consistency ??
+    cd?.combinatorial_path_consistency ??
+    null;
+
+  const minSharpe =
+    expCpcv?.min_sharpe ?? (sortedSharpes.length > 0 ? sortedSharpes[0] : null);
+  const p5Sharpe = expCpcv?.sharpe_pct_5 ?? quantileAt(0.05);
+  const p50Sharpe = expCpcv?.sharpe_pct_50 ?? quantileAt(0.5);
+  const p95Sharpe = expCpcv?.sharpe_pct_95 ?? quantileAt(0.95);
+  const requestedPurgeDays =
+    expCpcv?.requested_purge_days ?? cd?.requested_purge_days ?? null;
+  const effectivePurgeDays =
+    expCpcv?.effective_purge_days ??
+    expCpcv?.purge_days ??
+    cd?.effective_purge_days ??
+    cd?.purge_days ??
+    null;
+  const requestedEmbargoDays =
+    expCpcv?.requested_embargo_days ?? cd?.requested_embargo_days ?? null;
+  const effectiveEmbargoDays =
+    expCpcv?.effective_embargo_days ??
+    expCpcv?.embargo_days ??
+    cd?.effective_embargo_days ??
+    cd?.embargo_days ??
+    null;
+  const blockInvariance =
+    expCpcv?.frozen_param_block_invariance ?? cd?.frozen_param_block_invariance ?? null;
+  const blockInvarianceNote =
+    expCpcv?.frozen_param_block_invariance_note ?? cd?.frozen_param_block_invariance_note ?? null;
+
+  const perFoldCurves = useMemo(
+    () => cd?.per_fold_curves ?? cd?.fold_curves ?? [],
+    [cd?.per_fold_curves, cd?.fold_curves],
+  );
+  const combPaths = useMemo(
+    () => cd?.combinatorial_paths ?? cd?.stitched_paths ?? [],
+    [cd?.combinatorial_paths, cd?.stitched_paths],
+  );
+
+  // Resolve trajectories for the selected mode (prefer canonical Wave 2 per_fold_curves / combinatorial_paths)
+  const trajectories = useMemo(() => {
+    if (mode === 'splits') {
+      if (perFoldCurves.length > 0) {
+        return {
+          hydrated: true,
+          series: perFoldCurves.map((fc) => ({
+            id: `Fold ${fc.fold_id + 1}${fc.test_blocks ? ` [blocks ${fc.test_blocks.join(',')}]` : ''}`,
+            points: fc.points,
+          })),
+        };
+      }
+      if (cd?.paths && cd.paths.length > 1) {
+        return {
+          hydrated: true,
+          series: cd.paths.map((ps) => ({
+            id: `Path ${ps.path_id + 1}`,
+            points: ps.points,
+          })),
+        };
+      }
+    } else {
+      if (combPaths.length > 0) {
+        return {
+          hydrated: true,
+          series: combPaths.map((sp) => ({
+            id: `Combinatorial Path ${sp.path_id + 1}`,
+            points: sp.points,
+          })),
+        };
+      }
+      if (cd?.paths && cd.paths.length > 1) {
+        return {
+          hydrated: true,
+          series: cd.paths.slice(0, fullCpcvPaths).map((ps) => ({
+            id: `Path ${ps.path_id + 1}`,
+            points: ps.points,
+          })),
+        };
+      }
+    }
+    // Wave 1 honest fallback: render only real persisted mean_curve / path[0] (never synthesize fake curves)
+    const fallbackPts = cd?.mean_curve ?? cd?.paths?.[0]?.points ?? [];
+    return {
+      hydrated: false,
+      series: fallbackPts.length > 0 ? [{ id: 'Persisted Mean Path', points: fallbackPts }] : [],
+    };
+  }, [cd, mode, fullCpcvPaths, perFoldCurves, combPaths]);
+
+  const meanCurve = useMemo(
+    () => cd?.mean_curve ?? cd?.paths?.[0]?.points ?? [],
+    [cd?.mean_curve, cd?.paths],
+  );
+  const regimeBands = cd?.regime_bands ?? [];
+
+  // SVG trajectory fan geometry
+  const fanSvg = useMemo(() => {
+    if (meanCurve.length < 2) return null;
+    const allDates = meanCurve.map((pt) => pt.date);
+    const dateToIdx = new Map<string, number>();
+    allDates.forEach((d, i) => dateToIdx.set(d, i));
+
+    let yMin = Number.POSITIVE_INFINITY;
+    let yMax = Number.NEGATIVE_INFINITY;
+    for (const pt of meanCurve) {
+      if (pt.equity < yMin) yMin = pt.equity;
+      if (pt.equity > yMax) yMax = pt.equity;
+    }
+    for (const s of trajectories.series) {
+      for (const pt of s.points) {
+        if (pt.equity < yMin) yMin = pt.equity;
+        if (pt.equity > yMax) yMax = pt.equity;
+      }
+    }
+    const pad = Math.max(0.005, (yMax - yMin) * 0.08);
+    yMin -= pad;
+    yMax += pad;
+    return { allDates, dateToIdx, yMin, yMax };
+  }, [meanCurve, trajectories.series]);
+
+  // IS vs OOS fold bars data
+  const foldBars = useMemo(() => {
+    const isArr =
+      expCpcv?.is_sharpes ??
+      (perFoldCurves.length > 0 ? perFoldCurves.map((f) => f.is_sharpe ?? null) : null);
+    const oosArr =
+      expCpcv?.oos_sharpes ??
+      (perFoldCurves.length > 0
+        ? perFoldCurves.map((f) => f.oos_sharpe ?? f.sharpe ?? null)
+        : sharpes);
+    return oosArr.map((oos, idx) => ({
+      fold: `F${idx + 1}`,
+      isSharpe:
+        isArr?.[idx] != null && Number.isFinite(isArr[idx]!) ? Number(isArr[idx]!.toFixed(3)) : null,
+      oosSharpe: oos != null && Number.isFinite(oos) ? Number(oos.toFixed(3)) : null,
+    }));
+  }, [expCpcv, perFoldCurves, sharpes]);
+
+  const hasIsFoldSharpes = foldBars.some((f) => f.isSharpe != null);
+
+  return (
+    <div className="space-y-5" data-testid="ch4-cpcv-multipath">
+      {/* 5 KPI Strip separating Fold Consistency from Combinatorial Path Consistency */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Mean CPCV Sharpe</div>
+          <div
+            className={`mt-0.5 text-base font-medium ${
+              (p?.sharpe_mean ?? 0) >= 1
+                ? 'text-mint'
+                : (p?.sharpe_mean ?? 0) >= 0
+                  ? 'text-text'
+                  : 'text-alert'
+            }`}
+          >
+            {fmtNum(p?.sharpe_mean ?? cd?.mean_sharpe, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Std {fmtNum(p?.sharpe_std, 2)}</div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Fold Consistency</div>
+          <div
+            className={`mt-0.5 text-base font-medium ${
+              (foldConsistency ?? 0) >= 0.7
+                ? 'text-mint'
+                : (foldConsistency ?? 0) >= 0.5
+                  ? 'text-warn'
+                  : 'text-alert'
+            }`}
+          >
+            {foldConsistency != null ? `${(foldConsistency * 100).toFixed(0)}%` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {positiveSplits}/{foldCount} folds &gt; 0
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Combinatorial Paths</div>
+          <div
+            className={`mt-0.5 text-base font-medium ${
+              combPathConsistency == null
+                ? 'text-text'
+                : combPathConsistency >= 0.7
+                  ? 'text-mint'
+                  : combPathConsistency >= 0.5
+                    ? 'text-warn'
+                    : 'text-alert'
+            }`}
+          >
+            {combPathConsistency != null
+              ? `${(combPathConsistency * 100).toFixed(0)}%`
+              : `${combPathCount} paths`}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            φ({p?.cpcv_n_splits ?? 6},{p?.cpcv_k_groups ?? 2}) = {combPathCount} stitched paths
+          </div>
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Overfit Risk (PBO)</div>
+          {(() => {
+            const cpcvPbo = resolveBundlePbo(bundle);
+            return (
+              <>
+                <div
+                  className={`mt-0.5 text-base font-medium ${
+                    cpcvPbo == null
+                      ? 'text-text-2'
+                      : cpcvPbo < 0.3
+                        ? 'text-mint'
+                        : cpcvPbo < 0.5
+                          ? 'text-warn'
+                          : 'text-alert'
+                  }`}
+                >
+                  {cpcvPbo != null ? `${(cpcvPbo * 100).toFixed(0)}%` : '—'}
+                </div>
+                <div className="text-[9.5px] text-text-3">
+                  {cpcvPbo != null ? 'Discovery ceiling ≤ 30%' : 'Insufficient paired folds'}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+        <div className="bg-surface p-3">
+          <div className="text-[9.5px] uppercase text-text-3">Min Split Sharpe</div>
+          <div
+            className={`mt-0.5 text-base font-medium ${
+              (minSharpe ?? 0) >= 0 ? 'text-text' : 'text-alert'
+            }`}
+          >
+            {fmtNum(minSharpe, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            P5 / P50 / P95: {fmtNum(p5Sharpe, 2)} / {fmtNum(p50Sharpe, 2)} / {fmtNum(p95Sharpe, 2)}
+          </div>
+        </div>
+      </div>
+
+      {/* Purge (requested vs effective) / Embargo / Block Invariance Disclosure */}
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-text-2 tabular-nums">
+        <span>
+          Purge{' '}
+          {requestedPurgeDays != null &&
+          effectivePurgeDays != null &&
+          effectivePurgeDays !== requestedPurgeDays
+            ? `${requestedPurgeDays}d requested → ${effectivePurgeDays}d effective`
+            : effectivePurgeDays != null
+              ? `${effectivePurgeDays}d effective`
+              : '—'}{' '}
+          · Embargo{' '}
+          {requestedEmbargoDays != null &&
+          effectiveEmbargoDays != null &&
+          effectiveEmbargoDays !== requestedEmbargoDays
+            ? `${requestedEmbargoDays}d → ${effectiveEmbargoDays}d effective`
+            : effectiveEmbargoDays != null
+              ? `${effectiveEmbargoDays}d`
+              : '—'}{' '}
+          · {foldCount} pre-dedup folds · {combPathCount} combinatorial paths
+        </span>
+        <StatusWord tone={trajectories.hydrated ? 'good' : 'muted'}>
+          {trajectories.hydrated
+            ? `${trajectories.series.length} Engine ${mode === 'splits' ? 'Fold Curves' : 'Stitched Paths'} Hydrated`
+            : 'Persisted Mean Curve Only (Wave 1 Fixture)'}
+        </StatusWord>
+      </div>
+
+      {blockInvariance === true && (
+        <EditorialNote label="Frozen-parameter block invariance (true):" tone="warn">
+          {blockInvarianceNote ??
+            'Because strategy parameters remain frozen across CPCV folds, stitched combinatorial paths reuse identical out-of-sample block segments; dispersion reflects chronological block combination rather than parameter re-optimization.'}
+        </EditorialNote>
+      )}
+      {blockInvariance === false && (
+        <EditorialNote label="Frozen-parameter block invariance (false):">
+          {blockInvarianceNote ??
+            'Merged contiguous test blocks carry open positions and compounded capital across block seams rather than resetting flat at $100,000, producing genuinely distinct stitched combinatorial paths around the mean curve.'}
+        </EditorialNote>
+      )}
+
+      {/* Multi-Path Equity Curve Fan SVG with Regime Bands */}
+      {fanSvg && (
+        <div className="space-y-1.5">
+          <svg
+            viewBox="0 0 880 230"
+            className="w-full h-auto block select-none"
+            role="img"
+            aria-label={`CPCV multi-path equity curve fan showing ${mode === 'splits' ? '15 split trajectories' : `${fullCpcvPaths} stitched combinatorial paths`} with bold mean curve and regime bands`}
+          >
+            {(() => {
+              const w = 880;
+              const h = 230;
+              const pL = 52;
+              const pR = 16;
+              const pT = 16;
+              const pB = 28;
+              const iW = w - pL - pR;
+              const iH = h - pT - pB;
+              const nDates = Math.max(1, fanSvg.allDates.length - 1);
+              const toX = (idx: number) => pL + (idx / nDates) * iW;
+              const toY = (v: number) =>
+                pT + (1 - (v - fanSvg.yMin) / Math.max(1e-6, fanSvg.yMax - fanSvg.yMin)) * iH;
+
+              const stride = Math.max(1, Math.floor(meanCurve.length / 220));
+              const meanD = meanCurve
+                .filter((_, i) => i % stride === 0 || i === meanCurve.length - 1)
+                .map((pt, k) => {
+                  const idx = fanSvg.dateToIdx.get(pt.date) ?? 0;
+                  return `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pt.equity).toFixed(1)}`;
+                })
+                .join(' ');
+
+              return (
+                <>
+                  {/* 4-state regime background shading */}
+                  {regimeBands.map((band, bi) => {
+                    const sIdx = fanSvg.dateToIdx.get(band.start_date);
+                    const eIdx = fanSvg.dateToIdx.get(band.end_date);
+                    if (sIdx == null || eIdx == null) return null;
+                    const rid = band.regime as RegimeId;
+                    const color = REGIME_PALETTE[rid]?.color ?? SERIES_PALETTE.strategy;
+                    const x0 = toX(sIdx);
+                    const x1 = toX(eIdx);
+                    return (
+                      <rect
+                        key={bi}
+                        x={x0}
+                        y={pT}
+                        width={Math.max(1, x1 - x0)}
+                        height={iH}
+                        fill={color}
+                        fillOpacity={0.12}
+                      />
+                    );
+                  })}
+
+                  {/* Y-axis gridlines */}
+                  {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                    const v = fanSvg.yMin + t * (fanSvg.yMax - fanSvg.yMin);
+                    const y = toY(v);
+                    return (
+                      <g key={t}>
+                        <line
+                          x1={pL}
+                          x2={w - pR}
+                          y1={y}
+                          y2={y}
+                          stroke="var(--hairline)"
+                          strokeDasharray="2 3"
+                        />
+                        <text
+                          x={pL - 6}
+                          y={y + 3}
+                          textAnchor="end"
+                          fontSize="9.5"
+                          fontFamily="var(--f-mono)"
+                          fill="var(--text-3)"
+                        >
+                          {`${(v - 1) * 100 >= 0 ? '+' : ''}${((v - 1) * 100).toFixed(1)}%`}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* 1.0 baseline */}
+                  <line
+                    x1={pL}
+                    x2={w - pR}
+                    y1={toY(1.0)}
+                    y2={toY(1.0)}
+                    stroke="var(--hairline-strong)"
+                    strokeDasharray="3 3"
+                  />
+
+                  {/* Individual CPCV trajectories (breaks cleanly across skipped training blocks) */}
+                  {trajectories.hydrated &&
+                    trajectories.series.map((s, si) => {
+                      const sStride = Math.max(1, Math.floor(s.points.length / 200));
+                      const sampled = s.points.filter(
+                        (_, i) => i % sStride === 0 || i === s.points.length - 1,
+                      );
+                      const cmds: string[] = [];
+                      let prevIdx: number | null = null;
+                      for (const pt of sampled) {
+                        const idx = fanSvg.dateToIdx.get(pt.date);
+                        if (idx == null) continue;
+                        const isGap = prevIdx == null || idx - prevIdx > Math.max(15, sStride * 4);
+                        cmds.push(
+                          `${isGap ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pt.equity).toFixed(1)}`,
+                        );
+                        prevIdx = idx;
+                      }
+                      const d = cmds.join(' ');
+                      return (
+                        <path
+                          key={si}
+                          d={d}
+                          fill="none"
+                          stroke={SERIES_PALETTE.strategy}
+                          strokeOpacity={mode === 'stitched' ? 0.5 : 0.3}
+                          strokeWidth={mode === 'stitched' ? 1.25 : 0.9}
+                        >
+                          <title>{s.id}</title>
+                        </path>
+                      );
+                    })}
+
+                  {/* Bold Mean Path */}
+                  <path
+                    d={meanD}
+                    fill="none"
+                    stroke="var(--text)"
+                    strokeWidth={2.2}
+                  />
+
+                  {/* X-axis dates */}
+                  {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                    const idx = Math.round(t * nDates);
+                    return (
+                      <text
+                        key={t}
+                        x={toX(idx)}
+                        y={h - 8}
+                        textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'}
+                        fontSize="9.5"
+                        fontFamily="var(--f-mono)"
+                        fill="var(--text-3)"
+                      >
+                        {fanSvg.allDates[idx]?.slice(0, 7) ?? ''}
+                      </text>
+                    );
+                  })}
+                </>
+              );
+            })()}
+          </svg>
+          {!trajectories.hydrated && (
+            <p className="text-[10.5px] text-text-2">
+              Individual pre-dedup fold curves hydrate automatically when multi-path{' '}
+              <span className="font-mono text-text">chart_data.json</span> lands; showing the real
+              persisted discovery mean path over 4-state regime bands without fabricating synthetic
+              folds.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* IS vs OOS Fold Bars & Per-Regime Win-Rate Stability side-by-side */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pt-2 border-t border-hairline">
+        {/* Left 7 cols: IS vs OOS Fold Bars */}
+        <div className="lg:col-span-7 space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[10.5px]">
+            <span className="uppercase tracking-[0.05em] text-text">
+              In-Sample vs. Out-of-Sample Fold Sharpe Bars
+            </span>
+            <span className="text-text-3">
+              {hasIsFoldSharpes ? 'Paired IS & OOS folds' : 'OOS fold Sharpes (IS awaits Wave 2)'}
+            </span>
+          </div>
+          <div className="h-[190px] w-full">
+            <ResponsiveContainer width="100%" height={190}>
+              <BarChart data={foldBars} margin={{ top: 8, right: 12, left: 6, bottom: 18 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                <XAxis dataKey="fold" tick={{ fontSize: 9.5, fill: 'var(--text-2)' }} />
+                <YAxis
+                  tick={{ fontSize: 9.5, fill: 'var(--text-2)' }}
+                  tickFormatter={(v: number) => v.toFixed(1)}
+                  width={36}
+                />
+                <ReferenceLine y={0} stroke="var(--text-2)" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--hairline-strong)',
+                    color: 'var(--text)',
+                    fontSize: 11,
+                  }}
+                />
+                {hasIsFoldSharpes && (
+                  <Bar
+                    dataKey="isSharpe"
+                    name="In-Sample Sharpe"
+                    fill="var(--text-3)"
+                    fillOpacity={0.45}
+                    isAnimationActive={false}
+                  />
+                )}
+                <Bar
+                  dataKey="oosSharpe"
+                  name="Out-of-Sample Sharpe"
+                  fill={SERIES_PALETTE.strategy}
+                  fillOpacity={0.82}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Right 5 cols: Per-Regime Win-Rate Stability Across CPCV Paths */}
+        <div className="lg:col-span-5 space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-[10.5px]">
+            <span className="uppercase tracking-[0.05em] text-text">
+              Per-Regime Win-Rate Stability Across Paths
+            </span>
+            <StatusWord tone={perRegimeWinRates.isFallback ? 'warn' : 'good'}>
+              {perRegimeWinRates.isFallback ? 'Dedup Fallback' : 'Pre-Dedup Folds'}
+            </StatusWord>
+          </div>
+          <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+            <table className="w-full border-collapse font-mono text-[10.5px] tabular-nums">
+              <thead>
+                <tr className="border-b border-hairline-strong text-text-2">
+                  <th className="py-1.5 pr-2 text-left font-normal">Regime</th>
+                  <th className="py-1.5 px-2 text-right font-normal">Paths</th>
+                  <th className="py-1.5 px-2 text-right font-normal">Mean ± 1σ</th>
+                  <th className="py-1.5 pl-2 text-right font-normal">Min – Max</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {perRegimeWinRates.rows.map((r) => (
+                  <tr key={r.regime}>
+                    <td className="py-1.5 pr-2 text-text">
+                      <span
+                        className="inline-block h-2 w-2 mr-1.5"
+                        style={{ backgroundColor: REGIME_PALETTE[r.regime].color, opacity: 0.75 }}
+                        aria-hidden="true"
+                      />
+                      {r.name}
+                    </td>
+                    <td className="py-1.5 px-2 text-right text-text-2">
+                      {r.nPathsObserved}{' '}
+                      <span className="text-[9.5px] text-text-3">(n={r.nTradesTotal})</span>
+                    </td>
+                    <td className="py-1.5 px-2 text-right text-text">
+                      {r.meanWinRate != null ? `${(r.meanWinRate * 100).toFixed(0)}%` : '—'}
+                      {r.stdWinRate != null ? ` ± ${(r.stdWinRate * 100).toFixed(0)}%` : ''}
+                    </td>
+                    <td className="py-1.5 pl-2 text-right text-text-2">
+                      {r.minWinRate != null && r.maxWinRate != null
+                        ? `${(r.minWinRate * 100).toFixed(0)}% – ${(r.maxWinRate * 100).toFixed(0)}%`
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10.5px] text-text-2 leading-relaxed">
+            {perRegimeWinRates.honestyNote}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SequentialWindowOosPanel({
+  result,
+  ticker,
+}: {
+  result: SequentialWindowOosResult;
+  ticker: string;
+}) {
+  if (result.windows.length === 0 || result.stitchedPoints.length < 2) {
+    return (
+      <p className="py-8 text-center text-xs text-text-2">
+        Insufficient discovery sessions to construct chronological sequential windows.
+      </p>
+    );
+  }
+
+  const allPts = [...result.stitchedPoints, ...result.holdoutPoints];
+  const discLen = result.stitchedPoints.length;
+  const totalLen = allPts.length;
+  const w = 880;
+  const h = 230;
+  const pL = 52;
+  const pR = 16;
+  const pT = 18;
+  const pB = 28;
+  const iW = w - pL - pR;
+  const iH = h - pT - pB;
+
+  // Dual scaling notice? Keep Same Axis % for honest comparison!
+  let yMin = 0;
+  let yMax = 0;
+  for (const pt of allPts) {
+    if (pt.strategyReturnPct < yMin) yMin = pt.strategyReturnPct;
+    if (pt.strategyReturnPct > yMax) yMax = pt.strategyReturnPct;
+    if (pt.benchmarkReturnPct != null) {
+      if (pt.benchmarkReturnPct < yMin) yMin = pt.benchmarkReturnPct;
+      if (pt.benchmarkReturnPct > yMax) yMax = pt.benchmarkReturnPct;
+    }
+  }
+  const pad = Math.max(2, (yMax - yMin) * 0.08);
+  yMin -= pad;
+  yMax += pad;
+  const spanY = Math.max(1e-6, yMax - yMin);
+
+  const toX = (idx: number) => pL + (idx / Math.max(1, totalLen - 1)) * iW;
+  const toY = (pct: number) => pT + (1 - (pct - yMin) / spanY) * iH;
+
+  // Build regime-colored strategy curve segments across discovery
+  const stride = Math.max(1, Math.floor(allPts.length / 260));
+  const sampledDisc = result.stitchedPoints
+    .map((pt, i) => ({ pt, i }))
+    .filter(({ i }) => i % stride === 0 || i === discLen - 1);
+
+  const benchD = allPts
+    .map((pt, i) => ({ pt, i }))
+    .filter(({ pt, i }) => pt.benchmarkReturnPct != null && (i % stride === 0 || i === totalLen - 1))
+    .map(({ pt, i }, k) => `${k === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(pt.benchmarkReturnPct!).toFixed(1)}`)
+    .join(' ');
+
+  const holdoutD =
+    result.holdoutPoints.length > 0
+      ? [
+          { pt: result.stitchedPoints[discLen - 1], i: discLen - 1 },
+          ...result.holdoutPoints
+            .map((pt, idx) => ({ pt, i: discLen + idx }))
+            .filter(({ i }) => i % stride === 0 || i === totalLen - 1),
+        ]
+          .map(({ pt, i }, k) => `${k === 0 ? 'M' : 'L'}${toX(i).toFixed(1)},${toY(pt.strategyReturnPct).toFixed(1)}`)
+          .join(' ')
+      : '';
+
+  // Window boundary indices
+  const windowStarts: Array<{ label: string; idx: number }> = [];
+  let cursor = 0;
+  for (const win of result.windows) {
+    windowStarts.push({ label: win.label, idx: cursor });
+    cursor += win.nSessions;
+  }
+
+  const assessmentTone = (a: SequentialWindowOosResult['windows'][number]['assessment']) =>
+    a === 'Strong' ? 'good' : a === 'Survived' ? 'muted' : a === 'Weak' ? 'warn' : 'bad';
+
+  return (
+    <div className="space-y-4" data-testid="ch4-walk-forward-frozen">
+      {/* Discovery Summary Strip (Holdout strictly excluded) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Profitable Windows</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {result.profitableWindows}/{result.windows.length} discovery
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {result.strongWindows} Strong · {result.failedWindows} Failed
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Stitched Discovery Return</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              (result.stitchedReturnPct ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+            }`}
+          >
+            {fmtPct(result.stitchedReturnPct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {ticker} Buy &amp; Hold {fmtPct(result.benchmarkTotalReturnPct, 1)}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Stitched Discovery Sharpe</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {fmtNum(result.stitchedSharpe, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">Frozen parameter set</div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Discovery Max DD</div>
+          <div className="mt-0.5 text-sm font-medium text-alert">
+            {result.stitchedMaxDdPct != null ? `-${result.stitchedMaxDdPct.toFixed(2)}%` : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">Holdout strictly segregated</div>
+        </div>
+      </div>
+
+      {/* Stitched Regime-Colored Equity Curve + Buy & Hold + Segregated Holdout */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-text-2">
+          <span>
+            Stitched Equity (Same Axis % — colored by active stress regime) vs. Dashed {ticker} Buy
+            &amp; Hold
+          </span>
+          {result.holdoutWindow && (
+            <StatusWord tone="warn">
+              Quarantined Holdout Segregated ({result.holdoutWindow.startDate} →{' '}
+              {result.holdoutWindow.endDate})
+            </StatusWord>
+          )}
+        </div>
+
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          className="w-full h-auto block select-none"
+          role="img"
+          aria-label="Stitched frozen-parameter sequential out-of-sample equity curve across 6 discovery windows with segregated holdout zone"
+        >
+          {/* Quarantined Holdout shaded zone */}
+          {result.holdoutPoints.length > 0 && (
+            <g>
+              <rect
+                x={toX(discLen - 1)}
+                y={pT}
+                width={Math.max(1, w - pR - toX(discLen - 1))}
+                height={iH}
+                fill="var(--warn)"
+                fillOpacity={0.07}
+              />
+              <line
+                x1={toX(discLen - 1)}
+                x2={toX(discLen - 1)}
+                y1={pT}
+                y2={pT + iH}
+                stroke="var(--alert)"
+                strokeDasharray="4 3"
+                strokeWidth={1.3}
+              />
+              <text
+                x={toX(discLen - 1) + 5}
+                y={pT + 11}
+                fontSize="9.5"
+                fontFamily="var(--f-mono)"
+                fill="var(--alert)"
+              >
+                Holdout (Quarantined)
+              </text>
+            </g>
+          )}
+
+          {/* Window boundaries */}
+          {windowStarts.map((ws) => (
+            <g key={ws.label}>
+              {ws.idx > 0 && (
+                <line
+                  x1={toX(ws.idx)}
+                  x2={toX(ws.idx)}
+                  y1={pT}
+                  y2={pT + iH}
+                  stroke="var(--hairline-strong)"
+                  strokeDasharray="2 3"
+                />
+              )}
+              <text
+                x={toX(ws.idx) + 4}
+                y={pT + 11}
+                fontSize="9.5"
+                fontFamily="var(--f-mono)"
+                fill="var(--text-3)"
+              >
+                {ws.label}
+              </text>
+            </g>
+          ))}
+
+          {/* Y gridlines */}
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+            const pct = yMin + t * spanY;
+            const y = toY(pct);
+            return (
+              <g key={t}>
+                <line
+                  x1={pL}
+                  x2={w - pR}
+                  y1={y}
+                  y2={y}
+                  stroke="var(--hairline)"
+                  strokeDasharray="2 3"
+                />
+                <text
+                  x={pL - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fontSize="9.5"
+                  fontFamily="var(--f-mono)"
+                  fill="var(--text-3)"
+                >
+                  {`${pct >= 0 ? '+' : ''}${pct.toFixed(0)}%`}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* 0% horizontal baseline */}
+          <line
+            x1={pL}
+            x2={w - pR}
+            y1={toY(0)}
+            y2={toY(0)}
+            stroke="var(--hairline-strong)"
+          />
+
+          {/* Buy & Hold benchmark */}
+          {benchD && (
+            <path
+              d={benchD}
+              fill="none"
+              stroke="var(--text-3)"
+              strokeWidth={1.3}
+              strokeDasharray="4 3"
+            />
+          )}
+
+          {/* Regime-colored stitched discovery curve */}
+          {sampledDisc.map((curr, idx) => {
+            if (idx === 0) return null;
+            const prev = sampledDisc[idx - 1];
+            const reg = curr.pt.regime ?? prev.pt.regime;
+            const stroke =
+              reg != null ? REGIME_PALETTE[reg].color : SERIES_PALETTE.strategy;
+            return (
+              <line
+                key={idx}
+                x1={toX(prev.i)}
+                y1={toY(prev.pt.strategyReturnPct)}
+                x2={toX(curr.i)}
+                y2={toY(curr.pt.strategyReturnPct)}
+                stroke={stroke}
+                strokeWidth={2.2}
+              />
+            );
+          })}
+
+          {/* Segregated Holdout curve (dashed) */}
+          {holdoutD && (
+            <path
+              d={holdoutD}
+              fill="none"
+              stroke="var(--alert)"
+              strokeWidth={1.8}
+              strokeDasharray="3 2"
+            />
+          )}
+
+          {/* X-axis dates */}
+          {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+            const idx = Math.round(t * (totalLen - 1));
+            return (
+              <text
+                key={t}
+                x={toX(idx)}
+                y={h - 8}
+                textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'}
+                fontSize="9.5"
+                fontFamily="var(--f-mono)"
+                fill="var(--text-3)"
+              >
+                {allPts[idx]?.date.slice(0, 7) ?? ''}
+              </text>
+            );
+          })}
+        </svg>
+
+        {/* Regime Span Ribbon */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between font-mono text-[9.5px] text-text-3">
+            <span>Discovery Regime Span Ribbon (4-State Weather Strip)</span>
+            <div className="flex items-center gap-3">
+              {([0, 1, 2, 3] as const).map((rid) => (
+                <span key={rid} className="inline-flex items-center gap-1">
+                  <span
+                    className="inline-block h-2 w-2"
+                    style={{ backgroundColor: REGIME_PALETTE[rid].color, opacity: 0.8 }}
+                    aria-hidden="true"
+                  />
+                  {REGIME_PALETTE[rid].name}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div
+            className="flex h-2.5 w-full overflow-hidden border border-hairline bg-bg-2"
+            role="img"
+            aria-label="Chronological 4-state regime span ribbon across discovery windows"
+          >
+            {result.regimeSpans.map((sp, i) => (
+              <span
+                key={`${sp.startDate}-${i}`}
+                title={`${REGIME_PALETTE[sp.regime].name}: ${sp.startDate} – ${sp.endDate} (${sp.nSessions}d)`}
+                style={{
+                  width: `${(sp.fraction * 100).toFixed(3)}%`,
+                  backgroundColor: REGIME_PALETTE[sp.regime].color,
+                  opacity: 0.78,
+                }}
+                className="block h-full shrink-0"
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 6-Column Per-Window Assessment Table */}
+      <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+        <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+          <thead>
+            <tr className="border-b border-hairline-strong text-[10px] uppercase tracking-[0.05em] text-text-2">
+              <th className="sticky left-0 z-10 bg-surface py-2 pr-3 font-normal">
+                Window &amp; Dates
+              </th>
+              <th className="py-2 px-2 font-normal">Dominant Regime</th>
+              <th className="py-2 px-2 text-right font-normal">Strategy Return</th>
+              <th className="py-2 px-2 text-right font-normal">{ticker} Buy &amp; Hold</th>
+              <th className="py-2 px-2 text-right font-normal">Sharpe / Max DD</th>
+              <th className="py-2 pl-2 text-right font-normal">Assessment</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {result.windows.map((win) => (
+              <tr key={win.label}>
+                <td className="sticky left-0 z-10 bg-surface py-2 pr-3 whitespace-nowrap">
+                  <span className="font-medium text-text">{win.label}</span>
+                  <span className="block text-[9.5px] text-text-3">
+                    {win.startDate} → {win.endDate} ({win.nSessions}d)
+                  </span>
+                </td>
+                <td className="py-2 px-2 text-text-2">
+                  {win.dominantRegime != null && (
+                    <span
+                      className="inline-block h-2 w-2 mr-1.5"
+                      style={{
+                        backgroundColor: REGIME_PALETTE[win.dominantRegime].color,
+                        opacity: 0.8,
+                      }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {win.dominantRegimeName}
+                </td>
+                <td
+                  className={`py-2 px-2 text-right font-medium ${
+                    (win.strategyReturnPct ?? 0) > 0
+                      ? 'text-mint'
+                      : (win.strategyReturnPct ?? 0) < 0
+                        ? 'text-alert'
+                        : 'text-text-2'
+                  }`}
+                >
+                  {fmtPct(win.strategyReturnPct, 2)}
+                </td>
+                <td className="py-2 px-2 text-right text-text-2">
+                  {fmtPct(win.benchmarkReturnPct, 1)}
+                </td>
+                <td className="py-2 px-2 text-right text-text">
+                  {fmtNum(win.annualizedSharpe, 2)}
+                  <span className="block text-[9.5px] text-text-3">
+                    DD {win.maxDdPct != null ? `-${win.maxDdPct.toFixed(2)}%` : '—'} ·{' '}
+                    {win.nTrades} trades
+                  </span>
+                </td>
+                <td className="py-2 pl-2 text-right">
+                  <StatusWord tone={assessmentTone(win.assessment)}>{win.assessment}</StatusWord>
+                </td>
+              </tr>
+            ))}
+
+            {/* Segregated Quarantined Holdout Footer Row */}
+            {result.holdoutWindow && (
+              <tr className="bg-bg-2/60 border-t-2 border-hairline-strong">
+                <td className="sticky left-0 z-10 bg-bg-2 py-2 pr-3 whitespace-nowrap">
+                  <span className="font-medium text-text">{result.holdoutWindow.label}</span>
+                  <span className="block text-[9.5px] text-text-3">
+                    {result.holdoutWindow.startDate} → {result.holdoutWindow.endDate} (
+                    {result.holdoutWindow.nSessions}d · excluded from discovery)
+                  </span>
+                </td>
+                <td className="py-2 px-2 text-text-2">
+                  {result.holdoutWindow.dominantRegimeName}
+                </td>
+                <td
+                  className={`py-2 px-2 text-right font-medium ${
+                    (result.holdoutWindow.strategyReturnPct ?? 0) >= 0
+                      ? 'text-mint'
+                      : 'text-alert'
+                  }`}
+                >
+                  {fmtPct(result.holdoutWindow.strategyReturnPct, 2)}
+                </td>
+                <td className="py-2 px-2 text-right text-text-2">
+                  {fmtPct(result.holdoutWindow.benchmarkReturnPct, 1)}
+                </td>
+                <td className="py-2 px-2 text-right text-text">
+                  {fmtNum(result.holdoutWindow.annualizedSharpe, 2)}
+                  <span className="block text-[9.5px] text-text-3">
+                    DD{' '}
+                    {result.holdoutWindow.maxDdPct != null
+                      ? `-${result.holdoutWindow.maxDdPct.toFixed(2)}%`
+                      : '—'}{' '}
+                    · {result.holdoutWindow.nTrades} trades
+                  </span>
+                </td>
+                <td className="py-2 pl-2 text-right">
+                  <StatusWord tone="warn">Quarantined</StatusWord>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function RollingWalkForwardOptPanel({
+  wfo,
+  frozenResult,
+  ticker,
+  strategyKey,
+}: {
+  wfo: WalkForwardOptSnapshot | null;
+  frozenResult: SequentialWindowOosResult;
+  ticker: string;
+  strategyKey: string;
+}) {
+  const normalized = useMemo(() => normalizeWalkForwardOpt(wfo), [wfo]);
+  const [windowMode, setWindowMode] = useState<WalkForwardWindowMode>(
+    normalized?.defaultMode ?? 'rolling',
+  );
+  const [showBenchmark, setShowBenchmark] = useState(true);
+
+  useEffect(() => {
+    if (normalized) {
+      setWindowMode(normalized.defaultMode);
+    }
+  }, [strategyKey, normalized]);
+
+  const activeRun = useMemo(() => {
+    if (!normalized) return null;
+    if (windowMode === 'anchored') {
+      return normalized.anchored ?? normalized.rolling;
+    }
+    return normalized.rolling ?? normalized.anchored;
+  }, [normalized, windowMode]);
+
+  const activeModeLabel: WalkForwardWindowMode =
+    activeRun && activeRun === normalized?.anchored ? 'anchored' : 'rolling';
+
+  const reoptCurve = useMemo(() => activeRun?.stitched_reopt_curve ?? [], [activeRun]);
+  const frozenCurve = useMemo(() => activeRun?.stitched_frozen_curve ?? [], [activeRun]);
+  const benchmarkCurve = useMemo(() => activeRun?.benchmark_curve ?? [], [activeRun]);
+
+  const foldBarData = useMemo(() => {
+    if (!activeRun) return [];
+    return activeRun.folds.map((f, idx) => {
+      const fid = f.fold_id ?? f.fold_idx ?? idx;
+      return {
+        fold: `F${fid + 1}`,
+        isSharpe:
+          f.is_sharpe != null && Number.isFinite(f.is_sharpe)
+            ? Number(f.is_sharpe.toFixed(3))
+            : null,
+        oosSharpe:
+          f.oos_sharpe != null && Number.isFinite(f.oos_sharpe)
+            ? Number(f.oos_sharpe.toFixed(3))
+            : null,
+        frozenSharpe:
+          f.frozen_oos_sharpe != null && Number.isFinite(f.frozen_oos_sharpe)
+            ? Number(f.frozen_oos_sharpe.toFixed(3))
+            : null,
+      };
+    });
+  }, [activeRun]);
+
+  const paramKeys = useMemo(() => {
+    if (!activeRun) return [];
+    if (activeRun.param_names && activeRun.param_names.length > 0) {
+      return activeRun.param_names;
+    }
+    return Array.from(new Set(activeRun.folds.flatMap((f) => Object.keys(f.selected_params ?? {}))));
+  }, [activeRun]);
+
+  // Align Re-Opt vs Frozen vs Benchmark curves (Same Axis %)
+  const curveSvg = useMemo(() => {
+    if (reoptCurve.length < 2) return null;
+    const frozenMap = new Map(frozenCurve.map((pt) => [pt.date, pt.equity]));
+    const benchMap = new Map(benchmarkCurve.map((pt) => [pt.date, pt.equity]));
+    const pts = reoptCurve.map((pt) => ({
+      date: pt.date,
+      reoptPct: (pt.equity - 1) * 100,
+      frozenPct: frozenMap.has(pt.date) ? (frozenMap.get(pt.date)! - 1) * 100 : null,
+      benchPct: benchMap.has(pt.date) ? (benchMap.get(pt.date)! - 1) * 100 : null,
+    }));
+    let yMin = 0;
+    let yMax = 0;
+    for (const pt of pts) {
+      yMin = Math.min(
+        yMin,
+        pt.reoptPct,
+        pt.frozenPct ?? pt.reoptPct,
+        showBenchmark && pt.benchPct != null ? pt.benchPct : pt.reoptPct,
+      );
+      yMax = Math.max(
+        yMax,
+        pt.reoptPct,
+        pt.frozenPct ?? pt.reoptPct,
+        showBenchmark && pt.benchPct != null ? pt.benchPct : pt.reoptPct,
+      );
+    }
+    const pad = Math.max(1, (yMax - yMin) * 0.08);
+    yMin -= pad;
+    yMax += pad;
+    return { pts, yMin, yMax };
+  }, [reoptCurve, frozenCurve, benchmarkCurve, showBenchmark]);
+
+  if (!normalized || !activeRun) {
+    return (
+      <div className="space-y-3 py-2 text-xs text-text-2" data-testid="ch4-walk-forward-opt">
+        <EditorialNote label="Wave 2 Rolling IS → OOS WFO Slot Ready:" tone="warn">
+          No <span className="font-mono text-text">walk_forward_opt.json</span> artifact is attached
+          to this Wave 1 snapshot yet. Unlike the 6{' '}
+          <strong className="font-medium text-text">
+            Frozen-Parameter Sequential Out-of-Sample Windows
+          </strong>{' '}
+          above, Rolling Walk-Forward Optimization re-optimizes strategy parameters inside each
+          chronological in-sample window (enforcing{' '}
+          <span className="font-mono text-text">purge_bars ≥ max_holding_bars</span> and{' '}
+          <span className="font-mono text-text">min_is_trades ≥ 5</span>), guards Walk-Forward
+          Efficiency as undefined whenever in-sample return ≤ 0, tracks normalized Parameter Drift
+          in [0, 1], excludes quarantined holdout dates strictly, and discloses exact{' '}
+          <span className="font-mono text-text">+additional_search_trials</span>.
+        </EditorialNote>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-hairline border border-hairline font-mono text-[10.5px] tabular-nums">
+          <div className="bg-surface p-2.5">
+            <div className="text-[9.5px] uppercase text-text-3">Frozen Discovery Sharpe</div>
+            <div className="text-text font-medium mt-0.5">
+              {fmtNum(frozenResult.stitchedSharpe, 2)}
+            </div>
+          </div>
+          <div className="bg-surface p-2.5">
+            <div className="text-[9.5px] uppercase text-text-3">Walk-Forward Efficiency</div>
+            <div className="text-text-3 mt-0.5">Awaiting Stage 2</div>
+          </div>
+          <div className="bg-surface p-2.5">
+            <div className="text-[9.5px] uppercase text-text-3">Parameter Drift [0–1]</div>
+            <div className="text-text-3 mt-0.5">Awaiting Stage 2</div>
+          </div>
+          <div className="bg-surface p-2.5">
+            <div className="text-[9.5px] uppercase text-text-3">Additional Search Trials</div>
+            <div className="text-text-3 mt-0.5">Awaiting Stage 2</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const aggWfe = activeRun.aggregate_wfe_ratio ?? activeRun.wfe_ratio ?? null;
+  const drift = resolveParameterDrift(activeRun.parameter_drift);
+  const modeTrials = activeRun.additional_search_trials ?? activeRun.wfo_additional_trials ?? 0;
+  const distinctTrials = normalized.distinctGridEvaluationsAcrossModes;
+  const hasBothModes = Boolean(normalized.rolling && normalized.anchored);
+
+  const foldAssessTone = (a: string | null | undefined) =>
+    a === 'Strong' ? 'good' : a === 'Survived' ? 'muted' : a === 'Weak' ? 'warn' : 'bad';
+
+  return (
+    <div className="space-y-5" data-testid="ch4-walk-forward-opt">
+      {/* Mode Switcher Bar: Rolling | Anchored + Benchmark Curve Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-hairline">
+        <div className="flex flex-wrap items-center gap-2.5" role="group" aria-label="Walk-Forward window mode">
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+            Window Mode:
+          </span>
+          {normalized.rolling && (
+            <ToggleTextButton
+              active={activeModeLabel === 'rolling'}
+              onClick={() => setWindowMode('rolling')}
+            >
+              Rolling ({normalized.rolling.is_sessions_config ?? 504}d IS)
+            </ToggleTextButton>
+          )}
+          {normalized.anchored && (
+            <ToggleTextButton
+              active={activeModeLabel === 'anchored'}
+              onClick={() => setWindowMode('anchored')}
+            >
+              Anchored (Expanding IS)
+            </ToggleTextButton>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 font-mono text-[10.5px] text-text-2 tabular-nums">
+          <span>
+            OOS span {activeRun.oos_span_start ?? '—'} → {activeRun.oos_span_end ?? '—'}
+          </span>
+          {benchmarkCurve.length >= 2 && (
+            <ToggleTextButton
+              active={showBenchmark}
+              onClick={() => setShowBenchmark((v) => !v)}
+            >
+              {showBenchmark ? `Hide ${ticker} Benchmark` : `Show ${ticker} Benchmark`}
+            </ToggleTextButton>
+          )}
+        </div>
+      </div>
+
+      {/* 6-Cell Rolling / Anchored WFO Scorecard */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px bg-hairline border-y border-hairline font-mono text-[11px] tabular-nums">
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Re-Opt OOS Sharpe</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              (activeRun.reopt_oos_sharpe ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+            }`}
+          >
+            {fmtNum(activeRun.reopt_oos_sharpe, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            vs Frozen {fmtNum(activeRun.frozen_oos_sharpe, 2)}
+            {activeRun.mean_is_sharpe != null && activeRun.mean_oos_sharpe != null
+              ? ` · IS ${activeRun.mean_is_sharpe.toFixed(2)}`
+              : ''}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Aggregate WFE</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              !isValidWfoRatio(aggWfe)
+                ? 'text-text-2'
+                : aggWfe >= 0.5
+                  ? 'text-mint'
+                  : aggWfe >= 0
+                    ? 'text-warn'
+                    : 'text-alert'
+            }`}
+          >
+            {formatGuardedWfoRatio(aggWfe)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {activeRun.profitable_folds_pct != null
+              ? `${activeRun.profitable_folds_pct.toFixed(0)}% folds > 0`
+              : 'Target ≥ 50%'}
+            {activeRun.oos_degradation_pct != null
+              ? ` · deg ${activeRun.oos_degradation_pct.toFixed(0)}%`
+              : ''}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Stitched OOS Return</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              (activeRun.reopt_total_return_pct ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+            }`}
+          >
+            {fmtPct(activeRun.reopt_total_return_pct, 2)}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            Frozen {fmtPct(activeRun.frozen_total_return_pct, 2)}
+            {activeRun.benchmark_total_return_pct != null
+              ? ` · ${ticker} ${fmtPct(activeRun.benchmark_total_return_pct, 1)}`
+              : ''}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Parameter Drift</div>
+          <div
+            className={`mt-0.5 text-sm font-medium ${
+              (drift.score ?? 0) <= 0.15
+                ? 'text-mint'
+                : (drift.score ?? 0) <= 0.35
+                  ? 'text-warn'
+                  : 'text-alert'
+            }`}
+          >
+            {drift.score != null ? drift.score.toFixed(3) : '—'}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {drift.verdict ?? 'Normalized [0, 1]'}
+            {drift.uniqueParamSets != null ? ` (${drift.uniqueParamSets} sets)` : ''}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Purge / Min IS / Grid</div>
+          <div className="mt-0.5 text-sm font-medium text-text">
+            {activeRun.purge_bars}b / ≥{activeRun.min_is_trades}
+            {activeRun.grid_size != null ? ` / ${activeRun.grid_size}` : ''}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {activeRun.n_folds} {activeModeLabel} folds
+            {activeRun.fallback_folds_count != null
+              ? ` · ${activeRun.fallback_folds_count} fallbacks`
+              : ''}
+          </div>
+        </div>
+        <div className="bg-surface p-2.5">
+          <div className="text-[9.5px] uppercase text-text-3">Additional Search Trials</div>
+          <div className="mt-0.5 text-sm font-medium text-warn">
+            +{modeTrials.toLocaleString()}
+          </div>
+          <div className="text-[9.5px] text-text-3">
+            {distinctTrials != null && hasBothModes
+              ? `${distinctTrials.toLocaleString()} distinct across modes`
+              : 'Added to DSR budget'}
+          </div>
+        </div>
+      </div>
+
+      {/* Additional Search Trials & Holdout Isolation Notice */}
+      <EditorialNote label="Multiple-testing & holdout disclosure:" tone="warn">
+        {activeModeLabel === 'anchored' ? 'Anchored' : 'Rolling'} parameter re-optimization
+        evaluated{' '}
+        <span className="font-mono text-text font-medium">
+          +{modeTrials.toLocaleString()} additional search trials
+        </span>
+        {distinctTrials != null && hasBothModes ? (
+          <>
+            {' '}
+            (
+            <span className="font-mono text-text font-medium">
+              {distinctTrials.toLocaleString()} distinct grid evaluations across Rolling + Anchored
+              modes
+            </span>
+            )
+          </>
+        ) : null}{' '}
+        strictly inside discovery ({activeRun.discovery_start ?? '2019-01-02'} →{' '}
+        {activeRun.discovery_end ?? '2025-09-16'}; quarantined holdout{' '}
+        {activeRun.holdout_excluded !== false ? 'strictly excluded' : 'audit required'}). Account
+        for these extra search trials when interpreting Deflated Sharpe Ratio (DSR).
+      </EditorialNote>
+
+      {/* Re-Optimized vs Frozen vs Benchmark Stitched OOS Curve + IS vs OOS Bars */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {curveSvg && (
+          <div className="lg:col-span-7 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-text-2">
+              <span className="uppercase tracking-[0.04em] text-text">
+                Stitched Re-Optimized vs. Frozen{showBenchmark && benchmarkCurve.length >= 2 ? ` vs. ${ticker} Benchmark` : ''} (%)
+              </span>
+              <span>
+                Solid: Re-Opt · Dashed: Frozen
+                {showBenchmark && benchmarkCurve.length >= 2 ? ` · Dotted: ${ticker}` : ''}
+              </span>
+            </div>
+            <svg
+              viewBox="0 0 600 220"
+              className="w-full h-auto block select-none"
+              role="img"
+              aria-label={`Stitched ${activeModeLabel} walk-forward re-optimized equity curve compared against frozen parameter defaults and ${ticker} benchmark`}
+            >
+              {(() => {
+                const w = 600;
+                const h = 220;
+                const pL = 48;
+                const pR = 14;
+                const pT = 14;
+                const pB = 26;
+                const iW = w - pL - pR;
+                const iH = h - pT - pB;
+                const n = Math.max(1, curveSvg.pts.length - 1);
+                const toX = (idx: number) => pL + (idx / n) * iW;
+                const toY = (pct: number) =>
+                  pT +
+                  (1 - (pct - curveSvg.yMin) / Math.max(1e-6, curveSvg.yMax - curveSvg.yMin)) * iH;
+                const stride = Math.max(1, Math.floor(curveSvg.pts.length / 200));
+                const reoptD = curveSvg.pts
+                  .map((pt, idx) => ({ pt, idx }))
+                  .filter(({ idx }) => idx % stride === 0 || idx === n)
+                  .map(
+                    ({ pt, idx }, k) =>
+                      `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pt.reoptPct).toFixed(1)}`,
+                  )
+                  .join(' ');
+                const frozenD = curveSvg.pts
+                  .map((pt, idx) => ({ pt, idx }))
+                  .filter(({ pt, idx }) => pt.frozenPct != null && (idx % stride === 0 || idx === n))
+                  .map(
+                    ({ pt, idx }, k) =>
+                      `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pt.frozenPct!).toFixed(1)}`,
+                  )
+                  .join(' ');
+                const benchD = showBenchmark
+                  ? curveSvg.pts
+                      .map((pt, idx) => ({ pt, idx }))
+                      .filter(
+                        ({ pt, idx }) => pt.benchPct != null && (idx % stride === 0 || idx === n),
+                      )
+                      .map(
+                        ({ pt, idx }, k) =>
+                          `${k === 0 ? 'M' : 'L'}${toX(idx).toFixed(1)},${toY(pt.benchPct!).toFixed(1)}`,
+                      )
+                      .join(' ')
+                  : '';
+
+                return (
+                  <>
+                    {[0, 0.5, 1].map((t) => {
+                      const pct = curveSvg.yMin + t * (curveSvg.yMax - curveSvg.yMin);
+                      const y = toY(pct);
+                      return (
+                        <g key={t}>
+                          <line
+                            x1={pL}
+                            x2={w - pR}
+                            y1={y}
+                            y2={y}
+                            stroke="var(--hairline)"
+                            strokeDasharray="2 3"
+                          />
+                          <text
+                            x={pL - 6}
+                            y={y + 3}
+                            textAnchor="end"
+                            fontSize="9.5"
+                            fontFamily="var(--f-mono)"
+                            fill="var(--text-3)"
+                          >
+                            {`${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    <line
+                      x1={pL}
+                      x2={w - pR}
+                      y1={toY(0)}
+                      y2={toY(0)}
+                      stroke="var(--hairline-strong)"
+                    />
+                    {benchD && (
+                      <path
+                        d={benchD}
+                        fill="none"
+                        stroke="var(--text-3)"
+                        strokeWidth={1.25}
+                        strokeDasharray="2 3"
+                      />
+                    )}
+                    {frozenD && (
+                      <path
+                        d={frozenD}
+                        fill="none"
+                        stroke="var(--text-2)"
+                        strokeWidth={1.6}
+                        strokeDasharray="4 3"
+                      />
+                    )}
+                    <path d={reoptD} fill="none" stroke={SERIES_PALETTE.strategy} strokeWidth={2.2} />
+                    {[0, 0.5, 1].map((t) => {
+                      const idx = Math.round(t * n);
+                      return (
+                        <text
+                          key={t}
+                          x={toX(idx)}
+                          y={h - 7}
+                          textAnchor={t === 0 ? 'start' : t === 1 ? 'end' : 'middle'}
+                          fontSize="9.5"
+                          fontFamily="var(--f-mono)"
+                          fill="var(--text-3)"
+                        >
+                          {curveSvg.pts[idx]?.date.slice(0, 7) ?? ''}
+                        </text>
+                      );
+                    })}
+                  </>
+                );
+              })()}
+            </svg>
+          </div>
+        )}
+
+        {/* Per-fold IS vs OOS vs Frozen Sharpe Bars */}
+        <div className={curveSvg ? 'lg:col-span-5 space-y-2' : 'lg:col-span-12 space-y-2'}>
+          <div className="font-mono text-[10px] uppercase tracking-[0.04em] text-text">
+            In-Sample vs. Out-of-Sample Fold Sharpes ({activeModeLabel})
+          </div>
+          <div className="h-[220px] w-full">
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={foldBarData} margin={{ top: 8, right: 10, left: 4, bottom: 16 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--hairline)" />
+                <XAxis dataKey="fold" tick={{ fontSize: 9.5, fill: 'var(--text-2)' }} />
+                <YAxis tick={{ fontSize: 9.5, fill: 'var(--text-2)' }} width={34} />
+                <ReferenceLine y={0} stroke="var(--text-2)" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--hairline-strong)',
+                    color: 'var(--text)',
+                    fontSize: 11,
+                  }}
+                />
+                <Bar
+                  dataKey="isSharpe"
+                  name="In-Sample Sharpe"
+                  fill="var(--text-3)"
+                  fillOpacity={0.45}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="oosSharpe"
+                  name="Re-Opt OOS Sharpe"
+                  fill={SERIES_PALETTE.strategy}
+                  fillOpacity={0.85}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="frozenSharpe"
+                  name="Frozen OOS Sharpe"
+                  fill="var(--mint)"
+                  fillOpacity={0.65}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Parameter Drift Trajectory Table & Per-Fold Details */}
+      <div className="er-table-scroll overflow-x-auto border-y border-hairline">
+        <table
+          className="w-full border-collapse text-left font-mono text-[10.5px] tabular-nums"
+          data-testid="ch4-wfo-folds-table"
+        >
+          <thead>
+            <tr className="border-b border-hairline-strong text-text-2">
+              <th className="sticky left-0 z-10 bg-surface py-1.5 pr-3 font-normal">
+                Fold &amp; OOS Window
+              </th>
+              <th className="py-1.5 px-2 font-normal">Regime</th>
+              <th className="py-1.5 px-2 text-right font-normal">IS Sharpe</th>
+              <th className="py-1.5 px-2 text-right font-normal">OOS Sharpe</th>
+              <th className="py-1.5 px-2 text-right font-normal">Frozen OOS</th>
+              <th className="py-1.5 px-2 text-right font-normal">WFE</th>
+              <th className="py-1.5 px-2 text-right font-normal">Sharpe Ret.</th>
+              <th className="py-1.5 px-2 text-right font-normal">Trades (IS/OOS)</th>
+              <th className="py-1.5 px-2 text-right font-normal">Win Rate</th>
+              <th className="py-1.5 px-2 text-center font-normal">Fallback</th>
+              <th className="py-1.5 px-2 text-right font-normal">Assessment</th>
+              {paramKeys.map((pk) => (
+                <th key={pk} className="py-1.5 pl-2 text-right font-normal">
+                  {pk}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {activeRun.folds.map((f, idx) => {
+              const fid = f.fold_id ?? f.fold_idx ?? idx;
+              const isFallback = Boolean(f.fallback_used ?? f.fallback_to_default);
+              const wfeValid = isValidWfoRatio(f.wfe_ratio);
+              const srRetValid = isValidWfoRatio(f.sharpe_retention);
+              return (
+                <tr key={fid}>
+                  <td className="sticky left-0 z-10 bg-surface py-1.5 pr-3 whitespace-nowrap">
+                    <span className="font-medium text-text">Fold {fid + 1}</span>
+                    <span className="block text-[9.5px] text-text-3">
+                      OOS {f.oos_start} → {f.oos_end}
+                    </span>
+                  </td>
+                  <td className="py-1.5 px-2 text-text-2 whitespace-nowrap">
+                    {f.dominant_regime ?? '—'}
+                  </td>
+                  <td className="py-1.5 px-2 text-right text-text-2">{fmtNum(f.is_sharpe, 2)}</td>
+                  <td
+                    className={`py-1.5 px-2 text-right font-medium ${
+                      (f.oos_sharpe ?? 0) >= 0 ? 'text-mint' : 'text-alert'
+                    }`}
+                  >
+                    {fmtNum(f.oos_sharpe, 2)}
+                  </td>
+                  <td className="py-1.5 px-2 text-right text-text-2">
+                    {fmtNum(f.frozen_oos_sharpe, 2)}
+                  </td>
+                  <td
+                    className="py-1.5 px-2 text-right text-text whitespace-nowrap"
+                    title={wfeValid ? undefined : 'Undefined (non-positive / near-zero IS)'}
+                  >
+                    {formatGuardedWfoRatio(f.wfe_ratio)}
+                  </td>
+                  <td
+                    className="py-1.5 px-2 text-right text-text-2 whitespace-nowrap"
+                    title={srRetValid ? undefined : 'Undefined (non-positive / near-zero IS)'}
+                  >
+                    {formatGuardedWfoRatio(f.sharpe_retention)}
+                  </td>
+                  <td className="py-1.5 px-2 text-right text-text-2 whitespace-nowrap">
+                    {f.is_trades} / {f.oos_trades}
+                  </td>
+                  <td className="py-1.5 px-2 text-right text-text-2">
+                    {f.oos_win_rate != null ? `${(f.oos_win_rate * 100).toFixed(0)}%` : '—'}
+                  </td>
+                  <td className="py-1.5 px-2 text-center">
+                    {isFallback ? (
+                      <StatusWord tone="warn">{f.fallback_reason ?? 'Fallback'}</StatusWord>
+                    ) : (
+                      <span className="text-text-3">No</span>
+                    )}
+                  </td>
+                  <td className="py-1.5 px-2 text-right">
+                    {f.assessment ? (
+                      <StatusWord tone={foldAssessTone(f.assessment)}>{f.assessment}</StatusWord>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  {paramKeys.map((pk) => (
+                    <td key={pk} className="py-1.5 pl-2 text-right text-text">
+                      {f.selected_params?.[pk] != null ? String(f.selected_params[pk]) : '—'}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -17,8 +17,11 @@ import {
   AppendixDrawer,
   ChapterMasthead,
   ChapterSynthesisCard,
+  EditorialAsymmetricSpread,
+  EditorialBand,
   EditorialExhibit,
   EditorialNote,
+  EditorialProseColumns,
   ExhibitNarrativeReading,
   ExhibitNarrativeSetup,
   GlossaryTerm,
@@ -513,16 +516,18 @@ export function Chapter6Size({
       </ChapterMasthead>
 
       {/* Bridging Prose → Exhibits 1 & 2: Capital Desk & Square-Root Impact Curve */}
-      <div className="er-prose">
+      <EditorialProseColumns columns={2}>
         <p>
           Use the desk below to step capital from{' '}
           <span className="font-mono text-text">$50K</span> to{' '}
           <span className="font-mono text-text">$25M</span> and switch between tested 10% notional
-          and Kelly-derived sizing rules (always capped at 1× unlevered equity). Only{' '}
-          <span className="font-mono text-text">$100K</span> at 10% notional is directly measured;
-          every other point is a square-root impact projection.
+          and Kelly-derived sizing rules (always capped at 1× unlevered equity).
         </p>
-      </div>
+        <p>
+          Only <span className="font-mono text-text">$100K</span> at 10% notional is directly
+          measured; every other point is a square-root market-impact projection.
+        </p>
+      </EditorialProseColumns>
 
       {/* Calculator Desk: 4-col sticky controls beside 8-col live outputs */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -1203,10 +1208,11 @@ export function Chapter6Size({
           />
         }
       >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Capacity Summary (5 cols) */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="grid grid-cols-2 gap-px bg-hairline border-y border-hairline">
+        <EditorialAsymmetricSpread
+          ratio="42/58"
+          primary={
+            <div className="space-y-5">
+              <EditorialBand cols={2} hairlineGrid>
               <div className="bg-surface p-3.5">
                 <div className="font-mono text-[10px] uppercase text-text-2">
                   Break-Even Capital (Point Estimate)
@@ -1227,7 +1233,7 @@ export function Chapter6Size({
                 </div>
                 <div className="text-[11px] text-text-2 mt-0.5">Peak net-profit scale</div>
               </div>
-            </div>
+              </EditorialBand>
 
             <EditorialNote label="Why point-estimate capacity looks large:" tone="warn">
               Observed Tier-2 impact averages only{' '}
@@ -1254,9 +1260,9 @@ export function Chapter6Size({
               )}
             </EditorialNote>
           </div>
-
-          {/* Sizing Comparison Table (7 cols) */}
-          <div className="lg:col-span-7 overflow-x-auto">
+          }
+          secondary={
+            <div className="er-table-scroll overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-hairline-strong font-mono text-[10px] uppercase tracking-[0.04em] text-text-2">
@@ -1303,7 +1309,8 @@ export function Chapter6Size({
               </tbody>
             </table>
           </div>
-        </div>
+          }
+        />
         </EditorialExhibit>
         {navSlot('ch6_capacity_kelly') && (
           <ExhibitNarrativeReading
@@ -1705,7 +1712,10 @@ export function Chapter6Size({
               <p className="text-[11px] leading-relaxed text-text-2">
                 Peak-to-trough on mean equity curve (passport{' '}
                 <code className="font-mono text-text">bootstrap_max_dd_ci_upper</code> ={' '}
-                {p ? p.bootstrap_max_dd_ci_upper.toFixed(1) : '—'}).
+                {p && p.bootstrap_max_dd_ci_upper != null && Number.isFinite(p.bootstrap_max_dd_ci_upper)
+                  ? `${p.bootstrap_max_dd_ci_upper.toFixed(2)}%`
+                  : '—'}
+                ).
               </p>
             </div>
 

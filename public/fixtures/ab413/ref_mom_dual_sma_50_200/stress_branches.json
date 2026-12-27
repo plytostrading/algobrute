@@ -6,13 +6,13 @@
   "warped_stress_passed": true,
   "quantiles": {
     "min": -0.031783,
-    "p5": -0.013422,
-    "p25": -0.00869,
-    "p50": 0.00077,
-    "p75": 0.01913,
+    "p5": -0.011996,
+    "p25": -0.006609,
+    "p50": 0.004549,
+    "p75": 0.029702,
     "p95": 0.054515,
-    "max": 0.061008,
-    "mean": 0.008081
+    "max": 0.065513,
+    "mean": 0.011079
   },
   "branch_summaries": [
     {
@@ -24,10 +24,10 @@
     },
     {
       "branch_idx": 1,
-      "final_return_pct": -0.3935,
-      "max_dd_pct": 4.1609,
+      "final_return_pct": -0.537,
+      "max_dd_pct": 4.297,
       "trades": 7,
-      "sharpe": -0.0336
+      "sharpe": -0.0476
     },
     {
       "branch_idx": 2,
@@ -52,10 +52,10 @@
     },
     {
       "branch_idx": 5,
-      "final_return_pct": -0.8611,
-      "max_dd_pct": 4.452,
+      "final_return_pct": -0.9961,
+      "max_dd_pct": 4.8647,
       "trades": 8,
-      "sharpe": -0.094
+      "sharpe": -0.1025
     },
     {
       "branch_idx": 6,
@@ -115,10 +115,10 @@
     },
     {
       "branch_idx": 14,
-      "final_return_pct": 0.1182,
-      "max_dd_pct": 4.5824,
+      "final_return_pct": 0.0706,
+      "max_dd_pct": 5.2293,
       "trades": 7,
-      "sharpe": 0.0202
+      "sharpe": 0.0145
     },
     {
       "branch_idx": 15,
@@ -129,17 +129,17 @@
     },
     {
       "branch_idx": 16,
-      "final_return_pct": -1.0329,
-      "max_dd_pct": 4.6064,
-      "trades": 17,
-      "sharpe": -0.0792
+      "final_return_pct": 1.0256,
+      "max_dd_pct": 4.6059,
+      "trades": 15,
+      "sharpe": 0.0962
     },
     {
       "branch_idx": 17,
-      "final_return_pct": -1.361,
-      "max_dd_pct": 3.8337,
-      "trades": 7,
-      "sharpe": -0.1558
+      "final_return_pct": 3.655,
+      "max_dd_pct": 4.731,
+      "trades": 28,
+      "sharpe": 0.2179
     },
     {
       "branch_idx": 18,
@@ -157,10 +157,10 @@
     },
     {
       "branch_idx": 20,
-      "final_return_pct": 6.1008,
-      "max_dd_pct": 3.5351,
-      "trades": 22,
-      "sharpe": 0.3936
+      "final_return_pct": 6.5513,
+      "max_dd_pct": 3.5207,
+      "trades": 23,
+      "sharpe": 0.4273
     },
     {
       "branch_idx": 21,
@@ -171,10 +171,10 @@
     },
     {
       "branch_idx": 22,
-      "final_return_pct": -0.8926,
-      "max_dd_pct": 4.8967,
+      "final_return_pct": -0.8982,
+      "max_dd_pct": 5.3551,
       "trades": 7,
-      "sharpe": -0.0689
+      "sharpe": -0.0663
     },
     {
       "branch_idx": 23,

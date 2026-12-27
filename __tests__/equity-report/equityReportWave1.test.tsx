@@ -101,7 +101,7 @@ describe('EquityReportShell (Wave 1 — AB-415 & AB-416)', () => {
     expect(screen.queryByText('Removed Trades')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Evidence' }));
     expect(screen.getByText('Removed Trades')).toBeInTheDocument();
-    expect(screen.getByText(/sharpe_mean=1\.0191/)).toBeInTheDocument();
+    expect(screen.getByText(/sharpe_mean=1\.0596/)).toBeInTheDocument();
 
     // Navigate to Chapter 2 · The Idea
     await user.click(screen.getByRole('button', { name: '2 · Idea' }));

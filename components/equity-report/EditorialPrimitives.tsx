@@ -282,13 +282,13 @@ export function ChapterLead({
         </div>
       </div>
 
-      <h2 className="font-display text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance max-w-4xl">
+      <h2 className="font-display text-[30px] sm:text-[32px] leading-[1.16] font-normal tracking-[-0.018em] text-text text-balance">
         {headline}
       </h2>
 
-      <p className="text-[15px] leading-[1.65] text-text-2 max-w-[74ch]">
-        {narrative}
-      </p>
+      <div className="er-prose-cols er-prose-cols--2">
+        <p>{narrative}</p>
+      </div>
 
       {children}
 
@@ -842,6 +842,202 @@ export function AppendixDrawer({
   );
 }
 
+// ---------------------------------------------------------------------------
+// Version 10.4 Mixed 1/2/3/4-Column + Floated Text-Wrap Editorial Primitives
+// ---------------------------------------------------------------------------
+
+export interface EditorialProseColumnsProps {
+  /** Balanced magazine column count on desktop (>= 1024px for 2, >= 1600px for 3). Default 2. */
+  columns?: 2 | 3;
+  /** On >= 2200px ultrawide displays, allow 2-column prose to expand to 3 columns to preserve 48ch–70ch measure. Default true. */
+  ultrawideExpand?: boolean;
+  /** Render subtle 1px hairline column-rule between columns. Default true. */
+  ruled?: boolean;
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * Balanced multi-column editorial prose with hairline `column-rule`.
+ * Collapses cleanly to 1 column on < 1024px viewports and inside narrow spread slots.
+ */
+export function EditorialProseColumns({
+  columns = 2,
+  ultrawideExpand = true,
+  ruled = true,
+  children,
+  className = '',
+}: EditorialProseColumnsProps) {
+  const classes = [
+    'er-prose-cols',
+    columns === 3 ? 'er-prose-cols--3' : 'er-prose-cols--2',
+    !ruled ? 'er-prose-cols--unruled' : '',
+    columns === 2 && !ultrawideExpand ? 'er-prose-cols--no-ultrawide' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className={classes} data-er-prose-columns={columns}>
+      {children}
+    </div>
+  );
+}
+
+export interface EditorialFloatSpreadProps {
+  /** Side on which to float the visual at >= 900px / >= 1024px. Default 'right'. */
+  side?: 'right' | 'left';
+  /** Percentage width of the floated visual on >= 1024px desktops (50 | 52 | 54). Default 52. */
+  visualWidth?: 50 | 52 | 54;
+  /** Floated chart, figure, or table. Un-floats to 100% width on < 900px screens. */
+  visual: ReactNode;
+  /** Narrative prose / commentary wrapping beside and underneath the floated visual. */
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * True CSS `float: right` / `float: left` editorial spread with `flow-root` clearfix.
+ * Narrative flows beside and underneath the figure on landscape tablet & desktop,
+ * and stacks cleanly at 100% width on portrait tablet and phone.
+ */
+export function EditorialFloatSpread({
+  side = 'right',
+  visualWidth = 52,
+  visual,
+  children,
+  className = '',
+}: EditorialFloatSpreadProps) {
+  const visualStyle = {
+    '--er-float-w': `${visualWidth}%`,
+  } as CSSProperties;
+
+  return (
+    <div
+      className={`er-float-spread ${className}`.trim()}
+      data-er-float-side={side}
+    >
+      <div
+        className={`er-float-visual ${
+          side === 'left' ? 'er-float-visual--left' : 'er-float-visual--right'
+        }`}
+        style={visualStyle}
+      >
+        {visual}
+      </div>
+      <div className="er-float-body">{children}</div>
+    </div>
+  );
+}
+
+export type AsymmetricRatio = '62/38' | '38/62' | '58/42' | '42/58';
+
+export interface EditorialAsymmetricSpreadProps {
+  /** Column split ratio on >= 900px viewports. Default '62/38'. */
+  ratio?: AsymmetricRatio;
+  /** Left column content (e.g. primary visual or framing column). */
+  primary: ReactNode;
+  /** Right column content (e.g. reading/collateral column or visual). */
+  secondary: ReactNode;
+  /** Quiet 1px hairline divider between columns. Default true. */
+  ruled?: boolean;
+  /** Vertical grid alignment. Default 'start'. */
+  align?: 'start' | 'stretch' | 'center';
+  className?: string;
+}
+
+const ASYMMETRIC_CLASS_BY_RATIO: Record<AsymmetricRatio, string> = {
+  '62/38': 'er-asymmetric--62-38',
+  '38/62': 'er-asymmetric--38-62',
+  '58/42': 'er-asymmetric--58-42',
+  '42/58': 'er-asymmetric--42-58',
+};
+
+/**
+ * Asymmetric 2-column editorial spread pairing a visual with framing, reading, or collateral.
+ * Collapses cleanly to a single column on portrait tablet & phone (< 900px).
+ */
+export function EditorialAsymmetricSpread({
+  ratio = '62/38',
+  primary,
+  secondary,
+  ruled = true,
+  align = 'start',
+  className = '',
+}: EditorialAsymmetricSpreadProps) {
+  const alignClass =
+    align === 'stretch'
+      ? 'er-asymmetric--align-stretch'
+      : align === 'center'
+        ? 'er-asymmetric--align-center'
+        : '';
+
+  const classes = [
+    'er-asymmetric',
+    ASYMMETRIC_CLASS_BY_RATIO[ratio],
+    ruled ? 'er-asymmetric--ruled' : '',
+    alignClass,
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className={classes} data-er-asymmetric-ratio={ratio}>
+      <div className="min-w-0">{primary}</div>
+      <div className="min-w-0">{secondary}</div>
+    </div>
+  );
+}
+
+export interface EditorialBandProps {
+  /** Column count on wide displays; collapses cleanly 4→2→1, 3→2→1, 2→1. */
+  cols: 1 | 2 | 3 | 4;
+  /** Render 1px hairline cell borders across the band (Warm Paper editorial grid). Default false. */
+  hairlineGrid?: boolean;
+  /** Spacing density when hairlineGrid is false. Default 'normal'. */
+  gap?: 'tight' | 'normal' | 'wide';
+  /** Optional accessible label applied to the grid container. */
+  ariaLabel?: string;
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * Multi-column editorial band supporting 1, 2, 3, or 4 columns with responsive cascade:
+ * 4 → 2 → 1, 3 → 2 → 1, 2 → 1 across ultrawide, 24" display, tablet, and phone.
+ */
+export function EditorialBand({
+  cols,
+  hairlineGrid = false,
+  gap = 'normal',
+  ariaLabel,
+  children,
+  className = '',
+}: EditorialBandProps) {
+  const classes = [
+    'er-band',
+    `er-band--${cols}`,
+    hairlineGrid ? 'er-band--hairline' : '',
+    !hairlineGrid && gap === 'tight' ? 'er-band--tight' : '',
+    !hairlineGrid && gap === 'wide' ? 'er-band--wide' : '',
+    className,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div
+      className={classes}
+      aria-label={ariaLabel}
+      data-er-band-cols={cols}
+    >
+      {children}
+    </div>
+  );
+}
+
 export interface ChapterMastheadProps {
   chapterId?: ReportChapterId;
   avatar?: {
@@ -861,14 +1057,19 @@ export interface ChapterMastheadProps {
   evidenceStrip?: ReactNode;
   /** When explicitly false, hides evidenceStrip (Story mode). Defaults to true when evidenceStrip is provided. */
   evidenceMode?: boolean;
-  /** Multi-paragraph editorial prose rendered inside `.er-prose`. */
+  /** Optional right-hand marginalia column paired beside the opening prose. */
+  marginalia?: ReactNode;
+  /** Balanced column count for opening prose when marginalia is omitted. Default 2. */
+  proseColumns?: 1 | 2 | 3;
+  /** Multi-paragraph editorial prose flowing across balanced columns or beside marginalia. */
   children?: ReactNode;
   className?: string;
 }
 
 /**
  * Editorial chapter masthead pairing the chapter's watercolor animal avatar
- * with eyebrow metadata, serif headline, multi-paragraph prose, and optional evidence strip.
+ * with eyebrow metadata, serif headline, balanced multi-column opening prose
+ * (or prose + right marginalia), and optional evidence strip.
  */
 export function ChapterMasthead({
   chapterId,
@@ -879,6 +1080,8 @@ export function ChapterMasthead({
   lens,
   evidenceStrip,
   evidenceMode = true,
+  marginalia,
+  proseColumns = 2,
   children,
   className = '',
 }: ChapterMastheadProps) {
@@ -896,14 +1099,14 @@ export function ChapterMasthead({
     <header className={`pb-7 border-b border-hairline space-y-4 ${className}`.trim()}>
       <div className="flex flex-col sm:flex-row sm:items-start gap-5">
         {resolvedAvatar && (
-          <div className="er-avatar-frame w-[72px] h-[72px] sm:w-[112px] sm:h-[112px]">
+          <div className="er-avatar-frame w-[72px] h-[72px] sm:w-[104px] sm:h-[104px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={resolvedAvatar.src}
               alt={resolvedAvatar.alt}
-              width={112}
-              height={112}
-              className="w-[72px] h-[72px] sm:w-[112px] sm:h-[112px] object-contain select-none"
+              width={104}
+              height={104}
+              className="w-[72px] h-[72px] sm:w-[104px] sm:h-[104px] object-contain select-none"
             />
           </div>
         )}
@@ -929,11 +1132,32 @@ export function ChapterMasthead({
             </div>
           </div>
 
-          <h2 className="font-display text-[32px] leading-[1.15] font-normal tracking-[-0.018em] text-text text-balance max-w-4xl">
+          <h2 className="font-display text-[28px] sm:text-[32px] leading-[1.15] font-normal tracking-[-0.018em] text-text text-balance">
             {headline}
           </h2>
 
-          {children && <div className="er-prose">{children}</div>}
+          {marginalia ? (
+            <div className="er-masthead-split">
+              {children && (
+                <div className="er-prose er-masthead-prose-inner">{children}</div>
+              )}
+              <aside
+                className="er-masthead-marginalia"
+                aria-label="Chapter marginalia"
+              >
+                {marginalia}
+              </aside>
+            </div>
+          ) : (
+            children &&
+            (proseColumns === 1 ? (
+              <div className="er-prose">{children}</div>
+            ) : (
+              <EditorialProseColumns columns={proseColumns}>
+                {children}
+              </EditorialProseColumns>
+            ))
+          )}
         </div>
       </div>
 
@@ -1010,7 +1234,7 @@ export function ScenarioBar({
       aria-label="Scenario controls"
     >
       {expanded && (
-        <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-3.5 border-b border-hairline">
+        <div className="er-container py-3.5 border-b border-hairline">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end font-mono text-[11px]">
             <label className="space-y-1 block">
               <span className="text-[10px] uppercase tracking-[0.06em] text-text-3 block">
@@ -1160,7 +1384,7 @@ export function ScenarioBar({
       )}
 
       {/* Compact ~40px collapsed summary bar */}
-      <div className="max-w-[1380px] mx-auto px-5 sm:px-8 h-10 flex items-center justify-between gap-4 font-mono text-[11px]">
+      <div className="er-container er-scenario-bar-inner h-10 flex items-center justify-between gap-4 font-mono text-[11px]">
         <div className="flex items-center gap-x-3 gap-y-1 min-w-0 overflow-x-auto whitespace-nowrap text-text-2">
           <span className="uppercase tracking-[0.06em] text-[10px] text-text-3 shrink-0">
             Scenario
@@ -1239,9 +1463,9 @@ export function ChapterFooterNav({
   return (
     <nav
       aria-label="Chapter sequence navigation"
-      className={`border-t border-hairline pt-6 mt-8 flex flex-wrap items-center justify-between gap-4 text-xs ${className}`.trim()}
+      className={`er-footer-nav border-t border-hairline pt-6 mt-8 flex flex-wrap items-center justify-between gap-4 text-xs ${className}`.trim()}
     >
-      <div className="min-w-[140px]">
+      <div className="min-w-0 sm:min-w-[140px]">
         {prevChapter ? (
           <button
             type="button"
@@ -1266,7 +1490,7 @@ export function ChapterFooterNav({
         Back to Library Wall
       </button>
 
-      <div className="min-w-[140px] text-right">
+      <div className="min-w-0 sm:min-w-[140px] text-right">
         {nextChapter ? (
           <button
             type="button"
@@ -1293,7 +1517,7 @@ export function ChapterFooterNav({
 
 /**
  * Plain-English framing paragraph placed directly above an exhibit.
- * Zero box, zero border, zero pills.
+ * Flows cleanly across balanced columns on wide displays with zero box, zero border, zero pills.
  */
 export function ExhibitNarrativeSetup({
   text,
@@ -1304,7 +1528,7 @@ export function ExhibitNarrativeSetup({
 }) {
   if (!text) return null;
   return (
-    <div className={`er-prose ${className}`.trim()}>
+    <div className={`er-setup-prose ${className}`.trim()}>
       <p>{text}</p>
     </div>
   );
@@ -1315,36 +1539,80 @@ export interface ExhibitNarrativeReadingProps {
   crossReference?: string | null;
   collateralLinks?: readonly CollateralEdge[];
   onJumpCollateral?: (targetChapter: ReportChapterId, targetAnchor: string) => void;
+  /** Optional custom heading for the left column. Default 'Reading the evidence'. */
+  readingLabel?: string;
+  /** Optional custom heading for the right column. Default 'Cross-exhibit collateral'. */
+  collateralLabel?: string;
+  /** Default 'split' renders 2 balanced columns below full-width exhibits; 'stack' forces 1 column. */
+  layout?: 'split' | 'stack';
   className?: string;
 }
 
 /**
- * Plain-English insight extraction + self-referential collateral bridge below an exhibit.
- * Uses quiet dotted inline links—zero tinted box, zero left-margin bars, zero pills.
+ * Plain-English 2-column reading split below full-width exhibits:
+ * Left: Reading the evidence · Right: Cross-exhibit collateral & jump links.
+ * Collapses cleanly to 1 column on narrow viewports or inside compact spread columns.
  */
 export function ExhibitNarrativeReading({
   reading,
   crossReference,
   collateralLinks = [],
   onJumpCollateral,
+  readingLabel = 'Reading the evidence',
+  collateralLabel = 'Cross-exhibit collateral',
+  layout = 'split',
   className = '',
 }: ExhibitNarrativeReadingProps) {
   const { navigateToCollateral } = useEquityReportScenario();
   const handleJump = onJumpCollateral ?? navigateToCollateral;
 
-  if (!reading && !crossReference) return null;
+  const hasCollateral = Boolean(crossReference || collateralLinks.length > 0);
+  if (!reading && !hasCollateral) return null;
+
+  if (reading && !hasCollateral) {
+    return (
+      <div
+        className={`pt-3 border-t border-hairline space-y-1.5 ${className}`.trim()}
+        data-er-narrative-reading="true"
+      >
+        <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+          {readingLabel}
+        </div>
+        <EditorialProseColumns columns={2} ruled={false}>
+          <p>{reading}</p>
+        </EditorialProseColumns>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`er-prose pt-2 space-y-2 ${className}`.trim()}
+      className={`er-reading-split ${
+        layout === 'stack' ? 'er-reading-split--stack' : ''
+      } ${className}`.trim()}
       data-er-narrative-reading="true"
     >
-      {reading && <p>{reading}</p>}
-      {(crossReference || collateralLinks.length > 0) && (
-        <p className="text-[13.5px] leading-[1.62] text-text-2">
-          {crossReference}
+      {reading && (
+        <div className="er-reading-col space-y-1.5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+            {readingLabel}
+          </div>
+          <p>{reading}</p>
+        </div>
+      )}
+
+      {hasCollateral && (
+        <div className="er-collateral-col space-y-2">
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+            {collateralLabel}
+          </div>
+          {crossReference && (
+            <p className="text-[13.5px] leading-[1.62] text-text-2">
+              {crossReference}
+            </p>
+          )}
           {collateralLinks.length > 0 && (
-            <span className="inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1 ml-2 font-mono text-[11px]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 pt-0.5 font-mono text-[11px]">
               {collateralLinks.map((edge, idx) => (
                 <button
                   key={`${edge.targetChapter}-${edge.targetAnchor}-${idx}`}
@@ -1355,12 +1623,46 @@ export function ExhibitNarrativeReading({
                   {edge.label} →
                 </button>
               ))}
-            </span>
+            </div>
           )}
-        </p>
+        </div>
       )}
     </div>
   );
+}
+
+/**
+ * Deterministic sentence splitter for legacy single-string chapter syntheses so
+ * existing callers automatically gain a balanced 3-column editorial spread with
+ * zero text loss or invented figures.
+ */
+function splitSynthesisSentences(text: string): [string, string | null] {
+  const trimmed = text.trim();
+  if (!trimmed) return ['', null];
+
+  // Match sentence breaks followed by a capital letter, avoiding `Ch. 1` / `v2.5` / `e.g.`
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < trimmed.length - 2; i += 1) {
+    const ch = trimmed[i];
+    if ((ch === '.' || ch === '!' || ch === '?') && trimmed[i + 1] === ' ') {
+      const nextChar = trimmed[i + 2];
+      const prefix = trimmed.slice(Math.max(0, i - 3), i + 1);
+      const isAbbrev = /(?:Ch|vs|Dr|Mr|Ms|St|No|Eq)\.$/.test(prefix);
+      if (!isAbbrev && nextChar >= 'A' && nextChar <= 'Z') {
+        parts.push(trimmed.slice(start, i + 1).trim());
+        start = i + 2;
+      }
+    }
+  }
+  const remainder = trimmed.slice(start).trim();
+  if (remainder) parts.push(remainder);
+
+  if (parts.length >= 2) {
+    const splitIdx = Math.ceil(parts.length / 2);
+    return [parts.slice(0, splitIdx).join(' '), parts.slice(splitIdx).join(' ')];
+  }
+  return [trimmed, null];
 }
 
 export interface ChapterSynthesisCardProps {
@@ -1368,18 +1670,35 @@ export interface ChapterSynthesisCardProps {
   nextBridge?: string | null;
   nextChapterId?: ReportChapterId | null;
   onNavigateChapter?: (targetChapter: ReportChapterId) => void;
+  /** Optional explicit Column 1 ("What works") content overriding automatic split of `synthesis`. */
+  whatWorks?: ReactNode;
+  /** Optional explicit Column 2 ("Where it breaks") content overriding automatic split of `synthesis`. */
+  whereItBreaks?: ReactNode;
+  /** Optional explicit Column 3 ("Decision & next chapter") takeaway rendered above `nextBridge`. */
+  decisionTakeaway?: ReactNode;
+  /** Optional custom column eyebrow labels. */
+  whatWorksLabel?: string;
+  whereItBreaksLabel?: string;
+  decisionLabel?: string;
   className?: string;
 }
 
 /**
- * Quiet top-hairline editorial synthesis tying all exhibits in a chapter together
- * as mutually reinforcing collateral before the Layer 3 Technical Appendix.
+ * Quiet top-hairline 3-column editorial synthesis spread tying all exhibits in a chapter together:
+ * What works · Where it breaks · Decision & next chapter bridge.
+ * Collapses cleanly to 1 column on narrow viewports.
  */
 export function ChapterSynthesisCard({
   synthesis,
   nextBridge,
   nextChapterId,
   onNavigateChapter,
+  whatWorks,
+  whereItBreaks,
+  decisionTakeaway,
+  whatWorksLabel = 'What works',
+  whereItBreaksLabel = 'Where it breaks',
+  decisionLabel = 'Decision & next chapter',
   className = '',
 }: ChapterSynthesisCardProps) {
   const { navigateToCollateral } = useEquityReportScenario();
@@ -1387,8 +1706,14 @@ export function ChapterSynthesisCard({
     onNavigateChapter ??
     (navigateToCollateral ? (ch: ReportChapterId) => navigateToCollateral(ch) : undefined);
 
-  if (!synthesis) return null;
+  if (!synthesis && !whatWorks && !whereItBreaks && !decisionTakeaway) return null;
 
+  const [autoFirst, autoSecond] = synthesis
+    ? splitSynthesisSentences(synthesis)
+    : ['', null];
+
+  const col1 = whatWorks ?? (autoFirst || null);
+  const col2 = whereItBreaks ?? autoSecond;
   const nextMeta =
     nextChapterId != null
       ? REPORT_CHAPTERS.find((c) => c.id === nextChapterId) ?? null
@@ -1398,27 +1723,71 @@ export function ChapterSynthesisCard({
     <section
       aria-label="Chapter synthesis"
       data-er-chapter-synthesis="true"
-      className={`border-t border-hairline pt-5 space-y-2.5 ${className}`.trim()}
+      className={`border-t border-hairline pt-5 space-y-3.5 ${className}`.trim()}
     >
       <div className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-text-3">
         Chapter Synthesis
       </div>
-      <div className="er-prose space-y-2.5">
-        <p>{synthesis}</p>
-        {nextBridge && (
-          <p className="text-[13.5px] leading-[1.62] text-text-2">
-            {nextBridge}
-            {nextMeta && handleNav && (
+
+      <div className="er-synthesis-grid">
+        <div
+          className={`er-synthesis-col space-y-1.5 ${
+            !col2 ? 'lg:col-span-2' : ''
+          }`.trim()}
+        >
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-mint">
+            {whatWorksLabel}
+          </div>
+          {typeof col1 === 'string' ? <p>{col1}</p> : col1}
+        </div>
+
+        {col2 && (
+          <div className="er-synthesis-col space-y-1.5">
+            <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-warn">
+              {whereItBreaksLabel}
+            </div>
+            {typeof col2 === 'string' ? <p>{col2}</p> : col2}
+          </div>
+        )}
+
+        <div className="er-synthesis-col space-y-2">
+          <div className="font-mono text-[10px] uppercase tracking-[0.06em] text-text-3">
+            {decisionLabel}
+          </div>
+          {decisionTakeaway && (
+            <div className="text-[14px] leading-[1.62] text-text">
+              {decisionTakeaway}
+            </div>
+          )}
+          {nextBridge && (
+            <p className="text-[13.5px] leading-[1.62] text-text-2">
+              {nextBridge}
+            </p>
+          )}
+          {nextMeta && handleNav ? (
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={() => handleNav(nextMeta.id)}
-                className="ml-2 font-mono text-[11px] text-text hover:text-mint underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+                className="font-mono text-[11px] text-text hover:text-mint underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
               >
                 Continue to Ch. {nextMeta.id} · {nextMeta.title} →
               </button>
-            )}
-          </p>
-        )}
+            </div>
+          ) : (
+            handleNav && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleNav(0)}
+                  className="font-mono text-[11px] text-text-2 hover:text-text underline decoration-dotted underline-offset-4 transition-colors cursor-pointer"
+                >
+                  Return to Library Wall →
+                </button>
+              </div>
+            )
+          )}
+        </div>
       </div>
     </section>
   );
