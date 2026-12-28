@@ -310,13 +310,86 @@ export async function fetchPassport12CellMatrix(
   return parseApiJson<Passport12CellMatrix>(res);
 }
 
+/**
+ * Normalizes both live engine `BacktestExportReport` responses (`cpcv_analysis`,
+ * `bootstrap_analysis`, `monte_carlo_analysis`, `trade_bootstrap_analysis`) and
+ * legacy/AB-413 fixture snapshots (`cpcv`, `bootstrap`, `monte_carlo`) into a
+ * single `ExportValidationSnapshot` shape while preserving explicit `null` values
+ * (MAJ-22).
+ */
+export function normalizeExportValidationSnapshot(
+  raw: unknown,
+): ExportValidationSnapshot | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const obj = raw as Record<string, unknown>;
+  const meta =
+    obj.metadata && typeof obj.metadata === 'object' && !Array.isArray(obj.metadata)
+      ? (obj.metadata as ExportValidationSnapshot['metadata'])
+      : null;
+
+  const hasKey = (k: string): boolean =>
+    Object.prototype.hasOwnProperty.call(obj, k) && obj[k] !== undefined;
+
+  const cpcv = hasKey('cpcv')
+    ? (obj.cpcv as ExportValidationSnapshot['cpcv'])
+    : ((obj.cpcv_analysis as ExportValidationSnapshot['cpcv']) ?? null);
+  const bootstrap = hasKey('bootstrap')
+    ? (obj.bootstrap as ExportValidationSnapshot['bootstrap'])
+    : ((obj.bootstrap_analysis as ExportValidationSnapshot['bootstrap']) ?? null);
+  const monteCarlo = hasKey('monte_carlo')
+    ? (obj.monte_carlo as ExportValidationSnapshot['monte_carlo'])
+    : ((obj.monte_carlo_analysis as ExportValidationSnapshot['monte_carlo']) ?? null);
+  const tradeBootstrap = hasKey('trade_bootstrap')
+    ? (obj.trade_bootstrap as ExportValidationSnapshot['trade_bootstrap'])
+    : ((obj.trade_bootstrap_analysis as ExportValidationSnapshot['trade_bootstrap']) ?? null);
+
+  return {
+    ...(obj as ExportValidationSnapshot),
+    job_id:
+      (obj.job_id as string | null | undefined) ??
+      (meta?.job_id ?? null),
+    strategy_id:
+      (obj.strategy_id as string | null | undefined) ??
+      (meta?.strategy_id ?? null),
+    generated_at_utc:
+      (obj.generated_at_utc as string | null | undefined) ??
+      (meta?.generated_at ?? null),
+    metadata: meta,
+    executive_summary:
+      (obj.executive_summary as ExportValidationSnapshot['executive_summary']) ?? null,
+    passport: (obj.passport as ExportValidationSnapshot['passport']) ?? null,
+    cpcv,
+    bootstrap,
+    monte_carlo: monteCarlo,
+    trade_bootstrap: tradeBootstrap,
+    cpcv_analysis:
+      (obj.cpcv_analysis as ExportValidationSnapshot['cpcv_analysis']) ?? null,
+    bootstrap_analysis:
+      (obj.bootstrap_analysis as ExportValidationSnapshot['bootstrap_analysis']) ?? null,
+    monte_carlo_analysis:
+      (obj.monte_carlo_analysis as ExportValidationSnapshot['monte_carlo_analysis']) ?? null,
+    trade_bootstrap_analysis:
+      (obj.trade_bootstrap_analysis as ExportValidationSnapshot['trade_bootstrap_analysis']) ??
+      null,
+    trade_analytics:
+      (obj.trade_analytics as ExportValidationSnapshot['trade_analytics']) ?? null,
+    combinatorial_path_audit:
+      (obj.combinatorial_path_audit as Record<string, unknown> | null | undefined) ?? null,
+    hygiene: (obj.hygiene as Record<string, unknown> | null | undefined) ?? null,
+    note: (obj.note as string | null | undefined) ?? null,
+  };
+}
+
 export async function fetchExportValidation(
   jobId: string,
 ): Promise<ExportValidationSnapshot | null> {
   try {
     const res = await apiFetch(`/api/backtest/${encodeURIComponent(jobId)}/export`);
     if (!res.ok) return null;
-    return await parseApiJson<ExportValidationSnapshot>(res);
+    const raw = await parseApiJson<unknown>(res);
+    return normalizeExportValidationSnapshot(raw);
   } catch {
     return null;
   }
@@ -407,7 +480,7 @@ export async function fetchLiveEquityReportBundle(
     safeJson<BrakeCounterfactualSnapshot>(`/api/backtest/${jobId}/brake-counterfactual`),
     safeJson<StressEpisodesSnapshot>(`/api/backtest/${jobId}/stress-episodes`),
     safeJson<ClimateOutlookSnapshot>(`/api/backtest/${jobId}/climate-outlook`),
-    safeJson<ExportValidationSnapshot>(`/api/backtest/${jobId}/export`),
+    safeJson<unknown>(`/api/backtest/${jobId}/export`),
     safeJson<NullBenchmarkSnapshot>(`/api/backtest/${jobId}/null-benchmark`),
     safeJson<WalkForwardOptSnapshot>(`/api/backtest/${jobId}/walk-forward-opt`),
   ]);
@@ -441,7 +514,7 @@ export async function fetchLiveEquityReportBundle(
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
-    exportValidation,
+    exportValidation: normalizeExportValidationSnapshot(exportValidation),
     nullBenchmark,
     walkForwardOpt,
   };
@@ -1179,7 +1252,7 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     loadOptional<BrakeCounterfactualSnapshot>('brake_counterfactual.json'),
     loadOptional<StressEpisodesSnapshot>('stress_episodes.json'),
     loadOptional<ClimateOutlookSnapshot>('climate_outlook.json'),
-    loadOptional<ExportValidationSnapshot>('export_validation.json'),
+    loadOptional<unknown>('export_validation.json'),
     loadOptional<NullBenchmarkSnapshot>('null_benchmark.json'),
     loadOptional<WalkForwardOptSnapshot>('walk_forward_opt.json'),
   ]);
@@ -1232,7 +1305,7 @@ export async function fetchAB413Bundle(strategyId: string): Promise<EquityReport
     brakeCounterfactual,
     stressEpisodes,
     climateOutlook,
-    exportValidation,
+    exportValidation: normalizeExportValidationSnapshot(exportValidation),
     nullBenchmark,
     walkForwardOpt,
   };

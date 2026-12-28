@@ -657,8 +657,8 @@ describe('equityReportAnalytics v10 expansion', () => {
       expect(csv.split('\r\n')).toHaveLength(3);
     });
 
-    it('exports all 57 4-part plain-English glossary terms across 5 categories and chapter 0..8 watercolor avatars', () => {
-      expect(GLOSSARY_TERMS).toHaveLength(57);
+    it('exports all 62 4-part plain-English glossary terms across 5 categories and chapter 0..8 watercolor avatars', () => {
+      expect(GLOSSARY_TERMS).toHaveLength(62);
       expect(GLOSSARY_CATEGORIES).toHaveLength(5);
       expect(GLOSSARY_CATEGORIES.map((c) => c.id)).toEqual([
         'returns_risk',
@@ -682,6 +682,7 @@ describe('equityReportAnalytics v10 expansion', () => {
           'time_in_market',
           'pnl',
           'basis_points',
+          'ulcer_index',
         ],
         statistical_proof: [
           'dsr',
@@ -702,6 +703,8 @@ describe('equityReportAnalytics v10 expansion', () => {
           'parameter_drift',
           'path_consistency',
           'martingale_null_benchmark',
+          'n_eff',
+          'dpf_vs_rand',
         ],
         market_weather: [
           'market_regime',
@@ -723,6 +726,7 @@ describe('equityReportAnalytics v10 expansion', () => {
           'tier2_impact',
           'adv_liquidity',
           'lorenz_gini',
+          'pf_ex_top5',
         ],
         sizing_live_bot: [
           'var_cvar',
@@ -735,12 +739,13 @@ describe('equityReportAnalytics v10 expansion', () => {
           'circuit_breaker_counterfactual',
           'promotion_gates',
           'technical_indicators',
+          'decision_lens',
         ],
       };
 
       const allExpectedKeys = Object.values(expectedByCategory).flat();
-      expect(allExpectedKeys).toHaveLength(57);
-      expect(new Set(GLOSSARY_TERMS.map((g) => g.key)).size).toBe(57);
+      expect(allExpectedKeys).toHaveLength(62);
+      expect(new Set(GLOSSARY_TERMS.map((g) => g.key)).size).toBe(62);
 
       const seenAbbreviations = new Set<string>();
       for (const [catId, keys] of Object.entries(expectedByCategory) as Array<

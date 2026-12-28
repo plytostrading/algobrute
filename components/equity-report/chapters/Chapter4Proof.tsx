@@ -16,6 +16,7 @@ import {
   Tooltip,
   ReferenceLine,
 } from 'recharts';
+import { PortfolioPassportV2Exhibit } from '@/components/equity-report/Stage2LensAndPortfolioPanel';
 import {
   AppendixDrawer,
   ChapterMasthead,
@@ -2359,6 +2360,8 @@ export function Chapter4Proof({
         nextBridge={narrative.next_chapter_bridge}
         nextChapterId={narrative.next_chapter_id}
       />
+
+      <PortfolioPassportV2Exhibit bundle={bundle} />
 
       {/* Layer 3: Technical Appendix Drawer (All v9 statistical proofs preserved verbatim) */}
       <AppendixDrawer

@@ -18,6 +18,7 @@ import {
   LineChart,
   Line,
 } from 'recharts';
+import { Stage2TwoLayerLensExhibit } from '@/components/equity-report/Stage2LensAndPortfolioPanel';
 import {
   AppendixDrawer,
   ChapterMasthead,
@@ -2177,6 +2178,8 @@ export function Chapter1Take({
       />
 
       <EditorialHoverTooltip tooltip={kpiTip.tooltip} />
+
+      <Stage2TwoLayerLensExhibit bundle={bundle} />
 
       {/* Layer 3: Technical Appendix Drawer (authoritative 19-row governance table + definitions) */}
       <AppendixDrawer

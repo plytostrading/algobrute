@@ -8275,6 +8275,95 @@ const RAW_GLOSSARY_TERMS: readonly GlossaryTermInput[] = [
     goodRange: 'Stable performance across neighboring indicator lengths (no cliffs)',
     chapterRef: 2,
   },
+  {
+    key: 'n_eff',
+    term: 'Effective Independent Sample Size',
+    abbreviation: 'n_eff',
+    shortLabel: 'Effective N',
+    category: 'statistical_proof',
+    whatItIs:
+      'The true number of independent bets after discounting trades that fired on the same day or moved together across correlated stocks.',
+    whyItMatters:
+      'Five hundred simultaneous entries during one market rally do not give you five hundred independent lessons—they behave closer to a single large bet.',
+    howItIsUsed:
+      'Compare n_eff against raw trade count in Chapter 4’s Portfolio Passport v2 panel and in Layer 2 mandate limits to check whether statistical confidence is genuinely backed by breadth.',
+    decisionImpact:
+      'Treat strategies with high raw trade counts but low n_eff as concentrated thematic bets and require tighter drawdown caps before scaling capital.',
+    formulaHint: 'n_eff ≈ N_trades / (1 + (k_avg − 1) · ρ_same_date)',
+    goodRange: 'Higher is stronger; ≥ 30–60 independent bets for live confidence',
+    chapterRef: 4,
+  },
+  {
+    key: 'pf_ex_top5',
+    term: 'Profit Factor Excluding Top 5 Winners',
+    abbreviation: 'PF ex-Top-5',
+    shortLabel: 'PF ex-Top-5',
+    category: 'execution_costs',
+    whatItIs:
+      'The ratio of gross profits to gross losses after removing the five single largest winning trades from the backtest.',
+    whyItMatters:
+      'If almost all historical profit came from a handful of lucky windfalls, missing just one of those days in live trading can erase the entire edge.',
+    howItIsUsed:
+      'Check PF ex-Top-5 beside raw Profit Factor in Chapter 4’s Portfolio Passport v2 scorecard and tighten it interactively inside Chapter 1’s Decision Lens.',
+    decisionImpact:
+      'Require PF ex-Top-5 comfortably above 1.0 (typically ≥ 1.10–1.15) so live profitability depends on repeatable behavior rather than lottery tickets.',
+    formulaHint: 'Gross Wins (excluding top 5) / Gross Losses',
+    goodRange: '≥ 1.10 after realistic trading costs',
+    chapterRef: 4,
+  },
+  {
+    key: 'dpf_vs_rand',
+    term: 'Profit Factor Edge vs. Rate-Matched Random Timing',
+    abbreviation: 'dPF vs Rand',
+    shortLabel: 'dPF vs Random',
+    category: 'statistical_proof',
+    whatItIs:
+      'The difference between the strategy’s observed Profit Factor and the average Profit Factor achieved by randomly timed entries on the exact same stocks, trade frequency, and exit rules.',
+    whyItMatters:
+      'During bull markets, almost any long-only rule looks profitable simply by staying invested. Subtracting rate-matched random timing isolates whether the entry signal actually adds skill.',
+    howItIsUsed:
+      'Reviewed in Chapter 4’s Portfolio Passport v2 panel alongside the Monte Carlo timing null.',
+    decisionImpact:
+      'Be skeptical of positive raw returns when dPF vs Random is near zero or negative—it suggests market drift rather than entry skill drove the backtest.',
+    formulaHint: 'PF_observed − mean(PF_rate_matched_random_null)',
+    goodRange: '≥ +0.10 to +0.15 above rate-matched random baseline',
+    chapterRef: 4,
+  },
+  {
+    key: 'ulcer_index',
+    term: 'Ulcer Index',
+    abbreviation: 'UI',
+    shortLabel: 'Ulcer Index',
+    category: 'returns_risk',
+    whatItIs:
+      'The root-mean-square percentage drawdown below prior equity highs across the entire backtest, capturing both how deep losses get and how long capital stays underwater.',
+    whyItMatters:
+      'Max Drawdown records only one worst day, while Ulcer Index measures the cumulative stress of enduring slow, grinding slumps.',
+    howItIsUsed:
+      'Shown in Chapter 4’s Portfolio Passport v2 panel to compare smoothness across multi-ticker candidates.',
+    decisionImpact:
+      'When two strategies offer similar returns, favor the lower Ulcer Index—it is far easier to stick with emotionally and mathematically during real drawdowns.',
+    formulaHint: 'sqrt(mean(drawdown_pct²))',
+    goodRange: 'Lower is calmer; single digits preferred for live equity portfolios',
+    chapterRef: 4,
+  },
+  {
+    key: 'decision_lens',
+    term: 'Two-Layer Decision Lens (Scientific Gate vs. User Mandate)',
+    shortLabel: 'Decision Lens',
+    category: 'sizing_live_bot',
+    whatItIs:
+      'A strict separation between Layer 1 (the immutable engine profile testing whether the strategy has real statistical proof) and Layer 2 (your personal risk limits and screening preferences).',
+    whyItMatters:
+      'Mixing personal taste with statistical rules makes it easy to accidentally relax safety thresholds just to push a favorite idea into live trading.',
+    howItIsUsed:
+      'Toggle Mandate Overlay vs. Exploratory Screening and adjust personal limits in Chapter 1’s Scientific Gate vs. Your Decision Lens exhibit.',
+    decisionImpact:
+      'One-way ratchet: your personal mandate can block a scientifically passing strategy or flag a run as exploratory, but it can never override a failed engine gate.',
+    formulaHint: 'Live Eligible = (Layer 1 Passed) AND (Layer 2 Mandate Passed) AND NOT Exploratory',
+    goodRange: 'Combined status Eligible before advancing toward paper/live review',
+    chapterRef: 1,
+  },
 ] as const;
 
 export const GLOSSARY_TERMS: readonly GlossaryTerm[] =

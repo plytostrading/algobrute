@@ -145,7 +145,7 @@ describe('v10.4 Validation Suites, Regime Accordions & 57-Entry Glossary', () =>
   });
 
   it('57-entry 4-part glossary contains the 6 new canonical keys with zero banned shorthand', () => {
-    expect(GLOSSARY_TERMS).toHaveLength(57);
+    expect(GLOSSARY_TERMS).toHaveLength(62);
     const newKeys = [
       ['walk_forward_optimization', 'statistical_proof', 4],
       ['walk_forward_efficiency', 'statistical_proof', 4],

@@ -352,6 +352,31 @@ export interface StrategyPassportSnapshot {
   stage2_certification_verdict: string | null;
   warped_stress_branches_evaluated: number | null;
   warped_stress_passed: boolean | null;
+  // Track A Stage 2 / Portfolio Passport v2 optional fields (backward-compatible)
+  universe_id?: string | null;
+  n_tickers?: number | null;
+  n_eff?: number | null;
+  rho_same_date?: number | null;
+  pf_ex_top5?: number | null;
+  dpf_vs_rand?: number | null;
+  portfolio_half_a_pf?: number | null;
+  portfolio_half_b_pf?: number | null;
+  portfolio_cpu_fp64_receipt_sha256?: string | null;
+  portfolio_map_sha256?: string | null;
+  ulcer_index?: number | null;
+  half_a_pf?: number | null;
+  half_b_pf?: number | null;
+  viability_class?: string | null;
+  threshold_profile_version?: string | null;
+  evaluation_instrument?: string | null;
+  evaluation_horizon?: string | null;
+  evaluation_profile_sha256?: string | null;
+  evaluation_mean_holding_bars?: number | null;
+  is_pooled_ml_strategy?: boolean | null;
+  entity_split_oos_passed?: boolean | null;
+  entity_split_oos_summary?: Record<string, unknown> | null;
+  gate_profile_id?: string | null;
+  gate_profile_sha256?: string | null;
   content_hash: string;
 }
 
@@ -779,13 +804,104 @@ export interface ExportValidationBootstrap extends Partial<BacktestExportBootstr
   note?: string | null;
 }
 
+export interface ExportValidationMetadata {
+  report_version?: string | null;
+  generated_at?: string | null;
+  job_id?: string | null;
+  strategy_id?: string | null;
+  strategy_name?: string | null;
+  display_label?: string | null;
+  ticker?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  initial_capital?: number | null;
+  status?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+  validation_ready?: boolean | null;
+}
+
+export interface ExportValidationSummary {
+  sharpe_ratio?: number | null;
+  total_return_pct?: number | null;
+  max_drawdown_pct?: number | null;
+  n_trades?: number | null;
+  win_rate?: number | null;
+  payoff_ratio?: number | null;
+  profit_factor?: number | null;
+  pbo_probability?: number | null;
+  reliability_score?: number | null;
+  reliability_passed?: boolean | null;
+  deployment_approved?: boolean | null;
+  sortino_ratio?: number | null;
+  calmar_ratio?: number | null;
+  ulcer_index?: number | null;
+  dpf_vs_rand?: number | null;
+  pf_ex_top5?: number | null;
+  half_a_pf?: number | null;
+  half_b_pf?: number | null;
+  universe_id?: string | null;
+  n_tickers?: number | null;
+  n_eff?: number | null;
+  rho_same_date?: number | null;
+}
+
+export interface ExportValidationPassport {
+  passport_id?: string | null;
+  passport_version?: number | null;
+  strategy_id?: string | null;
+  strategy_class?: string | null;
+  ticker?: string | null;
+  created_at?: string | null;
+  data_start_date?: string | null;
+  data_end_date?: string | null;
+  reliability_overall?: number | null;
+  reliability_passed?: boolean | null;
+  reliability_hard_failures?: string[] | null;
+  deployment_approved?: boolean | null;
+  universe_id?: string | null;
+  n_tickers?: number | null;
+  n_eff?: number | null;
+  rho_same_date?: number | null;
+  pf_ex_top5?: number | null;
+  dpf_vs_rand?: number | null;
+  portfolio_half_a_pf?: number | null;
+  portfolio_half_b_pf?: number | null;
+  portfolio_cpu_fp64_receipt_sha256?: string | null;
+  portfolio_map_sha256?: string | null;
+  ulcer_index?: number | null;
+  half_a_pf?: number | null;
+  half_b_pf?: number | null;
+  viability_class?: string | null;
+  threshold_profile_version?: string | null;
+  evaluation_instrument?: string | null;
+  evaluation_horizon?: string | null;
+  evaluation_profile_sha256?: string | null;
+  evaluation_mean_holding_bars?: number | null;
+  is_pooled_ml_strategy?: boolean | null;
+  entity_split_oos_passed?: boolean | null;
+  entity_split_oos_summary?: Record<string, unknown> | null;
+  gate_profile_id?: string | null;
+  gate_profile_sha256?: string | null;
+  content_hash?: string | null;
+}
+
 export interface ExportValidationSnapshot {
   job_id?: string | null;
   strategy_id?: string | null;
   generated_at_utc?: string | null;
+  metadata?: ExportValidationMetadata | null;
+  executive_summary?: ExportValidationSummary | null;
+  passport?: ExportValidationPassport | null;
   cpcv?: ExportValidationCPCV | null;
   bootstrap?: ExportValidationBootstrap | null;
   monte_carlo?: BacktestExportMonteCarlo | null;
+  trade_bootstrap?: ExportValidationBootstrap | null;
+  /** Raw engine /export keys preserved alongside normalized canonical keys (MAJ-22). */
+  cpcv_analysis?: ExportValidationCPCV | null;
+  bootstrap_analysis?: ExportValidationBootstrap | null;
+  monte_carlo_analysis?: BacktestExportMonteCarlo | null;
+  trade_bootstrap_analysis?: ExportValidationBootstrap | null;
   trade_analytics?: BacktestExportTradeAnalytics | null;
   combinatorial_path_audit?: Record<string, unknown> | null;
   hygiene?: Record<string, unknown> | null;
@@ -1161,4 +1277,41 @@ export interface GateCheckRow {
   passed: boolean | null;
   displayValue: string;
   detail: string;
+}
+
+// ---------------------------------------------------------------------------
+// Two-Layer User Decision Lens (ADR 2026-12-27, Thin Track C)
+// ---------------------------------------------------------------------------
+
+export type UserDecisionLensMode = 'mandate_overlay' | 'exploratory_screening';
+
+export interface UserDecisionLensCriteria {
+  mode: UserDecisionLensMode;
+  maxDrawdownPct: number;
+  minProfitFactor: number;
+  minPfExTop5: number;
+  minTrades: number;
+  minHalfPf: number;
+  minEffectiveSamples: number;
+}
+
+export interface LensCheckRow {
+  id: string;
+  label: string;
+  observed: number | null;
+  observedDisplay: string;
+  thresholdDisplay: string;
+  passed: boolean | null;
+}
+
+export interface TwoLayerLensEvaluation {
+  mode: UserDecisionLensMode;
+  scientificPassed: boolean | null;
+  scientificStatusLabel: string;
+  scientificBlockers: string[];
+  userMandatePassed: boolean;
+  combinedLiveEligible: boolean;
+  exploratoryOnly: boolean;
+  checks: LensCheckRow[];
+  userBlockers: string[];
 }

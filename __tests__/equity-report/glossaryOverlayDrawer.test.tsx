@@ -126,25 +126,25 @@ describe('GlossaryTerm 4-part concept overlay & GlossaryDrawer (v10.3)', () => {
     expect(screen.getByTestId('glossary-entry-list').children).toHaveLength(
       GLOSSARY_TERMS.length,
     );
-    expect(screen.getByRole('button', { name: 'All (57)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'All (62)' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     const weatherBtn = screen.getByRole('button', { name: 'Market Weather (7)' });
     expect(weatherBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Returns & Risk (12)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Returns & Risk (13)' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
-    expect(screen.getByRole('button', { name: 'Statistical Proof (18)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Statistical Proof (20)' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
-    expect(screen.getByRole('button', { name: 'Execution & Costs (10)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Execution & Costs (11)' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
-    expect(screen.getByRole('button', { name: 'Sizing & Live Bot (10)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Sizing & Live Bot (11)' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -152,14 +152,14 @@ describe('GlossaryTerm 4-part concept overlay & GlossaryDrawer (v10.3)', () => {
     // Category filter narrows to exact count and flips aria-pressed
     await user.click(weatherBtn);
     expect(weatherBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'All (57)' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'All (62)' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
     expect(screen.getByTestId('glossary-entry-list').children).toHaveLength(7);
 
     // Live search matches across abbreviations & 4-part prose
-    await user.click(screen.getByRole('button', { name: 'All (57)' }));
+    await user.click(screen.getByRole('button', { name: 'All (62)' }));
     const searchInput = screen.getByLabelText('Search glossary concepts');
     await user.type(searchInput, 'basis points');
     expect(screen.getByText('Basis Points (bps)')).toBeInTheDocument();
@@ -177,7 +177,7 @@ describe('GlossaryTerm 4-part concept overlay & GlossaryDrawer (v10.3)', () => {
       </>,
     );
     expect(searchInput).toHaveValue('');
-    expect(screen.getByTestId('glossary-entry-list').children).toHaveLength(57);
+    expect(screen.getByTestId('glossary-entry-list').children).toHaveLength(62);
     const cusumArticle = document.getElementById('glossary-entry-cusum');
     expect(cusumArticle).not.toBeNull();
     expect(cusumArticle).toHaveAttribute('data-highlighted', 'true');
