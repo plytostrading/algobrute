@@ -33,7 +33,7 @@ export default function HeroZone({ weather, totalUnrealizedPL }: HeroZoneProps) 
           <CapitalSummary weather={weather} totalUnrealizedPL={totalUnrealizedPL} />
 
           {/* Right — market weather + regime context */}
-          <div className="lg:border-l lg:border-border lg:pl-6">
+          <div className="lg:border-l lg:border-hairline lg:pl-6">
             <WeatherDisplay weather={weather} />
           </div>
         </div>

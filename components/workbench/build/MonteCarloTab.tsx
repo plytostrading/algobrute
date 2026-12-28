@@ -86,17 +86,17 @@ function FanTooltip({ active, payload, label, formatY }: FanTooltipProps) {
 
   return (
     <div
-      className="rounded-md border bg-popover p-2 text-[11px] shadow-md"
+      className="rounded-md border bg-surface-2 p-2 text-[11px] shadow-md"
       style={{ minWidth: 170 }}
     >
-      <p className="mb-1.5 font-semibold text-foreground">Trade #{label}</p>
+      <p className="mb-1.5 font-semibold text-text">Trade #{label}</p>
       {rows.map((p) => (
         <p
           key={p.dataKey}
           className={`flex justify-between gap-3 ${
             p.dataKey === 'observed'
-              ? isOutside ? 'text-warning font-medium' : 'text-foreground font-medium'
-              : 'text-muted-foreground'
+              ? isOutside ? 'text-warning font-medium' : 'text-text font-medium'
+              : 'text-text-2'
           }`}
         >
           <span>{TOOLTIP_KEY_LABELS[p.dataKey] ?? p.dataKey}</span>
@@ -142,7 +142,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
 
   if (fanQuery.isLoading) {
     return (
-      <div className="flex h-[280px] items-center justify-center text-xs text-muted-foreground">
+      <div className="flex h-[280px] items-center justify-center text-xs text-text-2">
         Loading simulation paths…
       </div>
     );
@@ -150,7 +150,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
 
   if (!fanPoints || chartData.length === 0) {
     return (
-      <div className="flex h-[280px] items-center justify-center rounded-md border bg-muted/30 text-xs italic text-muted-foreground">
+      <div className="flex h-[280px] items-center justify-center rounded-md border bg-surface-2/30 text-xs italic text-text-2">
         Equity fan data unavailable — job may have used the FAST profile or predates this feature.
       </div>
     );
@@ -283,7 +283,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[10px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-[10px] text-text-2">
         <span className="flex items-center gap-1.5">
           <svg width="28" height="10" className="shrink-0">
             <line x1="0" y1="5" x2="28" y2="5"
@@ -313,19 +313,19 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
       {/* Summary strip */}
       <div className="grid grid-cols-3 divide-x rounded-md border text-xs">
         <div className="px-3 py-2">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Observed Return
           </span>
           <span
             className={`font-mono-data text-sm font-bold ${
-              obsReturn >= 0 ? 'text-success' : 'text-destructive'
+              obsReturn >= 0 ? 'text-success' : 'text-alert'
             }`}
           >
             {obsReturn >= 0 ? '+' : ''}{obsReturn.toFixed(1)}%
           </span>
         </div>
         <div className="px-3 py-2">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">
             MC Median Return
           </span>
           <span className="font-mono-data text-sm font-bold">
@@ -333,7 +333,7 @@ function EquityFanChart({ jobId, initialCapital }: EquityFanChartProps) {
           </span>
         </div>
         <div className="px-3 py-2">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Fan Points
           </span>
           <span className="font-mono-data text-sm font-bold">{fanPoints.length}</span>
@@ -357,7 +357,7 @@ interface MonteCarloTabProps {
 export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: MonteCarloTabProps) {
   if (!mc && !bootstrap) {
     return (
-      <p className="text-xs text-muted-foreground py-4 text-center">
+      <p className="text-xs text-text-2 py-4 text-center">
         Monte Carlo analysis not available for this backtest.
       </p>
     );
@@ -373,10 +373,10 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
       {/* Equity fan chart */}
       {jobId && (
         <div className="rounded-md border p-3">
-          <p className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-3 text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Monte Carlo Equity Paths — Bootstrap Simulation Fan
           </p>
-          <p className="text-[10px] text-muted-foreground mb-3 leading-relaxed">
+          <p className="text-[10px] text-text-2 mb-3 leading-relaxed">
             Bootstrap resampling of the strategy&apos;s trade return sequence generates a fan of
             possible cumulative equity paths.  The outer dashed lines show the p5–p95 expected
             range; inner lines show p25–p75; the thicker dashed line is the median (p50).
@@ -389,9 +389,9 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
       {mc && (
         <>
           {/* Permutation test summary */}
-          <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
-            <Lightbulb className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-            <p className="text-xs leading-relaxed text-foreground">
+          <div className="flex items-start gap-2 rounded-md bg-surface-2/50 p-3">
+            <Lightbulb className="h-3.5 w-3.5 text-text-2 mt-0.5 shrink-0" />
+            <p className="text-xs leading-relaxed text-text">
               Permutation test with {mc.n_simulations.toLocaleString()} simulations.
               Overall p-value:{' '}
               <span className="font-mono-data font-semibold">{mc.overall_p_value.toFixed(3)}</span>{' — '}
@@ -405,22 +405,22 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full">
               <thead>
-                <tr className="border-b bg-muted/40">
-                  <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Variant</th>
-                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Real Sharpe</th>
-                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Null Mean</th>
-                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Null Std</th>
-                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">p-value</th>
-                  <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sig. 95%</th>
+                <tr className="border-b bg-surface-2/40">
+                  <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-text-2">Variant</th>
+                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Real Sharpe</th>
+                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Null Mean</th>
+                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Null Std</th>
+                  <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">p-value</th>
+                  <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-text-2">Sig. 95%</th>
                 </tr>
               </thead>
               <tbody>
                 {variants.map((v) => (
-                  <tr key={v.variant_code} className="border-b last:border-b-0 hover:bg-muted/20 transition-colors">
+                  <tr key={v.variant_code} className="border-b last:border-b-0 hover:bg-surface-2/20 transition-colors">
                     <td className="px-3 py-2 text-xs">{v.variant_name}</td>
                     <td className="px-3 py-2 text-right font-mono-data text-xs font-semibold">{v.real_sharpe.toFixed(3)}</td>
-                    <td className="px-3 py-2 text-right font-mono-data text-xs text-muted-foreground">{v.null_sharpe_mean.toFixed(3)}</td>
-                    <td className="px-3 py-2 text-right font-mono-data text-xs text-muted-foreground">{v.null_sharpe_std.toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right font-mono-data text-xs text-text-2">{v.null_sharpe_mean.toFixed(3)}</td>
+                    <td className="px-3 py-2 text-right font-mono-data text-xs text-text-2">{v.null_sharpe_std.toFixed(3)}</td>
                     <td className="px-3 py-2 text-right font-mono-data text-xs">{v.p_value.toFixed(3)}</td>
                     <td className="px-3 py-2 text-center">
                       <Badge variant={v.significant_at_95pct ? 'default' : 'secondary'} className="text-[10px]">
@@ -438,23 +438,23 @@ export default function MonteCarloTab({ jobId, mc, bootstrap, initialCapital }: 
       {/* Bootstrap CI */}
       {bootstrap && (
         <div className="rounded-md border p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-text-2">
             Stationary Bootstrap Sharpe CI ({(bootstrap.confidence_level * 100).toFixed(0)}%,{' '}
             {bootstrap.n_replicates.toLocaleString()} replicates)
           </p>
           <div className="grid grid-cols-3 gap-4 text-xs">
             <div>
-              <span className="text-muted-foreground block">Observed Sharpe</span>
+              <span className="text-text-2 block">Observed Sharpe</span>
               <span className="font-mono-data font-bold text-sm">{bootstrap.observed_sharpe.toFixed(3)}</span>
             </div>
             <div>
-              <span className="text-muted-foreground block">CI Range</span>
+              <span className="text-text-2 block">CI Range</span>
               <span className="font-mono-data font-bold text-sm">
                 [{bootstrap.ci_lower.toFixed(3)}, {bootstrap.ci_upper.toFixed(3)}]
               </span>
             </div>
             <div>
-              <span className="text-muted-foreground block">Excludes Zero</span>
+              <span className="text-text-2 block">Excludes Zero</span>
               <span
                 className={`font-mono-data font-bold text-sm ${
                   bootstrap.ci_excludes_zero ? 'text-success' : 'text-warning'

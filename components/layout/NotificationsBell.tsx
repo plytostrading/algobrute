@@ -106,8 +106,8 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
       onClick={() => onActivate(notification)}
       className={cn(
         'flex w-full items-start gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors',
-        'hover:bg-accent focus:bg-accent focus:outline-none',
-        isUnread && 'bg-accent/40',
+        'hover:bg-surface-3 focus:bg-surface-3 focus:outline-none',
+        isUnread && 'bg-surface-3/40',
       )}
     >
       <span
@@ -123,7 +123,7 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
           <span
             className={cn(
               'truncate text-sm',
-              isUnread ? 'font-semibold' : 'font-medium text-muted-foreground',
+              isUnread ? 'font-semibold' : 'font-medium text-text-2',
             )}
           >
             {notification.subject}
@@ -132,15 +132,15 @@ function NotificationRow({ notification, onActivate }: NotificationRowProps) {
         <p
           className={cn(
             'line-clamp-2 text-xs',
-            isUnread ? 'text-foreground/80' : 'text-muted-foreground',
+            isUnread ? 'text-text/80' : 'text-text-2',
           )}
         >
           {notification.body}
         </p>
-        <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="mt-1 flex items-center justify-between text-[10px] text-text-2">
           <span>{formatTimeAgo(notification.created_at)}</span>
           {notification.action_label && (
-            <span className="font-medium text-foreground/70">
+            <span className="font-medium text-text/70">
               {notification.action_label}
             </span>
           )}
@@ -245,7 +245,7 @@ export default function NotificationsBell() {
                 <Skeleton className="h-12 w-full" />
               </div>
             ) : listQuery.isError ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-xs text-muted-foreground">
+              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-xs text-text-2">
                 <span>Could not load notifications.</span>
                 <Button
                   variant="ghost"
@@ -257,7 +257,7 @@ export default function NotificationsBell() {
                 </Button>
               </div>
             ) : items.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-xs text-muted-foreground">
+              <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-xs text-text-2">
                 <Inbox className="h-5 w-5" />
                 <span>You&apos;re all caught up.</span>
               </div>

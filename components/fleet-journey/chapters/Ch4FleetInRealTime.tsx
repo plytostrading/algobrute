@@ -78,11 +78,11 @@ export function Ch4FleetInRealTime({ data }: { data: JourneyResponse }) {
       </div>
 
       {mechViolins.length > 0 && (
-        <div className="rounded-md border bg-card/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="rounded-md border bg-surface/40 p-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-text-2">
             Per-mechanism shadow-outcome distributions
           </div>
-          <div className="mb-2 text-xs text-muted-foreground">
+          <div className="mb-2 text-xs text-text-2">
             For each intervention, the shadow fleet&apos;s P&L over the
             precision window afterwards. Negative values mean the platform
             correctly pre-empted adverse behaviour. Tighter downward violins

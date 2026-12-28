@@ -12,9 +12,9 @@ function sprtInterpretation(decision: string): { label: string; colorClass: stri
     case 'reject_h0':
       return { label: 'Skill confirmed — win rate above threshold', colorClass: 'text-green-600 dark:text-green-400' };
     case 'reject_h1':
-      return { label: 'No skill detected — win rate below threshold', colorClass: 'text-destructive' };
+      return { label: 'No skill detected — win rate below threshold', colorClass: 'text-alert' };
     default:
-      return { label: 'Testing in progress — inconclusive', colorClass: 'text-muted-foreground' };
+      return { label: 'Testing in progress — inconclusive', colorClass: 'text-text-2' };
   }
 }
 
@@ -25,9 +25,9 @@ function cusumInterpretation(status: string): { label: string; colorClass: strin
     case 'elevated':
       return { label: 'Drift warning — monitor closely', colorClass: 'text-amber-600 dark:text-amber-400' };
     case 'deteriorating':
-      return { label: 'Significant deterioration detected', colorClass: 'text-destructive' };
+      return { label: 'Significant deterioration detected', colorClass: 'text-alert' };
     default:
-      return { label: status, colorClass: 'text-muted-foreground' };
+      return { label: status, colorClass: 'text-text-2' };
   }
 }
 
@@ -35,8 +35,8 @@ function bayesianInterpretation(mean: number): { label: string; colorClass: stri
   if (mean > 0.55)
     return { label: `${(mean * 100).toFixed(1)}% — statistically favorable`, colorClass: 'text-green-600 dark:text-green-400' };
   if (mean < 0.45)
-    return { label: `${(mean * 100).toFixed(1)}% — below expectation`, colorClass: 'text-destructive' };
-  return { label: `${(mean * 100).toFixed(1)}% — neutral / inconclusive`, colorClass: 'text-muted-foreground' };
+    return { label: `${(mean * 100).toFixed(1)}% — below expectation`, colorClass: 'text-alert' };
+  return { label: `${(mean * 100).toFixed(1)}% — neutral / inconclusive`, colorClass: 'text-text-2' };
 }
 
 // ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ export default function MonitoringPanel({ report, isLoading }: MonitoringPanelPr
 
   if (!report) {
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-text-2">
         No monitoring report available for this bot.
       </p>
     );
@@ -75,7 +75,7 @@ export default function MonitoringPanel({ report, isLoading }: MonitoringPanelPr
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {/* SPRT */}
       <div className="rounded-lg border p-3 space-y-1.5">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+        <p className="text-[10px] uppercase tracking-wider text-text-2 font-medium">
           SPRT Win Rate
         </p>
         <p className="text-xs font-mono font-semibold capitalize">
@@ -86,7 +86,7 @@ export default function MonitoringPanel({ report, isLoading }: MonitoringPanelPr
 
       {/* CUSUM */}
       <div className="rounded-lg border p-3 space-y-1.5">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+        <p className="text-[10px] uppercase tracking-wider text-text-2 font-medium">
           CUSUM
         </p>
         <p className="text-xs font-mono font-semibold capitalize">
@@ -97,7 +97,7 @@ export default function MonitoringPanel({ report, isLoading }: MonitoringPanelPr
 
       {/* Bayesian */}
       <div className="rounded-lg border p-3 space-y-1.5">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+        <p className="text-[10px] uppercase tracking-wider text-text-2 font-medium">
           Bayesian Win Rate
         </p>
         <p className={`text-xs font-mono font-semibold ${bayesian.colorClass}`}>

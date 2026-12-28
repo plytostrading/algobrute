@@ -41,18 +41,18 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
       testId="stage-origination"
     >
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm text-text-2">
           <MessageSquare className="h-4 w-4" />
           <span>
             <span
-              className="font-mono font-semibold text-foreground"
+              className="font-mono font-semibold text-text"
               data-testid="origination-turn-count"
             >
               {view.dialogue_turn_count}
             </span>
             {' '}
             {view.dialogue_turn_count === 1 ? 'turn' : 'turns'} ·{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {phases.length}
             </span>
             {' '}
@@ -61,15 +61,15 @@ export default function OriginationStageCard({ view }: OriginationStageCardProps
         </div>
 
         {phases.length > 0 && (
-          <div className="rounded-md border bg-muted/30 p-3" data-testid="origination-phases">
+          <div className="rounded-md border bg-surface-2/30 p-3" data-testid="origination-phases">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono">
               {phases.map((phase, idx) => (
                 <span key={`${phase}-${idx}`} className="flex items-center gap-2">
-                  <span className="rounded bg-card px-2 py-0.5">
+                  <span className="rounded bg-surface px-2 py-0.5">
                     {humanisePhase(phase)}
                   </span>
                   {idx < phases.length - 1 && (
-                    <span className="text-muted-foreground" aria-hidden>
+                    <span className="text-text-2" aria-hidden>
                       →
                     </span>
                   )}

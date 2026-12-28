@@ -91,7 +91,7 @@ export function deriveCurrentStageChip(view: StrategyLifecycleView): CurrentStag
   if (view.deep_job_status === 'failed') {
     return {
       label: 'Deep validation failed',
-      className: 'bg-destructive/15 text-destructive border-destructive/30',
+      className: 'bg-alert/15 text-alert border-destructive/30',
     };
   }
   if (
@@ -112,7 +112,7 @@ export function deriveCurrentStageChip(view: StrategyLifecycleView): CurrentStag
   }
   return {
     label: 'Light backtest complete',
-    className: 'bg-muted text-muted-foreground border-border',
+    className: 'bg-surface-2 text-text-2 border-hairline',
   };
 }
 
@@ -154,7 +154,7 @@ export default function StrategyHeader({ view }: StrategyHeaderProps) {
       <div>
         <div className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
           <span className="font-mono">{view.ticker}</span>
-          <span className="text-muted-foreground">·</span>
+          <span className="text-text-2">·</span>
           <span data-testid="strategy-class">{humaniseClass(view.strategy_class)}</span>
           {horizonChip !== null && (
             <Badge
@@ -168,10 +168,10 @@ export default function StrategyHeader({ view }: StrategyHeaderProps) {
             </Badge>
           )}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-text-2">
           Strategy Lifecycle — originated{' '}
           <span title={absolute}>{relative}</span>
-          <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground/70">
+          <span className="ml-2 inline-flex items-center gap-1 text-xs text-text-2/70">
             <Hash className="h-3 w-3" />
             <span className="font-mono">{view.light_passport_id.slice(0, 8)}…</span>
           </span>

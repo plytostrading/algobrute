@@ -54,13 +54,13 @@ function verdictStyle(verdict: string): VerdictStyle {
     case 'NOT_RECOMMENDED':
       return {
         label: 'Not recommended',
-        className: 'bg-destructive/15 text-destructive border-destructive/30',
+        className: 'bg-alert/15 text-alert border-destructive/30',
       };
     case 'INCONCLUSIVE':
     default:
       return {
         label: 'Inconclusive',
-        className: 'bg-muted text-muted-foreground border-border',
+        className: 'bg-surface-2 text-text-2 border-hairline',
       };
   }
 }
@@ -83,7 +83,7 @@ function metricTone(
   if (tone === 'positive_good') {
     return value >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-destructive';
+      : 'text-alert';
   }
   return value >= -0.1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
 }
@@ -98,10 +98,10 @@ interface MetricChipProps {
 function MetricChip({ label, value, format, tone }: MetricChipProps) {
   return (
     <div
-      className="rounded-md border bg-card p-3 flex flex-col gap-1"
+      className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`light-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
         {label}
       </span>
       <span className={cn('font-mono text-lg font-semibold', metricTone(value, tone))}>
@@ -168,12 +168,12 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
         </div>
 
         <div
-          className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-xs"
+          className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
           data-testid="light-trade-count"
         >
-          <span className="text-muted-foreground">
+          <span className="text-text-2">
             Computed across{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {view.light_trade_count}
             </span>{' '}
             trades
@@ -186,10 +186,10 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
         </div>
 
         {hasDisclosures && (
-          <div className="rounded-lg border bg-card">
+          <div className="rounded-lg border bg-surface">
             <button
               type="button"
-              className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-muted/40 transition-colors rounded-lg"
+              className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-surface-2/40 transition-colors rounded-lg"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               data-testid="light-disclosures-toggle"
@@ -199,9 +199,9 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
                 Disclosures &amp; caveats
               </span>
               {open ? (
-                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                <ChevronUp className="h-4 w-4 text-text-2" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                <ChevronDown className="h-4 w-4 text-text-2" />
               )}
             </button>
 
@@ -212,7 +212,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
               >
                 {biases.length > 0 && (
                   <div data-testid="light-disclosures-biases">
-                    <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                    <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                       Biases not controlled
                     </div>
                     <ul className="flex flex-wrap gap-1.5">
@@ -229,13 +229,13 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
 
                 {caveats.length > 0 && (
                   <div data-testid="light-disclosures-caveats">
-                    <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                    <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                       Sample caveats
                     </div>
                     <ul className="flex flex-col gap-1">
                       {caveats.map((caveat, idx) => (
                         <li key={idx} className="flex gap-2">
-                          <span className="text-muted-foreground">•</span>
+                          <span className="text-text-2">•</span>
                           <span className="leading-relaxed">{caveat}</span>
                         </li>
                       ))}
@@ -245,7 +245,7 @@ export default function LightBacktestStageCard({ view }: LightBacktestStageCardP
 
                 {nextStep && (
                   <div data-testid="light-disclosures-next-step">
-                    <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                    <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                       Next step
                     </div>
                     <p className="leading-relaxed">{nextStep}</p>

@@ -50,7 +50,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
 
   return (
     <>
-    <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 flex-wrap min-h-0 max-h-14">
+    <div className="flex items-center gap-3 rounded-lg border bg-surface px-4 py-2.5 flex-wrap min-h-0 max-h-14">
       {/* Weather icon + label + score — click opens weather drawer */}
       <button
         type="button"
@@ -63,7 +63,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
         </div>
         <div className="flex items-baseline gap-1.5">
           <span className="text-sm font-semibold">{displayLabel}</span>
-          <span className="text-xs text-muted-foreground">{weather.weather_score.toFixed(1)}</span>
+          <span className="text-xs text-text-2">{weather.weather_score.toFixed(1)}</span>
         </div>
       </button>
 
@@ -92,7 +92,7 @@ export default function FleetWeatherBanner({ weather }: FleetWeatherBannerProps)
       {/* Navigation link */}
       <Link
         href="/"
-        className="text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="text-xs text-text-2 hover:text-text transition-colors shrink-0"
       >
         → Command Center
       </Link>

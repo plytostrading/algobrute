@@ -1,0 +1,8 @@
+{
+  "job_id": "180122b4-14b0-4342-b79c-7658018d0447",
+  "total_available": 41,
+  "state_counts": {
+    "TriggeredFilled": 38,
+    "ExpiredUnfilled": 3
+  }
+}

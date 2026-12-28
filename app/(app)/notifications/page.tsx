@@ -75,7 +75,7 @@ function NotificationFullRow({
     <div
       className={cn(
         'flex items-start gap-3 rounded-lg border p-4 transition-colors',
-        isUnread ? 'bg-accent/40' : 'bg-background',
+        isUnread ? 'bg-surface-3/40' : 'bg-bg',
       )}
     >
       <Badge
@@ -94,7 +94,7 @@ function NotificationFullRow({
             onClick={() => onActivate(notification)}
             className={cn(
               'min-w-0 truncate text-left text-sm hover:underline focus:underline focus:outline-none',
-              isUnread ? 'font-semibold' : 'font-medium text-muted-foreground',
+              isUnread ? 'font-semibold' : 'font-medium text-text-2',
             )}
           >
             {notification.subject}
@@ -103,12 +103,12 @@ function NotificationFullRow({
         <p
           className={cn(
             'mt-1 text-sm',
-            isUnread ? 'text-foreground/90' : 'text-muted-foreground',
+            isUnread ? 'text-text/90' : 'text-text-2',
           )}
         >
           {notification.body}
         </p>
-        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+        <div className="mt-2 flex items-center justify-between text-xs text-text-2">
           <span>{formatAbsolute(notification.created_at)}</span>
           {notification.action_label && notification.action_url && (
             <Button
@@ -175,7 +175,7 @@ export default function NotificationsPage() {
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-lg">Notifications</CardTitle>
-            <p className="text-xs text-muted-foreground">{headline}</p>
+            <p className="text-xs text-text-2">{headline}</p>
           </div>
           <div className="flex items-center gap-1">
             <Button
@@ -216,7 +216,7 @@ export default function NotificationsPage() {
               <Skeleton className="h-20 w-full" />
             </div>
           ) : listQuery.isError ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted-foreground">
+            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-text-2">
               <span>Could not load notifications.</span>
               <Button
                 variant="outline"
@@ -227,7 +227,7 @@ export default function NotificationsPage() {
               </Button>
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted-foreground">
+            <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-text-2">
               <Inbox className="h-6 w-6" />
               <span>
                 {filter === 'unread'

@@ -88,7 +88,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-4 py-16">
-          <p className="text-sm text-muted-foreground">Select a completed backtest above to view attribution.</p>
+          <p className="text-sm text-text-2">Select a completed backtest above to view attribution.</p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
             Run a backtest in the Workbench →
           </Link>
@@ -101,8 +101,8 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <p className="text-sm text-destructive">{error?.message ?? 'Failed to load attribution data.'}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-alert">{error?.message ?? 'Failed to load attribution data.'}</p>
+          <p className="text-xs text-text-2">
             Choose another completed backtest or rerun this one to regenerate attribution outputs.
           </p>
           <Link href="/workbench" className="text-xs text-primary underline-offset-4 hover:underline">
@@ -193,19 +193,19 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
               <div className="rounded-md border p-3 grid grid-cols-3 gap-x-6 gap-y-1">
                 {overallRadarData.map((d) => (
                   <div key={d.metric} className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{d.metric}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">{d.metric}</span>
                     <span className={`font-mono-data text-xs font-bold ${
-                      d.value >= 75 ? 'text-success' : d.value >= 50 ? 'text-warning' : 'text-destructive'
+                      d.value >= 75 ? 'text-success' : d.value >= 50 ? 'text-warning' : 'text-alert'
                     }`}>{d.value}/100</span>
                   </div>
                 ))}
               </div>
               {passport?.deployment_notes && (
-                <p className="text-xs text-muted-foreground leading-relaxed border-t pt-2">{passport.deployment_notes}</p>
+                <p className="text-xs text-text-2 leading-relaxed border-t pt-2">{passport.deployment_notes}</p>
               )}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Skill decomposition data not available.</p>
+            <p className="text-sm text-text-2">Skill decomposition data not available.</p>
           )}
         </CardContent>
       </Card>
@@ -246,7 +246,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                         >
                           {regimeName}
                         </p>
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[9px] text-text-2">
                           {rr.n_trades_in_regime} trades
                         </span>
                       </div>
@@ -285,31 +285,31 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                       </div>
                       {/* Compact key metric summary */}
                       <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 px-1 pb-1">
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[9px] text-text-2">
                           Win Rate{' '}
                           <span className={`font-mono-data font-semibold ${
-                            rr.win_rate_in_regime >= 0.5 ? 'text-success' : 'text-destructive'
+                            rr.win_rate_in_regime >= 0.5 ? 'text-success' : 'text-alert'
                           }`}>
                             {(rr.win_rate_in_regime * 100).toFixed(1)}%
                           </span>
                         </span>
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[9px] text-text-2">
                           Kelly{' '}
                           <span className="font-mono-data font-semibold">
                             {(rr.kelly_fraction * 100).toFixed(1)}%
                           </span>
                         </span>
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[9px] text-text-2">
                           Avg Ret{' '}
                           <span className={`font-mono-data font-semibold ${
-                            rr.avg_return_in_regime >= 0 ? 'text-success' : 'text-destructive'
+                            rr.avg_return_in_regime >= 0 ? 'text-success' : 'text-alert'
                           }`}>
                             {rr.avg_return_in_regime >= 0 ? '+' : ''}{rr.avg_return_in_regime.toFixed(2)}%
                           </span>
                         </span>
-                        <span className="text-[9px] text-muted-foreground">
+                        <span className="text-[9px] text-text-2">
                           Max DD{' '}
-                          <span className="font-mono-data font-semibold text-destructive">
+                          <span className="font-mono-data font-semibold text-alert">
                             {(rr.max_drawdown_in_regime * 100).toFixed(1)}%
                           </span>
                         </span>
@@ -317,7 +317,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
                       {rr.qualified ? (
                         <span className="text-center text-[8px] font-semibold uppercase tracking-wide text-success">Qualified</span>
                       ) : (
-                        <span className="text-center text-[8px] font-semibold uppercase tracking-wide text-muted-foreground">Not Qualified</span>
+                        <span className="text-center text-[8px] font-semibold uppercase tracking-wide text-text-2">Not Qualified</span>
                       )}
                     </div>
                   );
@@ -338,7 +338,7 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
           <CardContent>
             <div className="grid gap-6 md:grid-cols-2">
               <div>
-                <p className="text-xs font-medium text-muted-foreground mb-2">Win Rate by Regime (%)</p>
+                <p className="text-xs font-medium text-text-2 mb-2">Win Rate by Regime (%)</p>
                 <div className="h-[200px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={regimeChartData} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
@@ -359,19 +359,19 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full">
                   <thead>
-                    <tr className="border-b bg-muted/40">
-                      <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Regime</th>
-                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Trades</th>
-                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Win Rate</th>
-                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sharpe</th>
+                    <tr className="border-b bg-surface-2/40">
+                      <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-text-2">Regime</th>
+                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Trades</th>
+                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Win Rate</th>
+                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wide text-text-2">Sharpe</th>
                     </tr>
                   </thead>
                   <tbody>
                     {regimeRows.map((r) => (
-                      <tr key={String(r.regime)} className="border-b last:border-b-0 hover:bg-muted/20">
+                      <tr key={String(r.regime)} className="border-b last:border-b-0 hover:bg-surface-2/20">
                         <td className="px-3 py-2 text-xs">{REGIME_NAMES[String(r.regime)] ?? String(r.regime)}</td>
                         <td className="px-3 py-2 text-right font-mono-data text-xs">{typeof r.n_trades === 'number' ? r.n_trades : '\u2014'}</td>
-                        <td className={`px-3 py-2 text-right font-mono-data text-xs font-semibold ${typeof r.win_rate === 'number' && (r.win_rate as number) >= 0.5 ? 'text-success' : 'text-destructive'}`}>
+                        <td className={`px-3 py-2 text-right font-mono-data text-xs font-semibold ${typeof r.win_rate === 'number' && (r.win_rate as number) >= 0.5 ? 'text-success' : 'text-alert'}`}>
                           {typeof r.win_rate === 'number' ? `${((r.win_rate as number) * 100).toFixed(1)}%` : '\u2014'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono-data text-xs">{typeof r.sharpe === 'number' ? (r.sharpe as number).toFixed(2) : '\u2014'}</td>
@@ -400,23 +400,23 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
             <SectionInsightCard jobId={jobId} sectionKey="bootstrap_ci" className="mb-4" />
             <div className="grid grid-cols-4 gap-4 text-sm mb-4">
               <div>
-                <span className="text-muted-foreground block text-xs">Observed Sharpe</span>
+                <span className="text-text-2 block text-xs">Observed Sharpe</span>
                 <span className={`font-mono-data text-xl font-bold ${
-                  bootstrap.observed_sharpe >= 1 ? 'text-success' : bootstrap.observed_sharpe >= 0 ? '' : 'text-destructive'
+                  bootstrap.observed_sharpe >= 1 ? 'text-success' : bootstrap.observed_sharpe >= 0 ? '' : 'text-alert'
                 }`}>{bootstrap.observed_sharpe.toFixed(3)}</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-xs">{(bootstrap.confidence_level * 100).toFixed(0)}% CI</span>
+                <span className="text-text-2 block text-xs">{(bootstrap.confidence_level * 100).toFixed(0)}% CI</span>
                 <span className="font-mono-data text-xl font-bold">[{bootstrap.ci_lower.toFixed(3)}, {bootstrap.ci_upper.toFixed(3)}]</span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-xs">CI Excludes Zero</span>
+                <span className="text-text-2 block text-xs">CI Excludes Zero</span>
                 <span className={`font-mono-data text-xl font-bold ${bootstrap.ci_excludes_zero ? 'text-success' : 'text-warning'}`}>
                   {bootstrap.ci_excludes_zero ? '\u2713 Yes' : '\u2717 No'}
                 </span>
               </div>
               <div>
-                <span className="text-muted-foreground block text-xs">Bias</span>
+                <span className="text-text-2 block text-xs">Bias</span>
                 {(() => {
                   const bias = parseFloat((bootstrap.observed_sharpe - bootstrap.bootstrap_mean).toFixed(3));
                   return (
@@ -429,21 +429,21 @@ export default function AttributionTab({ jobId }: AttributionTabProps) {
             </div>
             <div className="grid grid-cols-4 gap-4 rounded-md border p-3">
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Boot. Mean</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Boot. Mean</span>
                 <span className="font-mono-data text-sm font-bold">{bootstrap.bootstrap_mean.toFixed(3)}</span>
               </div>
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Boot. Std</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Boot. Std</span>
                 <span className="font-mono-data text-sm font-bold">{bootstrap.bootstrap_std.toFixed(3)}</span>
               </div>
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">CI Width</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">CI Width</span>
                 <span className={`font-mono-data text-sm font-bold ${
-                  bootstrap.ci_width < 0.5 ? 'text-success' : bootstrap.ci_width < 1.0 ? 'text-warning' : 'text-destructive'
+                  bootstrap.ci_width < 0.5 ? 'text-success' : bootstrap.ci_width < 1.0 ? 'text-warning' : 'text-alert'
                 }`}>{bootstrap.ci_width.toFixed(3)}</span>
               </div>
               <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Block Length</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Block Length</span>
                 <span className="font-mono-data text-sm font-bold">{bootstrap.optimal_block_length.toFixed(1)} bars</span>
               </div>
             </div>

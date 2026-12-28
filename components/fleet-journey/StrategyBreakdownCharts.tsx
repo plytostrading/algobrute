@@ -93,22 +93,22 @@ export function StrategyPnlOverTimeChart({
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rows} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   minTickGap={30}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown) => [
@@ -183,8 +183,8 @@ export function StrategyMixDonut({ mix }: { mix: StrategyMixEntry[] }) {
                 </Pie>
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown, _name: string, props: { payload?: { n?: number; pct?: number } }) => [
@@ -244,11 +244,11 @@ export function ShEventBreakdownChart({
                 <li key={d.raw} className="text-sm">
                   <div className="flex items-center justify-between">
                     <span>{d.label}</span>
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-xs text-text-2">
                       {d.count}
                     </span>
                   </div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
                     <div
                       className="h-full rounded-full"
                       style={{
@@ -304,23 +304,23 @@ export function StrategyAllocationOverTimeChart({
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   minTickGap={30}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   domain={[0, 100]}
                   tickFormatter={(v) => `${v}%`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown) => [
@@ -353,7 +353,7 @@ export function StrategyAllocationOverTimeChart({
 
 function EmptyChart({ label }: { label: string }) {
   return (
-    <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+    <div className="flex h-56 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
       {label}
     </div>
   );

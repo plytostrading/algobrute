@@ -28,7 +28,7 @@ export default function PortfolioImpact() {
         )}
 
         {isError && (
-          <p className="text-sm text-destructive">Failed to load risk attribution. Please try again.</p>
+          <p className="text-sm text-alert">Failed to load risk attribution. Please try again.</p>
         )}
 
         {!isLoading && !isError && analytics && (
@@ -43,24 +43,24 @@ export default function PortfolioImpact() {
                   <div key={bot.bot_id}>
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-sm font-medium truncate">{bot.strategy_name}</span>
-                      <span className="font-mono-data text-sm font-semibold text-muted-foreground">
+                      <span className="font-mono-data text-sm font-semibold text-text-2">
                         {bot.risk_contribution_pct.toFixed(1)}% of risk
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                      <div className="flex-1 h-2 rounded-full bg-surface-2 overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
-                            isHighRisk ? 'bg-destructive' : 'bg-primary'
+                            isHighRisk ? 'bg-alert' : 'bg-mint'
                           }`}
                           style={{ width: `${barWidth}%` }}
                         />
                       </div>
-                      <span className="text-xs text-muted-foreground w-16 text-right">
+                      <span className="text-xs text-text-2 w-16 text-right">
                         {formatCurrency(bot.component_risk)}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-text-2 mt-1">
                       Alloc: {(bot.allocation_pct * 100).toFixed(1)}% · Efficiency: {bot.risk_efficiency.toFixed(2)}
                     </p>
                   </div>
@@ -68,7 +68,7 @@ export default function PortfolioImpact() {
               })}
 
               {analytics.bot_contributions.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-6">
+                <p className="text-sm text-text-2 text-center py-6">
                   No bots with risk data yet.
                 </p>
               )}

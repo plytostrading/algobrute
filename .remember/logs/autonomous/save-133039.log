@@ -1,0 +1,4 @@
+/home/smalik/.claude/plugins/cache/claude-plugins-official/remember/0.1.0/scripts/save-session.sh: line 135: cd: /home/smalik/.claude/plugins/cache/claude-plugins-official/.claude/remember: No such file or directory
+/home/smalik/.claude/plugins/cache/claude-plugins-official/remember/0.1.0/scripts/save-session.sh: line 140: [: : integer expression expected
+/home/smalik/.claude/plugins/cache/claude-plugins-official/remember/0.1.0/scripts/save-session.sh: line 142: [: : integer expression expected
+/home/smalik/.claude/plugins/cache/claude-plugins-official/remember/0.1.0/scripts/save-session.sh: line 164: cd: /home/smalik/.claude/plugins/cache/claude-plugins-official/.claude/remember: No such file or directory

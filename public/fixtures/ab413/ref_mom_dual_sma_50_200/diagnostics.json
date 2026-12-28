@@ -1,0 +1,43 @@
+{
+  "job_id": "180122b4-14b0-4342-b79c-7658018d0447",
+  "status": "complete",
+  "strategy_id": "ref_mom_dual_sma_50_200",
+  "strategy_name": "Reference Momentum Dual SMA 50/200 (Long-Only)",
+  "ticker": "AAPL",
+  "profile": "standard",
+  "progress_phase": null,
+  "diagnostics_ref": null,
+  "generated_at": "2026-12-27T00:27:29.124448Z",
+  "stage_timings_seconds": {
+    "total": 85.506
+  },
+  "stage_cpu_seconds": {},
+  "output_summary": {
+    "trades": 38,
+    "non_null_exit_reasons": 38,
+    "distinct_exit_reasons": [
+      "HoldingHorizon",
+      "SeamFlatten",
+      "SignalExit",
+      "StopLoss",
+      "TakeProfit"
+    ],
+    "mfe_non_null": 38,
+    "mae_non_null": 38,
+    "pnl_path_non_null": 38,
+    "hier_context_non_null": 38,
+    "setup_attributions": 41,
+    "setup_attribution_state_counts": {
+      "TriggeredFilled": 38,
+      "ExpiredUnfilled": 3
+    },
+    "daily_returns_rows": 1686,
+    "sensitivity_grid_2d": true,
+    "warped_stress_branches": 24,
+    "breakeven_slippage_bps": 79.68,
+    "cost_pct_per_trade": 0.035526,
+    "artifact_manifest_sha256": "59ba13a97da673b4bd8a612b90abe2513dae45874a82a0bd1ab1e6c1879fe287"
+  },
+  "weak_signal": null,
+  "findings": []
+}

@@ -1,30 +1,35 @@
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import AppSidebar from '@/components/layout/AppSidebar';
 import AppHeader from '@/components/layout/AppHeader';
 import AuthExpiryWatcher from '@/components/auth/AuthExpiryWatcher';
 import AskPortfolioFloat from '@/components/portfolio/AskPortfolioFloat';
 import BacktestJobNotifier from '@/components/layout/BacktestJobNotifier';
 
+/**
+ * AppLayout — v3 shell.
+ *
+ * Drops shadcn's SidebarProvider/SidebarInset stack in favor of the
+ * `.v3-app` two-column grid (sidebar 240px, content 1fr). The sidebar
+ * is always-visible at a fixed width — no collapse machinery.
+ *
+ * The right column scrolls independently. AppHeader is a thin top strip;
+ * the content surface uses `.v3-main` for v3 padding + max-width.
+ */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider>
-      <SidebarProvider>
-        <AuthExpiryWatcher />
-        {/* Global background-job notifier: fires toasts when backtest jobs complete */}
-        <BacktestJobNotifier />
+      <AuthExpiryWatcher />
+      <BacktestJobNotifier />
+      <div className="v3-app">
         <AppSidebar />
-        <SidebarInset className="h-svh overflow-hidden">
+        <div className="flex h-svh flex-col overflow-hidden">
           <AppHeader />
           <div className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-              {children}
-            </div>
+            <main className="v3-main">{children}</main>
           </div>
-        </SidebarInset>
-        {/* Fixed floater — self-guards via pathname check inside */}
-        <AskPortfolioFloat />
-      </SidebarProvider>
+        </div>
+      </div>
+      <AskPortfolioFloat />
     </TooltipProvider>
   );
 }

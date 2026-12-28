@@ -16,12 +16,12 @@ interface InfoCalloutProps {
  */
 export function InfoCallout({ icon, title, children }: InfoCalloutProps) {
   return (
-    <div className="rounded-md border border-muted-foreground/20 bg-muted/30 px-4 py-3 text-sm">
-      <div className="mb-1 flex items-center gap-2 text-foreground">
-        {icon ?? <Info className="h-3.5 w-3.5 text-muted-foreground" />}
+    <div className="rounded-md border border-muted-foreground/20 bg-surface-2/30 px-4 py-3 text-sm">
+      <div className="mb-1 flex items-center gap-2 text-text">
+        {icon ?? <Info className="h-3.5 w-3.5 text-text-2" />}
         {title && <span className="font-medium">{title}</span>}
       </div>
-      <div className="text-muted-foreground">{children}</div>
+      <div className="text-text-2">{children}</div>
     </div>
   );
 }

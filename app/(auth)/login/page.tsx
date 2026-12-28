@@ -51,19 +51,19 @@ export default function LoginPage() {
   if (auth.isLoading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="text-sm text-muted-foreground">Checking session…</div>
+        <div className="text-sm text-text-2">Checking session…</div>
       </div>
     );
   }
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
-      <div className="flex flex-col items-center gap-6 rounded-xl border bg-card p-10 shadow-sm">
+      <div className="flex flex-col items-center gap-6 rounded-xl border bg-surface p-10 shadow-sm">
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
             Sign in to AlgoBrute
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             Regime-aware algorithmic trading
           </p>
         </div>
@@ -79,7 +79,7 @@ export default function LoginPage() {
         />
 
         {error && (
-          <p className="max-w-sm text-center text-sm text-destructive">{error}</p>
+          <p className="max-w-sm text-center text-sm text-alert">{error}</p>
         )}
       </div>
     </div>

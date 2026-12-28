@@ -19,18 +19,18 @@ export function StoryChapter({ number, title, kicker, children }: StoryChapterPr
   return (
     <section aria-labelledby={anchor} className="space-y-5 border-t pt-8">
       <div className="flex items-end gap-3">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-2">
           Chapter {number}
         </span>
         <div className="flex-1 space-y-0.5">
           <h2
             id={anchor}
-            className="text-2xl font-bold tracking-tight text-foreground"
+            className="text-2xl font-bold tracking-tight text-text"
           >
             {title}
           </h2>
           {kicker && (
-            <p className="text-sm text-muted-foreground">{kicker}</p>
+            <p className="text-sm text-text-2">{kicker}</p>
           )}
         </div>
       </div>

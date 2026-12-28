@@ -102,31 +102,31 @@ function CPCVEquityCurveTab({ jobId, trades, initialCapital }: CPCVEquityCurveTa
       </div>
 
       {chartData2.length === 0 && (
-        <p className="text-xs text-muted-foreground text-center py-4">No completed trades to display equity curve.</p>
+        <p className="text-xs text-text-2 text-center py-4">No completed trades to display equity curve.</p>
       )}
 
       {chartData && (
         <div className="grid grid-cols-4 divide-x rounded-md border">
           <div className="px-3 py-2.5">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mean Sharpe</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Mean Sharpe</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.mean_sharpe >= 1 ? 'text-success' : chartData.mean_sharpe >= 0 ? '' : 'text-destructive'
+              chartData.mean_sharpe >= 1 ? 'text-success' : chartData.mean_sharpe >= 0 ? '' : 'text-alert'
             }`}>{chartData.mean_sharpe.toFixed(2)}</span>
           </div>
           <div className="px-3 py-2.5">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Path Consistency</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Path Consistency</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.path_consistency >= 0.7 ? 'text-success' : chartData.path_consistency >= 0.5 ? 'text-warning' : 'text-destructive'
+              chartData.path_consistency >= 0.7 ? 'text-success' : chartData.path_consistency >= 0.5 ? 'text-warning' : 'text-alert'
             }`}>{(chartData.path_consistency * 100).toFixed(0)}%</span>
           </div>
           <div className="px-3 py-2.5">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Overfit Risk (PBO)</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Overfit Risk (PBO)</span>
             <span className={`font-mono-data text-sm font-bold ${
-              chartData.pbo_probability < 0.3 ? 'text-success' : chartData.pbo_probability < 0.5 ? 'text-warning' : 'text-destructive'
+              chartData.pbo_probability < 0.3 ? 'text-success' : chartData.pbo_probability < 0.5 ? 'text-warning' : 'text-alert'
             }`}>{(chartData.pbo_probability * 100).toFixed(0)}%</span>
           </div>
           <div className="px-3 py-2.5">
-            <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Paths Profitable</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Paths Profitable</span>
             <span className="font-mono-data text-sm font-bold">{positivePaths}/{chartData.n_paths}</span>
           </div>
         </div>
@@ -141,12 +141,12 @@ type MetricRow = { label: string; value: string; positive?: boolean };
 function MetricBlock({ title, rows }: { title: string; rows: MetricRow[] }) {
   return (
     <div className="rounded-md border p-3">
-      <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
+      <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wide text-text-2">{title}</span>
       <div className="grid grid-cols-5 gap-3">
         {rows.map((r) => (
           <div key={r.label} className="flex flex-col gap-0.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{r.label}</span>
-            <span className={`font-mono-data text-base font-bold ${r.positive === true ? 'text-success' : r.positive === false ? 'text-destructive' : ''}` }>{r.value}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">{r.label}</span>
+            <span className={`font-mono-data text-base font-bold ${r.positive === true ? 'text-success' : r.positive === false ? 'text-alert' : ''}` }>{r.value}</span>
           </div>
         ))}
       </div>

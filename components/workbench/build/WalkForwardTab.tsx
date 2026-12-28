@@ -14,7 +14,7 @@ interface WalkForwardTabProps {
 
 export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
   if (!cpcv) {
-    return <p className="text-xs text-muted-foreground py-4 text-center">CPCV analysis not available for this backtest.</p>;
+    return <p className="text-xs text-text-2 py-4 text-center">CPCV analysis not available for this backtest.</p>;
   }
 
   const chartData = cpcv.path_sharpes.map((s, i) => ({ path: i + 1, sharpe: parseFloat(s.toFixed(3)) }));
@@ -24,9 +24,9 @@ export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
-        <Lightbulb className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-        <p className="text-xs leading-relaxed text-foreground">{narrative}</p>
+      <div className="flex items-start gap-2 rounded-md bg-surface-2/50 p-3">
+        <Lightbulb className="h-3.5 w-3.5 text-text-2 mt-0.5 shrink-0" />
+        <p className="text-xs leading-relaxed text-text">{narrative}</p>
       </div>
 
       {/* Bar chart of path sharpes */}
@@ -66,26 +66,26 @@ export default function WalkForwardTab({ cpcv }: WalkForwardTabProps) {
       {/* Stats row */}
       <div className="grid grid-cols-4 divide-x rounded-md border">
         <div className="px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Mean Sharpe</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.mean_sharpe >= 1 ? 'text-success' : cpcv.mean_sharpe >= 0 ? '' : 'text-destructive'}`}>{cpcv.mean_sharpe.toFixed(2)}</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Mean Sharpe</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.mean_sharpe >= 1 ? 'text-success' : cpcv.mean_sharpe >= 0 ? '' : 'text-alert'}`}>{cpcv.mean_sharpe.toFixed(2)}</span>
         </div>
         <div className="px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Path Consistency</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.path_consistency >= 0.7 ? 'text-success' : cpcv.path_consistency >= 0.5 ? 'text-warning' : 'text-destructive'}`}>{(cpcv.path_consistency * 100).toFixed(0)}%</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Path Consistency</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.path_consistency >= 0.7 ? 'text-success' : cpcv.path_consistency >= 0.5 ? 'text-warning' : 'text-alert'}`}>{(cpcv.path_consistency * 100).toFixed(0)}%</span>
         </div>
         <div className="px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Overfit Risk (PBO)</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.pbo_probability < 0.3 ? 'text-success' : cpcv.pbo_probability < 0.5 ? 'text-warning' : 'text-destructive'}`}>{(cpcv.pbo_probability * 100).toFixed(0)}%</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Overfit Risk (PBO)</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.pbo_probability < 0.3 ? 'text-success' : cpcv.pbo_probability < 0.5 ? 'text-warning' : 'text-alert'}`}>{(cpcv.pbo_probability * 100).toFixed(0)}%</span>
         </div>
         <div className="px-3 py-2.5">
-          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Min Sharpe</span>
-          <span className={`font-mono-data text-sm font-bold ${cpcv.min_sharpe >= 0 ? '' : 'text-destructive'}`}>{cpcv.min_sharpe.toFixed(2)}</span>
+          <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">Min Sharpe</span>
+          <span className={`font-mono-data text-sm font-bold ${cpcv.min_sharpe >= 0 ? '' : 'text-alert'}`}>{cpcv.min_sharpe.toFixed(2)}</span>
         </div>
       </div>
 
       {/* Percentile row */}
       {cpcv.positive_paths_pct != null && (
-        <p className="px-1 text-[11px] italic text-muted-foreground">
+        <p className="px-1 text-[11px] italic text-text-2">
           {positivePaths}/{cpcv.n_paths} paths profitable ({cpcv.positive_paths_pct != null ? (cpcv.positive_paths_pct * 100).toFixed(0) : positivePaths}%) \u00b7
           P5/P50/P95: <span className="font-mono-data">{cpcv.sharpe_pct_5?.toFixed(2) ?? '\u2014'} / {cpcv.sharpe_pct_50?.toFixed(2) ?? '\u2014'} / {cpcv.sharpe_pct_95?.toFixed(2) ?? '\u2014'}</span> \u00b7
           Purge {cpcv.purge_days}d · Embargo {cpcv.embargo_days}d

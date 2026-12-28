@@ -55,7 +55,7 @@ export function EfficientFrontierScatter({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: no data` : 'No strategies to plot'}
       </div>
     );
@@ -66,25 +66,25 @@ export function EfficientFrontierScatter({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
             <XAxis
               type="number"
               dataKey="std"
               name={xLabel}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               label={{
                 value: xLabel,
                 position: 'insideBottom',
                 offset: -8,
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <YAxis
@@ -92,12 +92,12 @@ export function EfficientFrontierScatter({
               dataKey="mean"
               name={yLabel}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               label={{
                 value: yLabel,
                 angle: -90,
                 position: 'insideLeft',
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <ZAxis range={[60, 60]} />
@@ -108,20 +108,20 @@ export function EfficientFrontierScatter({
                   { x: 0, y: riskFreeRate },
                   { x: maxStd, y: s * maxStd + riskFreeRate },
                 ]}
-                stroke="hsl(var(--muted-foreground))"
+                stroke="hsl(var(--text-2))"
                 strokeDasharray="4 3"
                 label={{
                   value: `Sharpe ${s}`,
                   position: 'insideTopRight',
                   fontSize: 9,
-                  fill: 'hsl(var(--muted-foreground))',
+                  fill: 'hsl(var(--text-2))',
                 }}
               />
             ))}
             <Tooltip
               contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                borderColor: 'hsl(var(--border))',
+                backgroundColor: 'hsl(var(--surface-2))',
+                borderColor: 'hsl(var(--hairline))',
                 fontSize: 12,
               }}
               formatter={(v: unknown) => (typeof v === 'number' ? v.toFixed(3) : '—')}
@@ -130,11 +130,11 @@ export function EfficientFrontierScatter({
                 return p?.label ?? '';
               }}
             />
-            <Scatter data={data} fill="hsl(var(--primary))" isAnimationActive={false}>
+            <Scatter data={data} fill="hsl(var(--mint))" isAnimationActive={false}>
               <LabelList
                 dataKey="label"
                 position="top"
-                style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }}
+                style={{ fontSize: 9, fill: 'hsl(var(--text))' }}
               />
             </Scatter>
           </ScatterChart>

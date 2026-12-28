@@ -70,12 +70,12 @@ function backtestIcon(status: LightBacktestStatus) {
     case 'COMPLETE':
       return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
     case 'FAILED':
-      return <XCircle className="h-4 w-4 text-destructive" />;
+      return <XCircle className="h-4 w-4 text-alert" />;
     case 'EXPIRED':
       return <AlertTriangle className="h-4 w-4 text-amber-500" />;
     case 'NOT_STARTED':
     default:
-      return <Circle className="h-4 w-4 text-muted-foreground" />;
+      return <Circle className="h-4 w-4 text-text-2" />;
   }
 }
 
@@ -125,10 +125,10 @@ function verdictBadgeClass(v: LightBacktestVerdict): string {
     case 'MIXED_SIGNALS':
       return 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-300';
     case 'NOT_RECOMMENDED':
-      return 'bg-destructive/15 text-destructive border-destructive/30';
+      return 'bg-alert/15 text-alert border-destructive/30';
     case 'INCONCLUSIVE':
     default:
-      return 'bg-muted text-muted-foreground border-border';
+      return 'bg-surface-2 text-text-2 border-hairline';
   }
 }
 
@@ -153,7 +153,7 @@ function VerdictRow({ snapshot }: { snapshot: LightBacktestSnapshot }) {
       )}
       {snapshot.sharpe !== null && snapshot.sharpe !== undefined && (
         <div className="flex items-baseline gap-2 text-xs">
-          <span className="text-muted-foreground">Sharpe</span>
+          <span className="text-text-2">Sharpe</span>
           <span
             className="font-mono text-sm font-semibold"
             data-testid="light-backtest-sharpe"
@@ -204,17 +204,17 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
                   }
                   className={cn(
                     'flex items-center gap-2 text-xs',
-                    isActive && 'font-semibold text-foreground',
-                    !isActive && isPast && 'text-muted-foreground',
-                    !isActive && !isPast && 'text-muted-foreground/60',
+                    isActive && 'font-semibold text-text',
+                    !isActive && isPast && 'text-text-2',
+                    !isActive && !isPast && 'text-text-2/60',
                   )}
                 >
                   <span
                     className={cn(
                       'inline-block size-1.5 rounded-full',
-                      isActive && 'bg-primary',
-                      !isActive && isPast && 'bg-muted-foreground/60',
-                      !isActive && !isPast && 'bg-muted-foreground/20',
+                      isActive && 'bg-mint',
+                      !isActive && isPast && 'bg-surface-2-foreground/60',
+                      !isActive && !isPast && 'bg-surface-2-foreground/20',
                     )}
                   />
                   {PHASE_LABELS[p]}
@@ -242,7 +242,7 @@ export default function PhaseStatusPanel({ phase, lightBacktest }: PhaseStatusPa
           </div>
           {secondary && (
             <p
-              className="text-xs text-muted-foreground leading-relaxed"
+              className="text-xs text-text-2 leading-relaxed"
               data-testid="light-backtest-secondary"
             >
               {secondary}

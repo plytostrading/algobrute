@@ -34,13 +34,19 @@ import PhaseAdvanceCard from '@/components/originate/PhaseAdvanceCard';
 // button; pending attachment is held in this component and forwarded
 // on next send.
 import AttachmentButton from '@/components/originate/AttachmentButton';
+// Slice C.2 v2 Task 5.3 — per-agent pipeline progress checklist
+// (Backstage view of the 5 pipeline stages) and collapsible
+// extended-thinking trace.  Both self-hide when their backing data is
+// null, so they're rendered unconditionally for agent rows.
+import { BChecklist } from '@/components/originate/BChecklist';
+import { DReasoning } from '@/components/originate/DReasoning';
 import type {
   ConnectionState,
   DialogueAttachmentPayload,
   DialogueMessage,
   UseDialogueSessionReturn,
 } from '@/hooks/useDialogueSession';
-import type { InvestorType } from '@/types/originate';
+import type { AgentProgress, InvestorType } from '@/types/originate';
 
 /** Wave Q.2.B (B4) — humanise the post-send attachment size for the
  *  user-message badge.  Mirrors the byte-counter inside
@@ -78,17 +84,35 @@ interface MessageRowProps {
   /** Wave Q.2.B (B3) — buffered override from
    *  ``useDialogueSession.investorTypeOverride``. */
   investorTypeOverride?: InvestorType | null;
+  /** Slice C.2 v2 Task 5.3 — per-agent pipeline progress keyed by
+   *  ``agent_id``.  When the row's ``message.agentId`` matches a key
+   *  here, the ``BChecklist`` affordance is rendered alongside the
+   *  text bubble.  ``null`` / missing entries cause ``BChecklist`` to
+   *  self-hide so user / system rows and pre-progress agent rows
+   *  remain visually unchanged. */
+  agentProgress?: Record<string, AgentProgress>;
 }
 
 function MessageRow({
   message,
   onOverrideInvestorType,
   investorTypeOverride,
+  agentProgress,
 }: MessageRowProps) {
   const isUser = message.role === 'user';
   const isSystem = message.role === 'system';
+  const isAgent = message.role === 'agent';
   const payloads = message.structured_payloads ?? [];
   const hasText = message.text.trim().length > 0;
+  // Slice C.2 v2 Task 5.3 — only agent rows expose the BChecklist /
+  // DReasoning affordances.  ``BChecklist`` requires both an agentId
+  // (so we can key into ``agentProgress``) and an actual progress
+  // record; ``DReasoning`` self-hides on null reasoning so it's safe
+  // to render unconditionally on agent rows.
+  const progress: AgentProgress | null =
+    isAgent && message.agentId && agentProgress
+      ? (agentProgress[message.agentId] ?? null)
+      : null;
 
   // Agent rows with structured payloads render full-width (so the cards
   // breathe), even though the text bubble stays capped at 80%.  User
@@ -107,13 +131,13 @@ function MessageRow({
         <div
           className={cn(
             'max-w-[80%] rounded-lg px-3 py-2 text-sm leading-relaxed',
-            isUser && 'bg-primary text-primary-foreground',
-            !isUser && !isSystem && 'bg-muted',
-            isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-muted-foreground italic',
+            isUser && 'bg-mint text-bg',
+            !isUser && !isSystem && 'bg-surface-2',
+            isSystem && 'border border-dashed border-muted-foreground/30 bg-transparent text-text-2 italic',
           )}
         >
           {!isUser && message.agentId && (
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-text-2 mb-0.5">
               {message.agentId}
             </div>
           )}
@@ -155,6 +179,24 @@ function MessageRow({
           ))}
         </div>
       )}
+
+      {/* Slice C.2 v2 Task 5.3 — backstage pipeline-step checklist.
+          Rendered only when the agent row has a matching
+          ``agentProgress`` entry.  ``BChecklist`` itself returns null
+          on a null prop, but we gate on ``progress`` here too so the
+          surrounding flex layout doesn't reserve an empty slot for
+          rows that never get progress events (user, system, or
+          pre-progress agent rows). */}
+      {isAgent && progress !== null && (
+        <BChecklist progress={progress} />
+      )}
+
+      {/* Slice C.2 v2 Task 5.3 — collapsible extended-thinking trace.
+          ``DReasoning`` self-hides when ``reasoning`` is null, so we
+          render it unconditionally on agent rows. */}
+      {isAgent && (
+        <DReasoning reasoning={message.reasoning ?? null} />
+      )}
     </div>
   );
 }
@@ -171,6 +213,9 @@ export default function OriginateChat({ session }: OriginateChatProps) {
     // Wave Q.2.B (B3) — InvestorType override surface.
     investorTypeOverride,
     setInvestorTypeOverride,
+    // Slice C.2 v2 Task 5.3 — per-agent pipeline progress for
+    // ``BChecklist`` rendering inside each agent ``MessageRow``.
+    agentProgress,
   } = session;
 
   const [input, setInput] = useState('');
@@ -236,12 +281,12 @@ export default function OriginateChat({ session }: OriginateChatProps) {
       )}
       <div
         ref={transcriptRef}
-        className="flex-1 overflow-y-auto rounded-md border bg-background/50 p-4"
+        className="flex-1 overflow-y-auto rounded-md border bg-bg/50 p-4"
         data-testid="originate-transcript"
       >
         {messages.length === 0 ? (
           <div className="flex h-full items-center justify-center">
-            <div className="max-w-md text-center text-sm text-muted-foreground">
+            <div className="max-w-md text-center text-sm text-text-2">
               Tell us about a strategy idea you have in mind. We&rsquo;ll ask a few
               clarifying questions, run a quick light backtest, and let you know
               whether it looks promising before you commit to a full deploy.
@@ -255,6 +300,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
                 message={m}
                 onOverrideInvestorType={setInvestorTypeOverride}
                 investorTypeOverride={investorTypeOverride}
+                agentProgress={agentProgress}
               />
             ))}
           </div>
@@ -263,7 +309,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
 
       {status !== null && (
         <div
-          className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"
+          className="mt-2 flex items-center gap-2 text-xs text-text-2"
           data-testid="originate-connection-status"
         >
           {isBusy && <Loader2 className="h-3 w-3 animate-spin" />}
@@ -282,7 +328,7 @@ export default function OriginateChat({ session }: OriginateChatProps) {
           data-testid="originate-input"
           className={cn(
             'flex-1 resize-none rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none',
-            'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+            'placeholder:text-text-2 focus-visible:border-ring focus-visible:ring-mint/50 focus-visible:ring-[3px]',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
         />

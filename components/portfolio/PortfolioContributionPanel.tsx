@@ -121,7 +121,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
               </Badge>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-[11px] text-text-2 mt-0.5">
             <span title="This bot's share of total fleet capital.">
               Capital {formatPercent(bot.capital_allocation_pct)}
             </span>
@@ -148,7 +148,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
           {snapshot != null && (
             <p
               className={`font-mono-data text-[11px] ${
-                unrealizedPositive ? 'text-success' : 'text-destructive'
+                unrealizedPositive ? 'text-success' : 'text-alert'
               }`}
             >
               {unrealizedPositive ? '+' : ''}
@@ -158,13 +158,13 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
           )}
           <p
             className={`font-mono-data text-[11px] font-semibold ${
-              pnlPositive ? 'text-success' : 'text-destructive'
+              pnlPositive ? 'text-success' : 'text-alert'
             }`}
           >
             {pnlPositive ? '+' : ''}
             {formatCurrencyCompact(bot.realized_pnl)}
           </p>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[10px] text-text-2">
             {formatPercent(bot.realized_pnl_pct_of_fleet, true)} fleet P&amp;L
           </p>
         </div>
@@ -193,7 +193,7 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
         <div className="border-t px-3 py-3 space-y-4">
           {/* Section 1: Regime P&L Breakdown */}
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-2 mb-2">
               Regime P&amp;L Breakdown
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -204,21 +204,21 @@ function BotRow({ bot, snapshot, jobs, open, onToggle }: BotRowProps) {
                 const count = r?.trade_count ?? 0;
                 const avgRet = r?.avg_return_pct ?? 0;
                 return (
-                  <div key={regimeId} className="rounded border p-2 bg-muted/20">
-                    <p className="text-[10px] font-semibold text-muted-foreground">
+                  <div key={regimeId} className="rounded border p-2 bg-surface-2/20">
+                    <p className="text-[10px] font-semibold text-text-2">
                       {REGIME_LABELS[regimeId]}
                     </p>
                     <p
                       className={`text-xs font-semibold ${
-                        pnl >= 0 ? 'text-success' : 'text-destructive'
+                        pnl >= 0 ? 'text-success' : 'text-alert'
                       }`}
                     >
                       {pnl >= 0 ? '+' : ''}
                       {formatCurrencyCompact(pnl)}
                     </p>
-                    <p className="text-[10px] text-muted-foreground">Trades {count}</p>
-                    <p className="text-[10px] text-muted-foreground">Win {wins.toFixed(0)}%</p>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[10px] text-text-2">Trades {count}</p>
+                    <p className="text-[10px] text-text-2">Win {wins.toFixed(0)}%</p>
+                    <p className="text-[10px] text-text-2">
                       Avg PnL/Trade {formatPercent(avgRet, true)}
                     </p>
                   </div>
@@ -282,7 +282,7 @@ export default function PortfolioContributionPanel() {
           <CardDescription>Holdings, realized P&amp;L, risk attribution, and regime breakdown per bot</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load portfolio data.</p>
+          <p className="text-sm text-alert">Failed to load portfolio data.</p>
         </CardContent>
       </Card>
     );
@@ -296,7 +296,7 @@ export default function PortfolioContributionPanel() {
           <CardDescription>Holdings, realized P&amp;L, risk attribution, and regime breakdown per bot</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             No portfolio data available yet. Deploy at least one bot with closed trades.
           </p>
         </CardContent>
@@ -327,7 +327,7 @@ export default function PortfolioContributionPanel() {
 
         {data.fleet_regime_pnl.length > 0 && (
           <div className="rounded-lg border border-dashed p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-2 mb-2">
               Fleet Regime P&amp;L Summary
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -335,19 +335,19 @@ export default function PortfolioContributionPanel() {
                 const r = data.fleet_regime_pnl.find((x) => x.regime === regimeId);
                 const pnl = r?.realized_pnl ?? 0;
                 return (
-                  <div key={regimeId} className="rounded border p-2 bg-muted/20">
-                    <p className="text-[10px] font-semibold text-muted-foreground">
+                  <div key={regimeId} className="rounded border p-2 bg-surface-2/20">
+                    <p className="text-[10px] font-semibold text-text-2">
                       {REGIME_LABELS[regimeId]}
                     </p>
                     <p
                       className={`text-xs font-semibold ${
-                        pnl >= 0 ? 'text-success' : 'text-destructive'
+                        pnl >= 0 ? 'text-success' : 'text-alert'
                       }`}
                     >
                       {pnl >= 0 ? '+' : ''}
                       {formatCurrencyCompact(pnl)}
                     </p>
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-[10px] text-text-2">
                       Trades {r?.trade_count ?? 0}
                     </p>
                   </div>

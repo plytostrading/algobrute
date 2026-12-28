@@ -10,8 +10,8 @@ interface ProgressBarProps {
 const colorMap = {
   success: 'bg-success',
   warning: 'bg-warning',
-  destructive: 'bg-destructive',
-  primary: 'bg-primary',
+  destructive: 'bg-alert',
+  primary: 'bg-mint',
   info: 'bg-info',
 };
 
@@ -21,12 +21,12 @@ export default function ProgressBar({ label, value, max = 100, color = 'primary'
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between">
-        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className="text-xs text-text-2">{label}</span>
         {showValue && (
           <span className="numeric-data text-xs font-bold">{value}{unit}</span>
         )}
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
         <div
           className={`h-full rounded-full transition-all duration-500 ${colorMap[color]}`}
           style={{ width: `${pct}%` }}

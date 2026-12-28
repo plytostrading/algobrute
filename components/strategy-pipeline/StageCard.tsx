@@ -78,29 +78,29 @@ function statusStyle(status: StageStatus): StatusStyle {
     case 'failed':
       return {
         Icon: AlertTriangle,
-        iconClass: 'text-destructive',
+        iconClass: 'text-alert',
         borderClass: 'border-l-4 border-l-destructive',
         pillVariant: 'outline',
-        pillClass: 'bg-destructive/15 text-destructive border-destructive/30',
+        pillClass: 'bg-alert/15 text-alert border-destructive/30',
         defaultLabel: 'Failed',
       };
     case 'skipped':
       return {
         Icon: Circle,
-        iconClass: 'text-muted-foreground/60',
+        iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-muted text-muted-foreground border-border',
+        pillClass: 'bg-surface-2 text-text-2 border-hairline',
         defaultLabel: 'Skipped',
       };
     case 'pending':
     default:
       return {
         Icon: Clock,
-        iconClass: 'text-muted-foreground/60',
+        iconClass: 'text-text-2/60',
         borderClass: 'border-l-4 border-l-muted-foreground/30',
         pillVariant: 'outline',
-        pillClass: 'bg-muted text-muted-foreground border-border',
+        pillClass: 'bg-surface-2 text-text-2 border-hairline',
         defaultLabel: 'Pending',
       };
   }
@@ -137,14 +137,14 @@ export default function StageCard({
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold leading-tight">
                   {stageNumber !== undefined && (
-                    <span className="mr-1.5 text-xs text-muted-foreground font-mono">
+                    <span className="mr-1.5 text-xs text-text-2 font-mono">
                       {stageNumber}.
                     </span>
                   )}
                   {title}
                 </h3>
                 {subtitle && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+                  <p className="mt-0.5 text-xs text-text-2">{subtitle}</p>
                 )}
               </div>
               <Badge

@@ -32,9 +32,9 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
       onKeyDown={(e) => e.key === 'Enter' && router.push(`/operations?bot=${bot.bot_id}`)}
       className={[
         'flex items-center gap-3 rounded-lg border cursor-pointer select-none',
-        'px-3 py-2.5 transition-colors hover:bg-muted/50',
+        'px-3 py-2.5 transition-colors hover:bg-surface-2/50',
         isCircuitBreaker
-          ? 'border-l-[3px] border-l-destructive bg-destructive/5 hover:bg-destructive/10'
+          ? 'border-l-[3px] border-l-destructive bg-alert/5 hover:bg-alert/10'
           : '',
       ]
         .filter(Boolean)
@@ -46,7 +46,7 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
         <Badge variant={stateColors.badgeVariant} className="text-[10px] h-5 shrink-0">
           {stateColors.label}
         </Badge>
-        <span className="font-mono-data text-xs text-muted-foreground truncate">{displayId}</span>
+        <span className="font-mono-data text-xs text-text-2 truncate">{displayId}</span>
       </div>
 
       {/* Drift / rediscovery icons — shown only when true */}
@@ -64,13 +64,13 @@ export default function BotAccordionRow({ bot }: BotAccordionRowProps) {
       <div className="text-right shrink-0">
         <p
           className={`font-mono-data text-sm font-bold leading-none ${
-            plPositive ? 'text-success' : 'text-destructive'
+            plPositive ? 'text-success' : 'text-alert'
           }`}
         >
           {plPositive ? '+' : ''}
           {formatCurrencyCompact(bot.unrealized_pnl)}
         </p>
-        <p className="font-mono-data text-[10px] text-muted-foreground mt-0.5 leading-none">
+        <p className="font-mono-data text-[10px] text-text-2 mt-0.5 leading-none">
           {formatCurrencyCompact(bot.current_capital)}
         </p>
       </div>

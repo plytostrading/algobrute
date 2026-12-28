@@ -70,11 +70,11 @@ export default function AutonomySettingsCard() {
           <AutonomySkeleton />
         ) : policyQuery.isError ? (
           <div className="space-y-3">
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
-              <p className="text-sm text-destructive">
+            <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
+              <p className="text-sm text-alert">
                 Failed to load autonomy preferences.
               </p>
-              <p className="text-xs text-destructive/80">
+              <p className="text-xs text-alert/80">
                 {(policyQuery.error as Error).message}
               </p>
             </div>
@@ -96,7 +96,7 @@ export default function AutonomySettingsCard() {
                 >
                   Posterior-aware sizer (canary)
                 </Label>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-text-2">
                   Replace the legacy argmax position sizer with the
                   posterior-aware sizer that uses cluster-specific priors
                   for Kelly-cap selection.  Decisions are still tracked
@@ -113,16 +113,16 @@ export default function AutonomySettingsCard() {
               />
             </div>
 
-            <div className="border-t border-border pt-3 text-xs text-muted-foreground">
+            <div className="border-t border-hairline pt-3 text-xs text-text-2">
               Autonomy mode: <span className="font-medium capitalize">{policy.mode}</span>
             </div>
 
             {updateMutation.isError && (
-              <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
-                <p className="text-sm text-destructive">
+              <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
+                <p className="text-sm text-alert">
                   Failed to save autonomy preferences.
                 </p>
-                <p className="text-xs text-destructive/80">
+                <p className="text-xs text-alert/80">
                   {(updateMutation.error as Error).message}
                 </p>
               </div>

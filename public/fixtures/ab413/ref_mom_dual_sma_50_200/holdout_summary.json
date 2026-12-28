@@ -1,0 +1,22 @@
+{
+  "ticker": "AAPL",
+  "holdout_start": "2025-09-17",
+  "holdout_end": "2026-12-17",
+  "sessions": 316,
+  "trades": 7,
+  "mean_sharpe": 0.5514,
+  "cost_pct_per_trade": 0.027558,
+  "replay_summary": {
+    "sessions": 316,
+    "trades": 7,
+    "sharpe": 0.5514,
+    "cagr_pct": 1.2068,
+    "max_dd_pct": 1.804,
+    "win_rate": 0.5714,
+    "expectancy_pct": 3.0305,
+    "cost_pct_per_trade": 0.027558,
+    "start_date": "2025-09-17",
+    "end_date": "2026-12-17"
+  },
+  "note": "Post-freeze single-pass causal CPU float64 replay (holdout_replay.json) executed after discovery passport & data_hash freeze; DB-backed TwoLegReport requires API validation run."
+}

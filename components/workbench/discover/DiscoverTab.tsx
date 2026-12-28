@@ -35,7 +35,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
     <div className="flex flex-col gap-3">
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-2" />
         <Input
           type="text"
           placeholder="Search strategies…"
@@ -60,9 +60,9 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                 <Skeleton className="h-12 w-full" />
               </div>
             ) : recsError ? (
-              <p className="text-sm text-destructive">Failed to load fleet alerts.</p>
+              <p className="text-sm text-alert">Failed to load fleet alerts.</p>
             ) : (recommendations ?? []).length === 0 ? (
-              <p className="text-xs text-muted-foreground">No active alerts right now.</p>
+              <p className="text-xs text-text-2">No active alerts right now.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {(recommendations ?? []).slice(0, 5).map((rec, idx) => {
@@ -74,18 +74,18 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                   return (
                     <div
                       key={`${rec.recommendation_type}-${rec.bot_id ?? idx}`}
-                      className="flex items-center justify-between rounded-md border bg-background p-2.5"
+                      className="flex items-center justify-between rounded-md border bg-bg p-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {isRiskOff ? (
-                          <TrendingDown className="h-4 w-4 text-destructive shrink-0" />
+                          <TrendingDown className="h-4 w-4 text-alert shrink-0" />
                         ) : (
                           <TrendingUp className="h-4 w-4 text-success shrink-0" />
                         )}
                         <span className="font-mono-data text-sm font-bold truncate">
                           {rec.bot_name ?? 'Fleet'}
                         </span>
-                        <span className="text-xs text-muted-foreground truncate">
+                        <span className="text-xs text-text-2 truncate">
                           {rec.reason}
                         </span>
                       </div>
@@ -111,7 +111,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
           </CardHeader>
           <CardContent>
             {isError && (
-              <p className="text-sm text-destructive">Failed to load strategies.</p>
+              <p className="text-sm text-alert">Failed to load strategies.</p>
             )}
 
             {isLoading ? (
@@ -123,7 +123,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
             ) : (
               <div className="flex flex-col gap-2">
                 {filtered.map((s) => (
-                  <div key={s.strategy_id} className="rounded-md border bg-background p-3">
+                  <div key={s.strategy_id} className="rounded-md border bg-bg p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -132,7 +132,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                             {s.strategy_id}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                        <p className="mt-1 text-xs text-text-2 leading-relaxed">
                           {s.description}
                         </p>
                       </div>
@@ -144,7 +144,7 @@ export default function DiscoverTab({ onSelectStrategy }: DiscoverTabProps) {
                 ))}
 
                 {filtered.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No strategies match your search.</p>
+                  <p className="text-xs text-text-2">No strategies match your search.</p>
                 )}
               </div>
             )}

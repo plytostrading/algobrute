@@ -53,7 +53,7 @@ export function StrategyRegimeHeatmap() {
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : isError ? (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-alert">
             {(error as Error)?.message ?? 'Failed to load attribution.'}
           </p>
         ) : !data || data.coverage_trades === 0 ? (
@@ -76,7 +76,7 @@ function HeatmapBody({
   const { strategies, regimes } = data;
   return (
     <div className="space-y-3">
-      <div className="text-xs text-muted-foreground">
+      <div className="text-xs text-text-2">
         {data.coverage_trades} closed trades contributing · {data.total_strategies} strategies ·{' '}
         {data.total_regimes} regimes observed
       </div>
@@ -84,13 +84,13 @@ function HeatmapBody({
         <table className="w-full text-sm">
           <thead>
             <tr>
-              <th className="px-2 py-2 text-left font-medium text-xs uppercase tracking-wide text-muted-foreground">
+              <th className="px-2 py-2 text-left font-medium text-xs uppercase tracking-wide text-text-2">
                 Strategy \ Regime
               </th>
               {regimes.map((r) => (
                 <th
                   key={r}
-                  className="px-2 py-2 text-center font-medium text-xs uppercase tracking-wide text-muted-foreground"
+                  className="px-2 py-2 text-center font-medium text-xs uppercase tracking-wide text-text-2"
                 >
                   {r}
                 </th>
@@ -130,7 +130,7 @@ function HeatmapCell({
 }) {
   if (!cell || cell.n_trades === 0) {
     return (
-      <div className="flex h-14 w-full items-center justify-center rounded border border-dashed bg-muted/30 text-xs text-muted-foreground">
+      <div className="flex h-14 w-full items-center justify-center rounded border border-dashed bg-surface-2/30 text-xs text-text-2">
         —
       </div>
     );
@@ -187,8 +187,8 @@ function HeatmapCell({
 
 function Legend() {
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-md border bg-muted/20 p-2 text-xs">
-      <span className="text-muted-foreground">Mean P&amp;L scale:</span>
+    <div className="flex flex-wrap items-center gap-4 rounded-md border bg-surface-2/20 p-2 text-xs">
+      <span className="text-text-2">Mean P&amp;L scale:</span>
       <div className="flex items-center gap-1">
         <span className="h-3 w-6 rounded-sm" style={{ backgroundColor: 'hsl(0 75% 92%)' }} />
         <span>-2%</span>
@@ -205,7 +205,7 @@ function Legend() {
         <span className="h-3 w-6 rounded-sm" style={{ backgroundColor: 'hsl(142 76% 70%)' }} />
         <span>+5%+</span>
       </div>
-      <span className="text-muted-foreground">
+      <span className="text-text-2">
         · n&lt;10 = limited sample, treat cautiously
       </span>
     </div>
@@ -215,9 +215,9 @@ function Legend() {
 function EmptyHeatmap() {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-12 text-center">
-      <Grid3X3 className="h-6 w-6 text-muted-foreground" />
+      <Grid3X3 className="h-6 w-6 text-text-2" />
       <div className="text-sm font-medium">No attribution evidence yet</div>
-      <div className="max-w-sm text-xs text-muted-foreground">
+      <div className="max-w-sm text-xs text-text-2">
         Your bots haven&apos;t accumulated closed trades in this window. Once
         they do, this matrix will show which strategies are earning
         (or losing) in which regimes so you can read their edge by

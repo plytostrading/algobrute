@@ -86,16 +86,16 @@ export function FleetExposureChart({
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   minTickGap={30}
                 />
                 <YAxis
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   domain={[0, 100]}
                   tickFormatter={(v) => `${v}%`}
                 />
@@ -105,8 +105,8 @@ export function FleetExposureChart({
                     'Fleet multiplier',
                   ]}
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                 />
@@ -123,7 +123,7 @@ export function FleetExposureChart({
           </div>
         )}
         {driversSeen.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-text-2">
             <span className="font-semibold uppercase tracking-widest">
               Drivers
             </span>
@@ -194,29 +194,29 @@ export function InterventionsOverTimeChart({
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                 />
                 <YAxis
                   yAxisId="count"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                 />
                 <YAxis
                   yAxisId="pct"
                   orientation="right"
                   domain={[0, 100]}
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   tickFormatter={(v) => `${v}%`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                 />
@@ -284,23 +284,23 @@ export function SharpeDistributionChart({ bars }: { bars: SharpeBar[] }) {
                 layout="vertical"
                 margin={{ top: 10, right: 20, bottom: 10, left: 40 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                 <XAxis
                   type="number"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                 />
                 <YAxis
                   dataKey="name"
                   type="category"
                   tick={{ fontSize: 11 }}
-                  stroke="hsl(var(--muted-foreground))"
+                  stroke="hsl(var(--text-2))"
                   width={80}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                   formatter={(v: unknown, name: string, props: { payload?: { n?: number } }) => [
@@ -355,13 +355,13 @@ export function DDDistributionChart({ bins }: { bins: HistogramBin[] }) {
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="range" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
+                <XAxis dataKey="range" tick={{ fontSize: 10 }} stroke="hsl(var(--text-2))" />
+                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--text-2))" />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                 />
@@ -405,13 +405,13 @@ export function PnlDistributionChart({ bins }: { bins: HistogramBin[] }) {
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="range" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
+                <XAxis dataKey="range" tick={{ fontSize: 10 }} stroke="hsl(var(--text-2))" />
+                <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--text-2))" />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: 'hsl(var(--popover))',
-                    borderColor: 'hsl(var(--border))',
+                    backgroundColor: 'hsl(var(--surface-2))',
+                    borderColor: 'hsl(var(--hairline))',
                     fontSize: 12,
                   }}
                 />
@@ -430,8 +430,8 @@ export function PnlDistributionChart({ bins }: { bins: HistogramBin[] }) {
 function EmptyAuxChart({ label }: { label: string }) {
   return (
     <div className="flex h-52 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-center">
-      <Activity className="h-5 w-5 text-muted-foreground" />
-      <div className="text-sm text-muted-foreground">{label}</div>
+      <Activity className="h-5 w-5 text-text-2" />
+      <div className="text-sm text-text-2">{label}</div>
     </div>
   );
 }

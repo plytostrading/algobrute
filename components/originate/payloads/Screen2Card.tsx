@@ -42,24 +42,24 @@ function provenanceBadge(p: Screen2Payload['trade_idea_spec_provenance']) {
       return {
         label: 'Parse failed',
         variant: 'destructive' as const,
-        tone: 'text-destructive',
+        tone: 'text-alert',
       };
     case 'stub_fallback':
     default:
       return {
         label: 'Stub fallback',
         variant: 'secondary' as const,
-        tone: 'text-muted-foreground',
+        tone: 'text-text-2',
       };
   }
 }
 
 function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
   return (
-    <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5">
+    <div className="rounded-lg border bg-surface-2/30 p-3 space-y-2.5">
       <div className="flex items-center gap-1.5">
-        <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
-        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Settings2 className="h-3.5 w-3.5 text-text-2" />
+        <span className="text-xs font-semibold uppercase tracking-wide text-text-2">
           Trade idea spec
         </span>
       </div>
@@ -68,15 +68,15 @@ function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
         className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1.5 text-xs"
         data-testid="screen2-trade-idea-spec"
       >
-        <dt className="text-muted-foreground">Side bias</dt>
+        <dt className="text-text-2">Side bias</dt>
         <dd className="font-mono">{spec.side_bias}</dd>
 
-        <dt className="text-muted-foreground">Holding horizon</dt>
+        <dt className="text-text-2">Holding horizon</dt>
         <dd className="font-mono">{spec.holding_horizon}</dd>
 
         {spec.preferred_regimes.length > 0 && (
           <>
-            <dt className="text-muted-foreground">Preferred regimes</dt>
+            <dt className="text-text-2">Preferred regimes</dt>
             <dd className="flex flex-wrap gap-1">
               {spec.preferred_regimes.map((r) => (
                 <Badge key={r} variant="outline" className="text-[10px]">
@@ -89,7 +89,7 @@ function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
 
         {spec.forbidden_regimes.length > 0 && (
           <>
-            <dt className="text-muted-foreground">Forbidden regimes</dt>
+            <dt className="text-text-2">Forbidden regimes</dt>
             <dd className="flex flex-wrap gap-1">
               {spec.forbidden_regimes.map((r) => (
                 <Badge key={r} variant="outline" className="text-[10px]">
@@ -102,7 +102,7 @@ function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
 
         {spec.preferred_signal_families.length > 0 && (
           <>
-            <dt className="text-muted-foreground">Signal families</dt>
+            <dt className="text-text-2">Signal families</dt>
             <dd className="flex flex-wrap gap-1">
               {spec.preferred_signal_families.map((f) => (
                 <Badge key={f} variant="secondary" className="text-[10px]">
@@ -115,11 +115,11 @@ function TradeIdeaDetails({ spec }: { spec: TradeIdeaSpec }) {
 
         {Object.keys(spec.risk_preferences).length > 0 && (
           <>
-            <dt className="text-muted-foreground">Risk preferences</dt>
+            <dt className="text-text-2">Risk preferences</dt>
             <dd className="flex flex-col gap-0.5">
               {Object.entries(spec.risk_preferences).map(([k, v]) => (
                 <span key={k} className="font-mono">
-                  {k}: <span className="text-foreground">{String(v)}</span>
+                  {k}: <span className="text-text">{String(v)}</span>
                 </span>
               ))}
             </dd>
@@ -159,7 +159,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
       <CardContent className="space-y-4">
         {summary && (
           <p
-            className="text-sm leading-relaxed text-foreground"
+            className="text-sm leading-relaxed text-text"
             data-testid="screen2-summary"
           >
             {summary}
@@ -170,7 +170,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
         <div className="space-y-1.5" data-testid="screen2-build-description">
           {payload.build_description.map((bullet, idx) => (
             <div key={BUILD_LABELS[idx]} className="flex items-start gap-2 text-xs">
-              <span className="w-16 shrink-0 font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="w-16 shrink-0 font-semibold uppercase tracking-wide text-text-2">
                 {BUILD_LABELS[idx]}
               </span>
               <span className="flex-1 leading-relaxed">{bullet}</span>
@@ -180,10 +180,10 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
 
         {/* Default assumptions. */}
         {payload.default_assumptions.some((a) => a.length > 0) && (
-          <div className="rounded-lg border border-dashed bg-muted/20 p-3 space-y-1.5">
+          <div className="rounded-lg border border-dashed bg-surface-2/20 p-3 space-y-1.5">
             <div className="flex items-center gap-1.5">
-              <Lightbulb className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <Lightbulb className="h-3.5 w-3.5 text-text-2" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-text-2">
                 Default assumptions
               </span>
             </div>
@@ -193,7 +193,7 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
             >
               {payload.default_assumptions.map((a, idx) => (
                 <li key={idx} className="flex gap-2">
-                  <span className="text-muted-foreground">&bull;</span>
+                  <span className="text-text-2">&bull;</span>
                   <span className="flex-1">{a}</span>
                 </li>
               ))}
@@ -210,11 +210,11 @@ export default function Screen2Card({ payload }: Screen2CardProps) {
               className={cn(
                 'h-3.5 w-3.5 shrink-0 mt-0.5',
                 payload.trade_idea_spec_provenance === 'parse_failed'
-                  ? 'text-destructive'
+                  ? 'text-alert'
                   : 'text-amber-500',
               )}
             />
-            <span className="text-muted-foreground">
+            <span className="text-text-2">
               No structured spec authored yet
               {payload.trade_idea_spec_provenance === 'parse_failed'
                 ? ' — the LLM output failed to parse.  Continue the dialogue to clarify.'

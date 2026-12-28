@@ -67,14 +67,14 @@ export default function BotAccordionBody({
       {/* Trade summary strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Capital</p>
+          <p className="text-[10px] uppercase tracking-wider text-text-2">Capital</p>
           <p className="font-mono-data text-sm font-medium">{formatCurrency(bot.current_capital)}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Unrealized P&amp;L</p>
+          <p className="text-[10px] uppercase tracking-wider text-text-2">Unrealized P&amp;L</p>
           <p
             className={`font-mono-data text-sm font-medium ${
-              unrealizedPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+              unrealizedPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
             }`}
           >
             {unrealizedPositive ? '+' : ''}
@@ -82,11 +82,11 @@ export default function BotAccordionBody({
           </p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Open Trades</p>
+          <p className="text-[10px] uppercase tracking-wider text-text-2">Open Trades</p>
           <p className="font-mono-data text-sm font-medium">{bot.n_open_trades}</p>
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Closed Trades</p>
+          <p className="text-[10px] uppercase tracking-wider text-text-2">Closed Trades</p>
           <p className="font-mono-data text-sm font-medium">{bot.n_closed_trades}</p>
         </div>
       </div>
@@ -109,9 +109,9 @@ export default function BotAccordionBody({
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-amber-700 dark:text-amber-400">
                   {rec.recommendation_type}
                 </span>
-                <span className="text-[10px] text-muted-foreground">· {rec.priority}</span>
+                <span className="text-[10px] text-text-2">· {rec.priority}</span>
               </div>
-              <p className="text-xs text-muted-foreground leading-snug">{rec.reason}</p>
+              <p className="text-xs text-text-2 leading-snug">{rec.reason}</p>
             </div>
           ))}
         </div>
@@ -147,7 +147,7 @@ export default function BotAccordionBody({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-xs text-muted-foreground hover:text-destructive"
+                className="h-7 text-xs text-text-2 hover:text-alert"
               >
                 Retire
               </Button>
@@ -163,7 +163,7 @@ export default function BotAccordionBody({
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
-                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  className="bg-alert text-bg hover:bg-alert/90"
                   onClick={() => {
                     retireBot.mutate(bot.bot_id, {
                       onSuccess: () =>

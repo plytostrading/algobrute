@@ -338,7 +338,7 @@ export default function RegimeDistributionCharts({ trades }: RegimeDistributionC
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground py-8 text-center">MAE data not available for this backtest.</p>
+              <p className="text-xs text-text-2 py-8 text-center">MAE data not available for this backtest.</p>
             )}
           </CardContent>
         </Card>
@@ -398,13 +398,13 @@ export default function RegimeDistributionCharts({ trades }: RegimeDistributionC
                   {winRateData.map((d) => (
                     <div key={d.regime} className="text-center">
                       <span className="font-mono-data font-bold">{d.mean}%</span>
-                      <span className="text-muted-foreground ml-1">±{d.std}%</span>
+                      <span className="text-text-2 ml-1">±{d.std}%</span>
                     </div>
                   ))}
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground py-8 text-center">No regime-labelled trades found.</p>
+              <p className="text-xs text-text-2 py-8 text-center">No regime-labelled trades found.</p>
             )}
           </CardContent>
         </Card>
@@ -454,7 +454,7 @@ export default function RegimeDistributionCharts({ trades }: RegimeDistributionC
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground py-8 text-center">Holding bar data not available.</p>
+              <p className="text-xs text-text-2 py-8 text-center">Holding bar data not available.</p>
             )}
           </CardContent>
         </Card>
@@ -510,7 +510,7 @@ export default function RegimeDistributionCharts({ trades }: RegimeDistributionC
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground py-8 text-center">Return data not available.</p>
+              <p className="text-xs text-text-2 py-8 text-center">Return data not available.</p>
             )}
           </CardContent>
         </Card>

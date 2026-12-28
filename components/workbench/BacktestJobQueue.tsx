@@ -86,7 +86,7 @@ export default function BacktestJobQueue() {
   return (
     <Card>
       <CardHeader className="pb-2 pt-4">
-        <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <CardTitle className="text-xs font-semibold uppercase tracking-wide text-text-2">
           Backtest Queue
         </CardTitle>
       </CardHeader>
@@ -107,13 +107,13 @@ export default function BacktestJobQueue() {
                 {job.status === 'running' ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
                 ) : isCancelling ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-text-2" />
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
                     {getBacktestDisplayLabel(job)}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-2">
                     {job.status === 'running' ? 'Active discovery/backtest run' : 'Queued backtest'}
                   </p>
                 </div>
@@ -123,7 +123,7 @@ export default function BacktestJobQueue() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                  className="h-7 w-7 shrink-0 text-text-2 hover:text-alert"
                   title="Cancel backtest"
                   disabled={isCancelling}
                   onClick={() => handleCancel(job.job_id)}
@@ -133,16 +133,16 @@ export default function BacktestJobQueue() {
               </div>
               {job.status === 'running' && phaseLabel && (
                 <div className="flex flex-col gap-0.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between text-xs text-text-2">
                     <span>{phaseLabel}</span>
                     {progressPct !== null && (
                       <span className="tabular-nums">{progressPct}%</span>
                     )}
                   </div>
                   {progressPct !== null && (
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-2">
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-500"
+                        className="h-full rounded-full bg-mint transition-all duration-500"
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>

@@ -58,7 +58,7 @@ function utilizationColor(u: number): string {
 
 /** Tailwind text class for utilization */
 function utilizationTextClass(u: number): string {
-  if (u >= 1.0) return 'text-destructive';
+  if (u >= 1.0) return 'text-alert';
   if (u >= 0.8) return 'text-orange-500';
   if (u >= 0.5) return 'text-warning';
   return 'text-success';
@@ -66,7 +66,7 @@ function utilizationTextClass(u: number): string {
 
 /** Progress bar class based on utilization */
 function progressClass(u: number): string {
-  if (u >= 1.0) return '[&>[data-slot=progress-indicator]]:bg-destructive';
+  if (u >= 1.0) return '[&>[data-slot=progress-indicator]]:bg-alert';
   if (u >= 0.8) return '[&>[data-slot=progress-indicator]]:bg-orange-500';
   if (u >= 0.5) return '[&>[data-slot=progress-indicator]]:bg-warning';
   return '[&>[data-slot=progress-indicator]]:bg-success';
@@ -81,12 +81,15 @@ interface GaugeProps {
   label: string;
   currentValue: string;
   thresholdValue: string;
+  /** The backend has no reading for this gauge (source === 'unavailable'). Renders as
+   *  NOT MEASURED instead of a green 0% -- on these gauges, zero reads as healthy. */
+  unavailable?: boolean;
 }
 
-function HalfGauge({ utilization, label, currentValue, thresholdValue }: GaugeProps) {
-  const clampedPct = Math.min(utilization * 100, 100);
-  const fill = utilizationColor(utilization);
-  const textClass = utilizationTextClass(utilization);
+function HalfGauge({ utilization, label, currentValue, thresholdValue, unavailable = false }: GaugeProps) {
+  const clampedPct = unavailable ? 0 : Math.min(utilization * 100, 100);
+  const fill = unavailable ? 'var(--color-muted)' : utilizationColor(utilization);
+  const textClass = unavailable ? 'text-muted-foreground' : utilizationTextClass(utilization);
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -112,13 +115,13 @@ function HalfGauge({ utilization, label, currentValue, thresholdValue }: GaugePr
         {/* Center value overlay */}
         <div className="absolute inset-0 flex items-end justify-center pb-0.5">
           <span className={`font-mono-data text-sm font-bold leading-none ${textClass}`}>
-            {(utilization * 100).toFixed(0)}%
+            {unavailable ? '—' : `${(utilization * 100).toFixed(0)}%`}
           </span>
         </div>
       </div>
       <p className="text-[11px] font-medium text-center leading-tight">{label}</p>
-      <p className="text-[10px] font-mono-data text-muted-foreground text-center">
-        {currentValue} / {thresholdValue}
+      <p className="text-[10px] font-mono-data text-text-2 text-center">
+        {unavailable ? 'not measured' : currentValue} / {thresholdValue}
       </p>
     </div>
   );
@@ -161,11 +164,11 @@ function BotBreakerRow({ bot }: BotRowProps) {
   );
 
   return (
-    <div className={`rounded-lg border p-3 ${bot.is_tripped ? 'border-destructive/50 bg-destructive/5' : bot.any_breaker_at_risk ? 'border-orange-500/30 bg-orange-500/5' : ''}`}>
+    <div className={`rounded-lg border p-3 ${bot.is_tripped ? 'border-destructive/50 bg-alert/5' : bot.any_breaker_at_risk ? 'border-orange-500/30 bg-orange-500/5' : ''}`}>
       <div className="flex items-center justify-between mb-2.5">
         <div className="flex items-center gap-2">
           {bot.is_tripped ? (
-            <Zap className="h-3.5 w-3.5 text-destructive shrink-0" />
+            <Zap className="h-3.5 w-3.5 text-alert shrink-0" />
           ) : bot.any_breaker_at_risk ? (
             <AlertTriangle className="h-3.5 w-3.5 text-orange-500 shrink-0" />
           ) : (
@@ -197,7 +200,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
         {metrics.map((m) => (
           <div key={m.label}>
             <div className="flex justify-between items-center mb-1">
-              <span className="text-[9px] text-muted-foreground uppercase tracking-wide">{m.label}</span>
+              <span className="text-[9px] text-text-2 uppercase tracking-wide">{m.label}</span>
               <span className={`text-[9px] font-mono-data ${utilizationTextClass(m.utilization)}`}>
                 {m.current}
               </span>
@@ -206,7 +209,7 @@ function BotBreakerRow({ bot }: BotRowProps) {
               value={Math.min(m.utilization * 100, 100)}
               className={`h-1 ${progressClass(m.utilization)}`}
             />
-            <span className="text-[9px] text-muted-foreground">lim {m.threshold}</span>
+            <span className="text-[9px] text-text-2">lim {m.threshold}</span>
           </div>
         ))}
       </div>
@@ -274,7 +277,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Daily Loss %{' '}
-              <span className="text-muted-foreground">(1 – 20)</span>
+              <span className="text-text-2">(1 – 20)</span>
             </Label>
             <Input
               type="number"
@@ -290,7 +293,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Drawdown %{' '}
-              <span className="text-muted-foreground">(2 – 50)</span>
+              <span className="text-text-2">(2 – 50)</span>
             </Label>
             <Input
               type="number"
@@ -306,7 +309,7 @@ function ConfigureThresholdsDialog({ fleet }: ConfigureDialogProps) {
           <div className="space-y-1.5">
             <Label className="text-xs">
               Max Avg Correlation{' '}
-              <span className="text-muted-foreground">(0.50 – 1.00)</span>
+              <span className="text-text-2">(0.50 – 1.00)</span>
             </Label>
             <Input
               type="number"
@@ -380,7 +383,7 @@ export default function CircuitBreakerMeters() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load circuit breaker status.</p>
+          <p className="text-sm text-alert">Failed to load circuit breaker status.</p>
         </CardContent>
       </Card>
     );
@@ -399,7 +402,7 @@ export default function CircuitBreakerMeters() {
           <CardDescription>Live utilization gauges</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground text-center py-6">
+          <p className="text-sm text-text-2 text-center py-6">
             No bots registered — deploy a bot to see circuit-breaker gauges.
           </p>
         </CardContent>
@@ -421,7 +424,7 @@ export default function CircuitBreakerMeters() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {fleet.is_tripped ? (
-            <ShieldAlert className="h-4 w-4 text-destructive" />
+            <ShieldAlert className="h-4 w-4 text-alert" />
           ) : (
             <ShieldCheck className="h-4 w-4 text-success" />
           )}
@@ -456,7 +459,7 @@ export default function CircuitBreakerMeters() {
 
         {/* ── Fleet gauges ────────────────────────────────────────────── */}
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-3">Fleet</p>
+          <p className="text-xs font-medium text-text-2 mb-3">Fleet</p>
           <div className="grid grid-cols-3 gap-2">
             <HalfGauge
               utilization={fleet.daily_loss_utilization}
@@ -469,16 +472,28 @@ export default function CircuitBreakerMeters() {
               label="Drawdown"
               currentValue={`${fleet.drawdown_pct.toFixed(1)}%`}
               thresholdValue={`${fleet.drawdown_threshold_pct.toFixed(1)}%`}
+              unavailable={fleet.drawdown_source === 'unavailable'}
             />
             <HalfGauge
               utilization={fleet.correlation_utilization}
               label="Avg Corr"
               currentValue={fleet.avg_correlation.toFixed(2)}
               thresholdValue={fleet.correlation_threshold.toFixed(2)}
+              unavailable={fleet.correlation_source === 'unavailable'}
             />
           </div>
+          {fleet.correlation_entries_halted && (
+            <div className="mt-2 flex items-center justify-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1">
+              <Badge variant="outline" className="border-amber-500/60 text-amber-600 text-[10px]">ENTRIES HALTED</Badge>
+              <span className="text-[10px] text-amber-700">
+                new entries refused fleet-wide — {fleet.correlation_source === 'unavailable'
+                  ? 'last reading unavailable, the halt holds'
+                  : `last reading ${fleet.avg_correlation.toFixed(2)}, clears below ${fleet.correlation_threshold.toFixed(2)}`} — open positions unwind on their own exits, nothing liquidated
+              </span>
+            </div>
+          )}
           {fleet.thresholds_source === 'user_configured' && (
-            <p className="text-[10px] text-muted-foreground text-center mt-1.5">
+            <p className="text-[10px] text-text-2 text-center mt-1.5">
               Using user-configured thresholds
             </p>
           )}
@@ -489,7 +504,7 @@ export default function CircuitBreakerMeters() {
           <div>
             <button
               onClick={() => setBotsExpanded((v) => !v)}
-              className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-1"
+              className="flex w-full items-center justify-between text-xs font-medium text-text-2 hover:text-text transition-colors py-1"
             >
               <span>
                 Per-Bot Status

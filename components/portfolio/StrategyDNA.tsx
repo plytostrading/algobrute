@@ -46,7 +46,7 @@ const REGIME_DOT_COLORS: Record<string, string> = {
 function StatCell({ label, value, cls = '' }: { label: string; value: string; cls?: string }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-text-2">{label}</p>
       <p className={`font-mono-data text-sm font-semibold mt-0.5 ${cls}`}>{value}</p>
     </div>
   );
@@ -55,16 +55,16 @@ function StatCell({ label, value, cls = '' }: { label: string; value: string; cl
 function ReliabilityBar({ score }: { score: number }) {
   const pct = Math.round(score * 100);
   const color =
-    pct >= 70 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-destructive';
+    pct >= 70 ? 'bg-success' : pct >= 40 ? 'bg-warning' : 'bg-alert';
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 rounded-full bg-muted">
+      <div className="h-1.5 flex-1 rounded-full bg-surface-2">
         <div
           className={`h-full rounded-full transition-all ${color}`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className={`font-mono-data text-xs font-bold ${pct >= 70 ? 'text-success' : pct >= 40 ? 'text-warning' : 'text-destructive'}`}>
+      <span className={`font-mono-data text-xs font-bold ${pct >= 70 ? 'text-success' : pct >= 40 ? 'text-warning' : 'text-alert'}`}>
         {pct}%
       </span>
     </div>
@@ -96,7 +96,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
   if (!jobId) {
     return (
       <div className="rounded-md border border-dashed p-4 text-center">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-text-2">
           No backtest linked — run a backtest in the Workbench to see Strategy DNA.
         </p>
       </div>
@@ -116,7 +116,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
   if (!report) {
     return (
       <div className="rounded-md border border-dashed p-4 text-center">
-        <p className="text-xs text-muted-foreground">Strategy DNA unavailable.</p>
+        <p className="text-xs text-text-2">Strategy DNA unavailable.</p>
       </div>
     );
   }
@@ -139,7 +139,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
     : [];
 
   return (
-    <div className="rounded-md border bg-muted/20">
+    <div className="rounded-md border bg-surface-2/20">
       {/* Header row — always visible */}
       <button
         type="button"
@@ -150,7 +150,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {isApproved ? (
             <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
           ) : isExplicitlyRejected ? (
-            <ShieldX className="h-4 w-4 shrink-0 text-destructive" />
+            <ShieldX className="h-4 w-4 shrink-0 text-alert" />
           ) : (
             <ShieldAlert className="h-4 w-4 shrink-0 text-warning" />
           )}
@@ -162,7 +162,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                 isApproved
                   ? 'border-success/30 text-success'
                   : isExplicitlyRejected
-                    ? 'border-destructive/30 text-destructive'
+                    ? 'border-destructive/30 text-alert'
                     : 'border-warning/30 text-warning'
               }`}
             >
@@ -170,15 +170,15 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
             </Badge>
           )}
           {passport && (
-            <span className="text-[10px] font-mono-data text-muted-foreground truncate">
+            <span className="text-[10px] font-mono-data text-text-2 truncate">
               {report.metadata.strategy_id} · {report.metadata.ticker}
             </span>
           )}
         </div>
         {expanded ? (
-          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronUp className="h-3.5 w-3.5 shrink-0 text-text-2" />
         ) : (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-2" />
         )}
       </button>
 
@@ -187,21 +187,21 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Core passport metrics ── */}
           {passport && (
             <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Reliability
               </p>
               <ReliabilityBar score={passport.reliability_overall} />
               <div className="grid grid-cols-3 gap-3 pt-1">
-                <StatCell label="PSR" value={passport.psr.toFixed(3)} cls={passport.psr >= 0.9 ? 'text-success' : passport.psr >= 0.5 ? '' : 'text-destructive'} />
+                <StatCell label="PSR" value={passport.psr.toFixed(3)} cls={passport.psr >= 0.9 ? 'text-success' : passport.psr >= 0.5 ? '' : 'text-alert'} />
                 <StatCell
                   label="Sharpe CI"
                   value={`${passport.bootstrap_sharpe_ci_lower.toFixed(2)} – ${passport.bootstrap_sharpe_ci_upper.toFixed(2)}`}
-                  cls={passport.bootstrap_sharpe_ci_lower > 0 ? 'text-success' : 'text-destructive'}
+                  cls={passport.bootstrap_sharpe_ci_lower > 0 ? 'text-success' : 'text-alert'}
                 />
                 <StatCell
                   label="Total Return"
                   value={summary.total_return_pct != null ? `${summary.total_return_pct >= 0 ? '+' : ''}${summary.total_return_pct.toFixed(1)}%` : '—'}
-                  cls={summary.total_return_pct != null && summary.total_return_pct >= 0 ? 'text-success' : 'text-destructive'}
+                  cls={summary.total_return_pct != null && summary.total_return_pct >= 0 ? 'text-success' : 'text-alert'}
                 />
               </div>
             </div>
@@ -210,7 +210,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Per-regime breakdown ── */}
           {regimeRows.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Regime Breakdown
               </p>
               <div className="rounded-md border divide-y">
@@ -222,24 +222,24 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                   return (
                     <div key={regime} className="grid grid-cols-4 gap-2 px-3 py-2">
                       <div className="flex items-center gap-1.5 col-span-1">
-                        <div className={`h-2 w-2 rounded-full shrink-0 ${REGIME_DOT_COLORS[regime] ?? 'bg-muted-foreground'}`} />
+                        <div className={`h-2 w-2 rounded-full shrink-0 ${REGIME_DOT_COLORS[regime] ?? 'bg-surface-2-foreground'}`} />
                         <span className="text-[11px] font-medium">{REGIME_NAME_LABELS[regime] ?? regime}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">Trades</span>
+                        <span className="text-[10px] text-text-2 block">Trades</span>
                         <span className="font-mono-data text-xs">{nTrades}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">Win %</span>
-                        <span className={`font-mono-data text-xs ${winRate != null && winRate >= 0.5 ? 'text-success' : 'text-destructive'}`}>
+                        <span className="text-[10px] text-text-2 block">Win %</span>
+                        <span className={`font-mono-data text-xs ${winRate != null && winRate >= 0.5 ? 'text-success' : 'text-alert'}`}>
                           {winRate != null ? `${(winRate * 100).toFixed(0)}%` : '—'}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-muted-foreground block">
+                        <span className="text-[10px] text-text-2 block">
                           {sharpe != null ? 'Sharpe' : 'Avg Ret'}
                         </span>
-                        <span className={`font-mono-data text-xs ${(sharpe ?? avgRet ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+                        <span className={`font-mono-data text-xs ${(sharpe ?? avgRet ?? 0) >= 0 ? 'text-success' : 'text-alert'}`}>
                           {sharpe != null
                             ? sharpe.toFixed(2)
                             : avgRet != null
@@ -257,7 +257,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Regime timeline ── */}
           {trades.length >= 2 && (
             <div className="space-y-1">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Return Timeline
               </p>
               <RegimeTimelineChart trades={trades} compact />
@@ -267,13 +267,13 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── LLM key concerns ── */}
           {llm && llm.key_concerns.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Key Concerns
               </p>
               <ul className="space-y-1">
                 {llm.key_concerns.map((c, i) => (
-                  <li key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                    <span className="text-destructive mt-0.5 shrink-0">·</span>
+                  <li key={i} className="flex items-start gap-1.5 text-xs text-text-2">
+                    <span className="text-alert mt-0.5 shrink-0">·</span>
                     {c}
                   </li>
                 ))}
@@ -283,7 +283,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
 
           {/* ── LLM deployment recommendation ── */}
           {llm?.deployment_recommendation && (
-            <p className="text-xs leading-relaxed text-muted-foreground border-l-2 border-muted pl-3">
+            <p className="text-xs leading-relaxed text-text-2 border-l-2 border-muted pl-3">
               {llm.deployment_recommendation}
             </p>
           )}
@@ -291,7 +291,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
           {/* ── Fragile parameters ── */}
           {passport && passport.fragile_parameters.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <p className="text-[10px] uppercase tracking-wider text-text-2 font-semibold">
                 Fragile Parameters
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -299,7 +299,7 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
                   <Badge
                     key={p}
                     variant="outline"
-                    className="text-[10px] border-destructive/30 text-destructive"
+                    className="text-[10px] border-destructive/30 text-alert"
                   >
                     {p}
                   </Badge>
@@ -310,9 +310,9 @@ export default function StrategyDNA({ jobId, compact = false }: StrategyDNAProps
 
           {/* Reliability hard failures */}
           {passport && passport.reliability_hard_failures.length > 0 && (
-            <div className="space-y-1 rounded-md bg-destructive/5 px-3 py-2">
+            <div className="space-y-1 rounded-md bg-alert/5 px-3 py-2">
               {passport.reliability_hard_failures.map((f) => (
-                <p key={f} className="text-[10px] text-destructive">✕ {f}</p>
+                <p key={f} className="text-[10px] text-alert">✕ {f}</p>
               ))}
             </div>
           )}

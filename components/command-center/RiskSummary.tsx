@@ -22,7 +22,7 @@ const weatherColors: Record<RiskWeatherCondition, { text: string; bg: string }> 
   clear: { text: 'text-success', bg: 'bg-success/10' },
   fair: { text: 'text-info', bg: 'bg-info/10' },
   cloudy: { text: 'text-warning', bg: 'bg-warning/10' },
-  stormy: { text: 'text-destructive', bg: 'bg-destructive/10' },
+  stormy: { text: 'text-alert', bg: 'bg-alert/10' },
 };
 
 interface RiskSummaryProps {
@@ -67,14 +67,14 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-sm font-semibold capitalize">{risk.weather.condition}</span>
-                <span className="text-xs text-muted-foreground">· Risk level: {risk.weather.riskLevel}</span>
+                <span className="text-xs text-text-2">· Risk level: {risk.weather.riskLevel}</span>
                 {weatherTimestamp && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-text-2">
                     · Updated {formatRelativeTimeFromISOString(weatherTimestamp)}
                   </span>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">{risk.weather.narrative}</p>
+              <p className="text-sm text-text-2 leading-relaxed">{risk.weather.narrative}</p>
             </div>
           </div>
         </CardContent>
@@ -99,12 +99,12 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
           <div className="space-y-4">
             {risk.budget.items.map((item) => {
               const pct = Math.min((item.current / item.limit) * 100, 100);
-              const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+              const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
               return (
                 <div key={item.label}>
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-xs font-medium">{item.label}</span>
-                    <span className="font-mono-data text-xs text-muted-foreground">
+                    <span className="font-mono-data text-xs text-text-2">
                       {item.current}{item.unit} / {item.limit}{item.unit}
                     </span>
                   </div>
@@ -120,7 +120,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold">{topRec.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{topRec.description}</p>
+                  <p className="text-xs text-text-2 mt-0.5 line-clamp-1">{topRec.description}</p>
                 </div>
                 <RecommendationActionButton
                   recommendationType={topRec.recommendationType ?? toRecommendationType(topRec.type)}
@@ -130,7 +130,7 @@ export default function RiskSummary({ risk, weatherTimestamp, regimeBadge }: Ris
                   evidence={topRec.evidence}
                   buttonVariant="outline"
                   buttonSize="sm"
-                  className={`h-7 text-xs shrink-0 ml-3 ${topRec.type === 'remove' ? 'text-destructive hover:text-destructive' : ''}`}
+                  className={`h-7 text-xs shrink-0 ml-3 ${topRec.type === 'remove' ? 'text-alert hover:text-alert' : ''}`}
                 />
               </div>
             </div>

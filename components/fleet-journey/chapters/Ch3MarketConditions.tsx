@@ -61,8 +61,8 @@ export function Ch3MarketConditions({ data }: { data: JourneyResponse }) {
       </InfoCallout>
 
       {stripRender && stripRender.length > 0 && (
-        <div className="rounded-md border bg-card/40 p-3">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="rounded-md border bg-surface/40 p-3">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-widest text-text-2">
             Regime timeline
           </div>
           <div className="flex h-6 w-full overflow-hidden rounded">
@@ -78,7 +78,7 @@ export function Ch3MarketConditions({ data }: { data: JourneyResponse }) {
               />
             ))}
           </div>
-          <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+          <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-text-2">
             {Object.entries(REGIME_LABEL).map(([k, lbl]) => (
               <span key={k} className="flex items-center gap-1">
                 <span
@@ -139,21 +139,21 @@ function MacroCard({
   const delta = last !== null && first !== null ? last - first : null;
   const deltaTone =
     delta === null
-      ? 'text-muted-foreground'
+      ? 'text-text-2'
       : delta > 0
-        ? 'text-destructive'
+        ? 'text-alert'
         : 'text-green-600';
   return (
     <div
-      className="rounded-md border bg-card/40 p-3"
+      className="rounded-md border bg-surface/40 p-3"
       title={helpText}
     >
       <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <span className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </span>
         {last !== null && (
-          <span className="font-mono text-sm text-foreground">
+          <span className="font-mono text-sm text-text">
             {last.toFixed(2)}
             {unit}
           </span>
@@ -169,7 +169,7 @@ function MacroCard({
         />
       </div>
       <div className="mt-1 flex items-center justify-between text-[10px]">
-        <span className="text-muted-foreground">
+        <span className="text-text-2">
           {points && points.length > 0 ? `${points[0].date} → ${points[points.length - 1].date}` : 'No data'}
         </span>
         {delta !== null && (

@@ -78,9 +78,9 @@ function pnlClass(tone: 'positive' | 'negative' | 'neutral'): string {
     case 'positive':
       return 'text-emerald-600 dark:text-emerald-400';
     case 'negative':
-      return 'text-destructive';
+      return 'text-alert';
     case 'neutral':
-      return 'text-muted-foreground';
+      return 'text-text-2';
   }
 }
 
@@ -148,7 +148,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
       testId="stage-live-operation"
     >
       {state.variant === 'no_bot' && (
-        <p className="text-xs text-muted-foreground" data-testid="live-state-no-bot">
+        <p className="text-xs text-text-2" data-testid="live-state-no-bot">
           Live trade evidence will appear here once a paper bot is
           deployed in stage 4 above.
         </p>
@@ -156,13 +156,13 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
 
       {state.variant === 'ramping' && (
         <div className="space-y-2" data-testid="live-state-ramping">
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <p className="flex items-center gap-2 text-xs text-text-2">
             <Clock className="h-3.5 w-3.5" />
             Bot is ramping; no closed trades yet.
           </p>
           {view.live_open_position_count !== null && view.live_open_position_count > 0 && (
-            <p className="text-xs text-muted-foreground">
-              <span className="font-mono font-semibold text-foreground">
+            <p className="text-xs text-text-2">
+              <span className="font-mono font-semibold text-text">
                 {view.live_open_position_count}
               </span>{' '}
               open position{view.live_open_position_count === 1 ? '' : 's'}{' '}
@@ -173,7 +173,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
       )}
 
       {state.variant === 'stopped' && (
-        <p className="text-xs text-muted-foreground" data-testid="live-state-stopped">
+        <p className="text-xs text-text-2" data-testid="live-state-stopped">
           This bot was retired before any trades closed.  No live
           evidence was recorded.
         </p>
@@ -184,7 +184,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
           {/* Headline P&L */}
           <div className="flex flex-wrap items-baseline gap-4">
             <div>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <span className="text-[10px] uppercase tracking-wide text-text-2">
                 Total P&amp;L
               </span>
               <p
@@ -196,7 +196,7 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
               </p>
             </div>
             <div>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              <span className="text-[10px] uppercase tracking-wide text-text-2">
                 Return
               </span>
               <p
@@ -210,24 +210,24 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
 
           {/* Trade counts */}
           <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-            <div className="rounded-md border bg-card p-2">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <div className="rounded-md border bg-surface p-2">
+              <span className="text-[10px] uppercase tracking-wide text-text-2">
                 Closed trades
               </span>
               <p className="font-mono text-sm font-semibold mt-0.5">
                 {view.live_closed_trade_count ?? 0}
               </p>
             </div>
-            <div className="rounded-md border bg-card p-2">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <div className="rounded-md border bg-surface p-2">
+              <span className="text-[10px] uppercase tracking-wide text-text-2">
                 Open positions
               </span>
               <p className="font-mono text-sm font-semibold mt-0.5">
                 {view.live_open_position_count ?? 0}
               </p>
             </div>
-            <div className="rounded-md border bg-card p-2">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+            <div className="rounded-md border bg-surface p-2">
+              <span className="text-[10px] uppercase tracking-wide text-text-2">
                 Last activity
               </span>
               <p className="text-xs mt-0.5">{relativeTime(view.live_last_updated_at)}</p>
@@ -240,13 +240,13 @@ export default function LiveOperationStageCard({ view }: LiveOperationStageCardP
               language.  Visible only when the bot has produced closed
               trades (active variant only). */}
           <div
-            className="mt-4 space-y-2 border-t border-border pt-3"
+            className="mt-4 space-y-2 border-t border-hairline pt-3"
             data-testid="live-monitoring-section"
           >
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-text-2">
               Live behavior
             </h4>
-            <p className="text-[11px] leading-snug text-muted-foreground">
+            <p className="text-[11px] leading-snug text-text-2">
               Real-time skill, drift, and win-rate verdicts derived
               from this bot&apos;s closed trades.
             </p>

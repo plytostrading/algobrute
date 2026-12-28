@@ -158,7 +158,7 @@ export default function StrategySelector({
             </SelectContent>
           </Select>
           {profile === 'thorough' && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-text-2">
               10× more simulations — typically 20–60 min
             </p>
           )}
@@ -183,7 +183,7 @@ export default function StrategySelector({
               <SelectItem value="90">90 calendar days</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-text-2">
             Reserve the most recent window for out-of-sample validation.
           </p>
         </div>
@@ -192,14 +192,14 @@ export default function StrategySelector({
 
         <div className="space-y-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
               Strategy Snapshot
             </p>
           </div>
           {selectedStrategyId ? (
             <StrategyDetailsContent strategy={strategy} isLoading={isStrategyLoading} />
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               Select a strategy to inspect its description, parameters, and regime qualifications.
             </p>
           )}

@@ -7,7 +7,7 @@ export default function FleetJourneyPage() {
     <div className="flex flex-col gap-6 p-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Fleet Journey</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
+        <p className="max-w-3xl text-sm text-text-2">
           Your fleet&apos;s path through regimes, and every risk-management
           action the platform has taken on your behalf. The redesigned view
           below walks you through six chapters — meet your fleet, what

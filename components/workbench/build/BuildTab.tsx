@@ -195,7 +195,7 @@ export default function BuildTab({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                  className="h-7 w-7 shrink-0 text-text-2 hover:text-alert"
                   title="Cancel backtest"
                   disabled={cancelMutation.isPending}
                   onClick={() =>
@@ -215,8 +215,8 @@ export default function BuildTab({
       {buildState === 'failed' && (
         <Card>
           <CardContent className="flex items-center gap-3 py-4">
-            <AlertCircle className="h-5 w-5 text-destructive" />
-            <p className="text-sm text-destructive">
+            <AlertCircle className="h-5 w-5 text-alert" />
+            <p className="text-sm text-alert">
               {jobData?.error_message ?? runMutation.error?.message ?? 'Backtest failed. Please try again.'}
             </p>
           </CardContent>
@@ -237,8 +237,8 @@ export default function BuildTab({
       {buildState === 'complete' && exportQuery.isError && !exportQuery.data && (
         <Card>
           <CardContent className="flex items-center gap-3 py-4">
-            <AlertCircle className="h-5 w-5 text-destructive" />
-            <p className="text-sm text-destructive">
+            <AlertCircle className="h-5 w-5 text-alert" />
+            <p className="text-sm text-alert">
               {exportQuery.error instanceof Error
                 ? exportQuery.error.message
                 : 'Failed to load results. Please reset and try again.'}

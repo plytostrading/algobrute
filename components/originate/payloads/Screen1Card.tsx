@@ -144,7 +144,7 @@ const INVESTOR_TYPE_OPTIONS: ReadonlyArray<{
 function confidenceBucket(c: number): { label: string; tone: string } {
   if (c >= 0.75) return { label: 'High confidence', tone: 'text-emerald-600 dark:text-emerald-400' };
   if (c >= 0.5) return { label: 'Moderate confidence', tone: 'text-amber-600 dark:text-amber-400' };
-  return { label: 'Low confidence', tone: 'text-muted-foreground' };
+  return { label: 'Low confidence', tone: 'text-text-2' };
 }
 
 export default function Screen1Card({
@@ -224,7 +224,7 @@ export default function Screen1Card({
           >
             {effectiveOverride === null ? (
               <>
-                <span className="text-muted-foreground">
+                <span className="text-text-2">
                   Not quite right?
                 </span>
                 <DropdownMenu>
@@ -245,7 +245,7 @@ export default function Screen1Card({
                     className="w-72"
                     data-testid="screen1-investor-override-menu"
                   >
-                    <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wide text-text-2">
                       Set my investor type
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -260,7 +260,7 @@ export default function Screen1Card({
                         <span className="text-sm font-medium">
                           {opt.label}
                         </span>
-                        <span className="text-[11px] leading-snug text-muted-foreground">
+                        <span className="text-[11px] leading-snug text-text-2">
                           {opt.description}
                         </span>
                       </DropdownMenuItem>
@@ -273,7 +273,7 @@ export default function Screen1Card({
                       type="button"
                       aria-label="Why does my investor type matter?"
                       data-testid="screen1-investor-override-info"
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-text-2 hover:bg-surface-2 hover:text-text"
                     >
                       <Info className="h-3 w-3" />
                     </button>
@@ -295,9 +295,9 @@ export default function Screen1Card({
                 data-testid="screen1-investor-override-confirmation"
                 data-override-value={effectiveOverride}
               >
-                <span className="text-muted-foreground">
+                <span className="text-text-2">
                   We&apos;ll re-classify on your next message as{' '}
-                  <span className="font-medium text-foreground">
+                  <span className="font-medium text-text">
                     {overrideLabel}
                   </span>
                   .
@@ -318,14 +318,14 @@ export default function Screen1Card({
         )}
 
         {payload.summary && (
-          <p className="text-sm leading-relaxed text-foreground">{payload.summary}</p>
+          <p className="text-sm leading-relaxed text-text">{payload.summary}</p>
         )}
 
         <div
           className="flex items-center gap-2 text-xs"
           data-testid="screen1-confidence"
         >
-          <span className="text-muted-foreground">Classification:</span>
+          <span className="text-text-2">Classification:</span>
           <span className={cn('font-medium', confidence.tone)}>
             {confidence.label} ({pct}%)
           </span>

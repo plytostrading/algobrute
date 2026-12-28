@@ -50,13 +50,13 @@ function categoryLabel(c: ChallengeCategory): string {
 function severityClassName(s: Challenge['severity']): string {
   switch (s) {
     case 'high':
-      return 'border-destructive/30 text-destructive bg-destructive/10';
+      return 'border-destructive/30 text-alert bg-alert/10';
     case 'medium':
       return 'border-amber-500/30 text-amber-700 bg-amber-500/10 dark:text-amber-300';
     case 'low':
       return 'border-emerald-500/30 text-emerald-700 bg-emerald-500/10 dark:text-emerald-300';
     default:
-      return 'border-muted text-muted-foreground';
+      return 'border-muted text-text-2';
   }
 }
 
@@ -95,7 +95,7 @@ export default function ChallengeCard({ payload }: ChallengeCardProps) {
           {payload.challenges.map((ch, idx) => (
             <li
               key={idx}
-              className="rounded-md border bg-muted/30 px-3 py-2 text-xs"
+              className="rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
               data-testid="challenge-item"
             >
               <div className="flex items-center justify-between gap-2 mb-1">
@@ -128,7 +128,7 @@ export default function ChallengeCard({ payload }: ChallengeCardProps) {
 
         {payload.categories_engaged.length > 0 && (
           <div className="pt-1 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
               Categories engaged:
             </span>
             {payload.categories_engaged.map((c) => (

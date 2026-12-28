@@ -1,0 +1,508 @@
+{
+  "generated_at_utc": "2026-12-27T00:27:30.573280+00:00",
+  "ticker": "AAPL",
+  "total_wall_seconds": 263.04,
+  "custody_0400_touched": false,
+  "options_dependencies": 0,
+  "stress_fill_mode": "TouchDiagnostic",
+  "stress_fill_mode_note": "equities_pit.parquet omits transactions; TouchDiagnostic avoids fabricating transaction counts.",
+  "mc_fan_method": "politis_romano_stationary_block_bootstrap",
+  "mc_fan_params": {
+    "horizon_days": 756,
+    "avg_block_len": 15.0,
+    "n_sims": 2000,
+    "seed": 42
+  },
+  "strategies": [
+    {
+      "index": 1,
+      "strategy_id": "ref_trend_donchian_55_20",
+      "job_id": "0eb34725-20af-4741-9798-58bc01f8d372",
+      "passport_id": "a77a3060-938e-4d16-a5b9-ef02c1ffc3fb",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/0eb34725-20af-4741-9798-58bc01f8d372",
+      "artifact_manifest_sha256": "d3bafee32c612a9fdcf379879926e85c1dc846f9e6f03575ebf69501f81ed7a2",
+      "disc_trades": 35,
+      "non_null_exit_reasons": 35,
+      "distinct_exit_reasons": [
+        "HoldingHorizon",
+        "SignalExit",
+        "StopLoss",
+        "TakeProfit"
+      ],
+      "mfe_mae_coverage_pct": 100.0,
+      "pnl_path_coverage_pct": 100.0,
+      "hier_context_coverage_pct": 100.0,
+      "matrix_12cell_populated": 1,
+      "matrix_12cell_evidence_cells": 6,
+      "setup_attributions": 36,
+      "daily_returns_rows": 1686,
+      "has_2d_grid": true,
+      "grid_y_axis_distinct": true,
+      "grid_has_return_and_dd": true,
+      "warped_stress_branches": 24,
+      "warped_stress_passed": false,
+      "breakeven_slippage_bps": 100.0,
+      "slippage_sensitivity_ran": true,
+      "cost_pct_per_trade": 0.05637,
+      "mean_sharpe": 1.0596,
+      "n_combinatorial_paths": 5,
+      "n_fold_curves": 15,
+      "min_trades_per_fold_pre_dedup": 10,
+      "frozen_param_block_invariance": false,
+      "bootstrap_max_dd_ci_upper": 3.2911,
+      "null_benchmark": {
+        "benchmark_type": "strategy_circular_shift_timing",
+        "n_simulations": 200,
+        "valid_null_sharpe_count": 200,
+        "observed_sharpe": 1.0405,
+        "null_sharpe_mean": 0.534,
+        "null_sharpe_std": 0.5194,
+        "null_sharpe_95th": 1.3827,
+        "p_value": 0.1294,
+        "z_score": 0.9752,
+        "observed_percentile_rank": 87.5,
+        "significant_at_95pct": false,
+        "inferential": true,
+        "non_inferential": false
+      },
+      "walk_forward_opt": {
+        "distinct_grid_evaluations_across_modes": 275,
+        "wfo_additional_trials": 275,
+        "rolling": {
+          "n_folds": 6,
+          "mean_is_sharpe": 1.3764,
+          "mean_oos_sharpe": 0.6196,
+          "aggregate_wfe_ratio": 0.4,
+          "reopt_total_return_pct": 4.2506,
+          "frozen_total_return_pct": 3.2283,
+          "benchmark_total_return_pct": 77.5384,
+          "stability_verdict": "Moderate Drift",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        },
+        "anchored": {
+          "n_folds": 6,
+          "mean_is_sharpe": 1.2797,
+          "mean_oos_sharpe": 0.6074,
+          "aggregate_wfe_ratio": 0.3398,
+          "reopt_total_return_pct": 3.5364,
+          "frozen_total_return_pct": 3.2283,
+          "benchmark_total_return_pct": 77.5384,
+          "stability_verdict": "Moderate Drift",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        }
+      },
+      "psr": 0.9966,
+      "dsr": 0.6962,
+      "dsr_trials": 13,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 4.83,
+        "p5_terminal_pct": 0.18,
+        "p95_terminal_pct": 9.51,
+        "prob_positive_3y": 0.9555
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 10.5959,
+            "max_dd_pct": 1.7655,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 10.5959,
+            "max_dd_pct": 1.7655,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 10.5959,
+            "max_dd_pct": 1.7655,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": 0.4582,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -2.5824,
+          "max_dd_pct": 0.0866,
+          "trades_active": 1
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -0.6423,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 27.9715,
+          "max_dd_pct": 1.2427,
+          "trades_active": 3
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": 0.0,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.9769,
+          "max_dd_pct": 0.0,
+          "trades_active": 0
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 1.0,
+        "scenarios": {
+          "Historical Discovery": 1.5204,
+          "Trailing 63d Current": 3.2574,
+          "1-Year Markov Forward P^h": 1.5913,
+          "Adverse Bear-Stress 2x": 1.0127
+        }
+      },
+      "wall_seconds": 86.02,
+      "files": [
+        "bootstrap_max_dd.json",
+        "cpcv_fans.arrow",
+        "daily_returns.parquet",
+        "null_benchmark.json",
+        "sensitivity_grid.json",
+        "setup_attribution.parquet",
+        "stress_branches.parquet",
+        "trades.parquet",
+        "walk_forward_opt.json",
+        "wf_labels.parquet"
+      ],
+      "holdout_sharpe": -0.3808,
+      "holdout_replay_bars": 316,
+      "holdout_replay_trades": 8
+    },
+    {
+      "index": 2,
+      "strategy_id": "ref_mr_connors_rsi2",
+      "job_id": "094f1e32-a151-422c-8ff4-d27cee65521c",
+      "passport_id": "5336ae19-0220-4b95-baab-e23d99225ee0",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/094f1e32-a151-422c-8ff4-d27cee65521c",
+      "artifact_manifest_sha256": "014dea3148d4f732a8ef43af738bf13a9e7351dd1f943a0edd99df32e63566c5",
+      "disc_trades": 91,
+      "non_null_exit_reasons": 91,
+      "distinct_exit_reasons": [
+        "HoldingHorizon",
+        "SignalExit",
+        "StopLoss",
+        "TakeProfit"
+      ],
+      "mfe_mae_coverage_pct": 100.0,
+      "pnl_path_coverage_pct": 100.0,
+      "hier_context_coverage_pct": 100.0,
+      "matrix_12cell_populated": 2,
+      "matrix_12cell_evidence_cells": 7,
+      "setup_attributions": 91,
+      "daily_returns_rows": 1686,
+      "has_2d_grid": true,
+      "grid_y_axis_distinct": true,
+      "grid_has_return_and_dd": true,
+      "warped_stress_branches": 24,
+      "warped_stress_passed": false,
+      "breakeven_slippage_bps": 9.5689,
+      "slippage_sensitivity_ran": true,
+      "cost_pct_per_trade": 0.04525,
+      "mean_sharpe": 0.286,
+      "n_combinatorial_paths": 5,
+      "n_fold_curves": 15,
+      "min_trades_per_fold_pre_dedup": 12,
+      "frozen_param_block_invariance": false,
+      "bootstrap_max_dd_ci_upper": 5.7283,
+      "null_benchmark": {
+        "benchmark_type": "strategy_circular_shift_timing",
+        "n_simulations": 200,
+        "valid_null_sharpe_count": 200,
+        "observed_sharpe": 0.2029,
+        "null_sharpe_mean": 0.332,
+        "null_sharpe_std": 0.3934,
+        "null_sharpe_95th": 0.9441,
+        "p_value": 0.6269,
+        "z_score": -0.3281,
+        "observed_percentile_rank": 37.5,
+        "significant_at_95pct": false,
+        "inferential": true,
+        "non_inferential": false
+      },
+      "walk_forward_opt": {
+        "distinct_grid_evaluations_across_modes": 275,
+        "wfo_additional_trials": 275,
+        "rolling": {
+          "n_folds": 6,
+          "mean_is_sharpe": 0.8922,
+          "mean_oos_sharpe": -0.1684,
+          "aggregate_wfe_ratio": -0.249,
+          "reopt_total_return_pct": -1.7756,
+          "frozen_total_return_pct": 0.3841,
+          "benchmark_total_return_pct": 84.8991,
+          "stability_verdict": "Moderate Drift",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        },
+        "anchored": {
+          "n_folds": 6,
+          "mean_is_sharpe": 0.7647,
+          "mean_oos_sharpe": 0.1464,
+          "aggregate_wfe_ratio": 0.1424,
+          "reopt_total_return_pct": 0.9141,
+          "frozen_total_return_pct": 0.3841,
+          "benchmark_total_return_pct": 84.8991,
+          "stability_verdict": "Stable",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        }
+      },
+      "psr": 0.693,
+      "dsr": 0.0484,
+      "dsr_trials": 13,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 0.73,
+        "p5_terminal_pct": -2.95,
+        "p95_terminal_pct": 4.56,
+        "prob_positive_3y": 0.625
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 1.6966,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 1.6966,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 1.6966,
+            "max_dd_pct": 1.7531,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": -0.5008,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -3.5414,
+          "max_dd_pct": 1.4611,
+          "trades_active": 6
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -0.3955,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 28.2183,
+          "max_dd_pct": 1.0179,
+          "trades_active": 11
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": -0.7414,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.2355,
+          "max_dd_pct": 0.8368,
+          "trades_active": 3
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 1.0,
+        "scenarios": {
+          "Historical Discovery": 0.2508,
+          "Trailing 63d Current": 1.0031,
+          "1-Year Markov Forward P^h": 0.2769,
+          "Adverse Bear-Stress 2x": -0.0193
+        }
+      },
+      "wall_seconds": 87.31,
+      "files": [
+        "bootstrap_max_dd.json",
+        "cpcv_fans.arrow",
+        "daily_returns.parquet",
+        "null_benchmark.json",
+        "sensitivity_grid.json",
+        "setup_attribution.parquet",
+        "stress_branches.parquet",
+        "trades.parquet",
+        "walk_forward_opt.json",
+        "wf_labels.parquet"
+      ],
+      "holdout_sharpe": 1.178,
+      "holdout_replay_bars": 316,
+      "holdout_replay_trades": 28
+    },
+    {
+      "index": 3,
+      "strategy_id": "ref_mom_dual_sma_50_200",
+      "job_id": "180122b4-14b0-4342-b79c-7658018d0447",
+      "passport_id": "77e16712-c235-4609-9fdb-cd8193d1782a",
+      "artifact_root_uri": "scratch://ab413_snapshots/artifacts/180122b4-14b0-4342-b79c-7658018d0447",
+      "artifact_manifest_sha256": "59ba13a97da673b4bd8a612b90abe2513dae45874a82a0bd1ab1e6c1879fe287",
+      "disc_trades": 38,
+      "non_null_exit_reasons": 38,
+      "distinct_exit_reasons": [
+        "HoldingHorizon",
+        "SeamFlatten",
+        "SignalExit",
+        "StopLoss",
+        "TakeProfit"
+      ],
+      "mfe_mae_coverage_pct": 100.0,
+      "pnl_path_coverage_pct": 100.0,
+      "hier_context_coverage_pct": 100.0,
+      "matrix_12cell_populated": 0,
+      "matrix_12cell_evidence_cells": 5,
+      "setup_attributions": 41,
+      "daily_returns_rows": 1686,
+      "has_2d_grid": true,
+      "grid_y_axis_distinct": false,
+      "grid_has_return_and_dd": true,
+      "warped_stress_branches": 24,
+      "warped_stress_passed": true,
+      "breakeven_slippage_bps": 79.68,
+      "slippage_sensitivity_ran": true,
+      "cost_pct_per_trade": 0.03553,
+      "mean_sharpe": 0.5833,
+      "n_combinatorial_paths": 5,
+      "n_fold_curves": 15,
+      "min_trades_per_fold_pre_dedup": 5,
+      "frozen_param_block_invariance": false,
+      "bootstrap_max_dd_ci_upper": 7.1276,
+      "null_benchmark": {
+        "benchmark_type": "strategy_circular_shift_timing",
+        "n_simulations": 200,
+        "valid_null_sharpe_count": 200,
+        "observed_sharpe": 0.3971,
+        "null_sharpe_mean": 0.4982,
+        "null_sharpe_std": 0.4478,
+        "null_sharpe_95th": 1.1521,
+        "p_value": 0.6219,
+        "z_score": -0.2259,
+        "observed_percentile_rank": 38.0,
+        "significant_at_95pct": false,
+        "inferential": true,
+        "non_inferential": false
+      },
+      "walk_forward_opt": {
+        "distinct_grid_evaluations_across_modes": 275,
+        "wfo_additional_trials": 275,
+        "rolling": {
+          "n_folds": 6,
+          "mean_is_sharpe": 0.5566,
+          "mean_oos_sharpe": -0.3443,
+          "aggregate_wfe_ratio": -0.3231,
+          "reopt_total_return_pct": -2.0908,
+          "frozen_total_return_pct": -2.1598,
+          "benchmark_total_return_pct": 90.3373,
+          "stability_verdict": "Moderate Drift",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        },
+        "anchored": {
+          "n_folds": 6,
+          "mean_is_sharpe": 0.9618,
+          "mean_oos_sharpe": -0.3443,
+          "aggregate_wfe_ratio": -0.2181,
+          "reopt_total_return_pct": -2.0908,
+          "frozen_total_return_pct": -2.1598,
+          "benchmark_total_return_pct": 90.3373,
+          "stability_verdict": "Moderate Drift",
+          "additional_search_trials": 150,
+          "wfo_additional_trials": 150,
+          "fallback_folds_count": 0
+        }
+      },
+      "psr": 0.9216,
+      "dsr": 0.2218,
+      "dsr_trials": 13,
+      "tier2_forward_fan": {
+        "mode": "regime_markov_conditioned",
+        "p50_terminal_pct": 3.38,
+        "p5_terminal_pct": -2.79,
+        "p95_terminal_pct": 9.36,
+        "prob_positive_3y": 0.813
+      },
+      "tier2_brake_counterfactual": {
+        "mode": "kernel_paired",
+        "legs": {
+          "raw_unbraked": {
+            "total_return_pct": 5.105,
+            "max_dd_pct": 4.1275,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_latch": {
+            "total_return_pct": 5.105,
+            "max_dd_pct": 4.1275,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          },
+          "live_braked_cooldown": {
+            "total_return_pct": 5.105,
+            "max_dd_pct": 4.1275,
+            "pct_sessions_halted": 0.0,
+            "block_reason_counts": {}
+          }
+        }
+      },
+      "tier2_stress_episodes": {
+        "covid_2020": {
+          "episode_return_pct": 0.6338,
+          "benchmark_return_pct": 3.0406,
+          "excess_protection_pct": -2.4068,
+          "max_dd_pct": 1.4049,
+          "trades_active": 4
+        },
+        "rate_shock_2022": {
+          "episode_return_pct": -2.4591,
+          "benchmark_return_pct": -28.6138,
+          "excess_protection_pct": 26.1547,
+          "max_dd_pct": 2.4591,
+          "trades_active": 4
+        },
+        "tariff_shock_2025": {
+          "episode_return_pct": -0.7896,
+          "benchmark_return_pct": -17.9769,
+          "excess_protection_pct": 17.1873,
+          "max_dd_pct": 0.8732,
+          "trades_active": 1
+        }
+      },
+      "tier2_climate_outlook": {
+        "breakeven_crisis_share": 1.0,
+        "scenarios": {
+          "Historical Discovery": 1.0359,
+          "Trailing 63d Current": 3.5388,
+          "1-Year Markov Forward P^h": 1.1295,
+          "Adverse Bear-Stress 2x": 0.3199
+        }
+      },
+      "wall_seconds": 85.54,
+      "files": [
+        "bootstrap_max_dd.json",
+        "cpcv_fans.arrow",
+        "daily_returns.parquet",
+        "null_benchmark.json",
+        "sensitivity_grid.json",
+        "setup_attribution.parquet",
+        "stress_branches.parquet",
+        "trades.parquet",
+        "walk_forward_opt.json",
+        "wf_labels.parquet"
+      ],
+      "holdout_sharpe": 0.5514,
+      "holdout_replay_bars": 316,
+      "holdout_replay_trades": 7
+    }
+  ]
+}

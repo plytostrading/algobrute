@@ -43,7 +43,7 @@ export default function BacktestAnalysisTab({ jobId }: BacktestAnalysisTabProps)
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-4 py-16">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             Select a completed backtest above to view the full analysis.
           </p>
           <Link
@@ -74,8 +74,8 @@ export default function BacktestAnalysisTab({ jobId }: BacktestAnalysisTabProps)
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertCircle className="h-5 w-5 text-destructive" />
-          <p className="text-sm text-destructive">
+          <AlertCircle className="h-5 w-5 text-alert" />
+          <p className="text-sm text-alert">
             {(reportErrorObj as Error | null)?.message ?? 'Failed to load analysis.'}
           </p>
           <Link

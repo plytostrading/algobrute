@@ -41,7 +41,7 @@ export function FleetJourneyChapters({ userId }: { userId?: string | null }) {
           <CardTitle>Couldn&apos;t load your Fleet Journey</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             {error.message}
           </p>
         </CardContent>
@@ -70,10 +70,10 @@ export function FleetJourneyChapters({ userId }: { userId?: string | null }) {
       {/* Top bar with window controls + setup drawer */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div className="flex flex-col">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-2">
             Fleet Journey
           </span>
-          <span className="text-sm text-muted-foreground">
+          <span className="text-sm text-text-2">
             The single-narrative risk-management-effectiveness dashboard ·
             data as of {new Date(data.as_of).toLocaleString()}
           </span>
@@ -103,7 +103,7 @@ export function FleetJourneyChapters({ userId }: { userId?: string | null }) {
       </div>
 
       {drawerOpen && (
-        <div className="rounded-md border bg-card/40 p-4">
+        <div className="rounded-md border bg-surface/40 p-4">
           <SetupActions />
         </div>
       )}
@@ -126,12 +126,12 @@ function WindowSelect({
   onChange: (v: number) => void;
 }) {
   return (
-    <label className="flex items-center gap-1 text-xs text-muted-foreground">
+    <label className="flex items-center gap-1 text-xs text-text-2">
       <span>Window</span>
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-text"
       >
         <option value={30}>30d</option>
         <option value={90}>90d</option>
@@ -151,12 +151,12 @@ function PrecisionSelect({
   onChange: (v: number) => void;
 }) {
   return (
-    <label className="flex items-center gap-1 text-xs text-muted-foreground">
+    <label className="flex items-center gap-1 text-xs text-text-2">
       <span>Precision window</span>
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-text"
       >
         <option value={1}>1d</option>
         <option value={3}>3d</option>
@@ -176,12 +176,12 @@ function ScopeSelect({
   onChange: (v: 'current' | 'all') => void;
 }) {
   return (
-    <label className="flex items-center gap-1 text-xs text-muted-foreground">
+    <label className="flex items-center gap-1 text-xs text-text-2">
       <span>Regime scope</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as 'current' | 'all')}
-        className="rounded border bg-background px-2 py-1 text-xs text-foreground"
+        className="rounded border bg-bg px-2 py-1 text-xs text-text"
       >
         <option value="current">Current regime</option>
         <option value="all">All regimes</option>

@@ -1,0 +1,22 @@
+{
+  "job_id": "180122b4-14b0-4342-b79c-7658018d0447",
+  "status": "complete",
+  "strategy_id": "ref_mom_dual_sma_50_200",
+  "strategy_name": "Reference Momentum Dual SMA 50/200 (Long-Only)",
+  "display_label": "Reference Momentum Dual SMA 50/200 (Long-Only) (AAPL)",
+  "ticker": "AAPL",
+  "start_date": "2019-01-02",
+  "end_date": "2025-09-16",
+  "passport_id": "77e16712-c235-4609-9fdb-cd8193d1782a",
+  "sharpe_ratio": 0.5833369332285663,
+  "total_return_pct": 7.0527799999999985,
+  "validation_window": null,
+  "validation_ready": false,
+  "chart_data_available": true,
+  "diagnostics_ref": null,
+  "compute_wall_seconds": 85.506,
+  "compute_cpu_seconds": null,
+  "progress_phase": null,
+  "created_at": "2026-12-27T00:27:29.124448Z",
+  "updated_at": "2026-12-27T00:27:29.124448Z"
+}

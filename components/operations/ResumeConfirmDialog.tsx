@@ -50,7 +50,7 @@ export default function ResumeConfirmDialog({
             <p className="text-xs font-semibold text-amber-600 dark:text-amber-400 mb-1">
               ⚠ Risk Controls Were Active
             </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
+            <p className="text-xs text-text-2 leading-relaxed">
               This bot triggered risk controls. Before resuming, review the monitoring report and
               recent trade history. Resuming without investigation may expose capital to additional
               risk.
@@ -58,7 +58,7 @@ export default function ResumeConfirmDialog({
           </div>
         )}
 
-        {error && <p className="text-xs text-destructive px-1 -mt-2">{error}</p>}
+        {error && <p className="text-xs text-alert px-1 -mt-2">{error}</p>}
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending} onClick={onClose}>

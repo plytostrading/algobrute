@@ -42,7 +42,7 @@ export default function HighCorrelationBanner({ pairs, regime }: HighCorrelation
         <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
           High correlation alert
         </span>
-        <span className="text-xs text-muted-foreground ml-2">
+        <span className="text-xs text-text-2 ml-2">
           {topPair.bot_a} ↔ {topPair.bot_b} ({(topPair.correlation * 100).toFixed(0)}%
           correlated) in {getRegimeLabel(regime)} regime
           {extraCount > 0 && ` + ${extraCount} more pair${extraCount > 1 ? 's' : ''}`}
@@ -52,7 +52,7 @@ export default function HighCorrelationBanner({ pairs, regime }: HighCorrelation
       <Button
         variant="ghost"
         size="icon"
-        className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
+        className="h-6 w-6 shrink-0 text-text-2 hover:text-text"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss"
       >

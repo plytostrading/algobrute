@@ -66,7 +66,7 @@ function deltaIndicator(value: number): {
   }
   return {
     label: 'no median delta',
-    className: 'text-muted-foreground',
+    className: 'text-text-2',
   };
 }
 
@@ -97,11 +97,11 @@ function CohortRow({
 }) {
   const indicator = deltaIndicator(summary.median_delta_kelly_cap);
   return (
-    <div className="grid grid-cols-12 items-center gap-2 border-t border-border py-2 text-xs">
-      <div className="col-span-3 font-medium text-foreground">
+    <div className="grid grid-cols-12 items-center gap-2 border-t border-hairline py-2 text-xs">
+      <div className="col-span-3 font-medium text-text">
         {COHORT_LABEL[cohortKey]}
       </div>
-      <div className="col-span-2 font-mono text-muted-foreground">
+      <div className="col-span-2 font-mono text-text-2">
         n={summary.n_observations}
       </div>
       <div className="col-span-2 font-mono">
@@ -114,7 +114,7 @@ function CohortRow({
           ? '—'
           : `${formatSignedDelta(summary.median_delta_kelly_cap)} · ${indicator.label}`}
       </div>
-      <div className="col-span-2 font-mono text-right text-muted-foreground">
+      <div className="col-span-2 font-mono text-right text-text-2">
         p={formatPValue(summary.wilcoxon_p_value)}
       </div>
     </div>
@@ -177,11 +177,11 @@ export default function ShadowSizerSummaryCard() {
           <SummarySkeleton />
         ) : summaryQuery.isError ? (
           <div className="space-y-3">
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
-              <p className="text-sm text-destructive">
+            <div className="rounded-md border border-destructive/50 bg-alert/10 p-3">
+              <p className="text-sm text-alert">
                 Failed to load shadow-sizer summary.
               </p>
-              <p className="text-xs text-destructive/80">
+              <p className="text-xs text-alert/80">
                 {(summaryQuery.error as Error).message}
               </p>
             </div>
@@ -196,37 +196,37 @@ export default function ShadowSizerSummaryCard() {
         ) : summary ? (
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Observations
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {summary.n_observations.toLocaleString()}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Universal-default
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {formatPercent(summary.universal_default_fraction)}
                 </p>
               </div>
-              <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="space-y-1 rounded-md border border-hairline bg-surface-2/40 p-3">
+                <p className="text-[10px] uppercase tracking-wider text-text-2">
                   Wilcoxon p
                 </p>
-                <p className="font-mono text-base font-semibold text-foreground">
+                <p className="font-mono text-base font-semibold text-text">
                   {formatPValue(summary.wilcoxon_p_value)}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[10px] text-text-2">
                   threshold p&lt;{summary.g2_2_threshold}
                 </p>
               </div>
             </div>
 
             <div>
-              <div className="grid grid-cols-12 gap-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <div className="grid grid-cols-12 gap-2 pb-1 text-[10px] uppercase tracking-wider text-text-2">
                 <div className="col-span-3">Cohort</div>
                 <div className="col-span-2">Sample</div>
                 <div className="col-span-2">Universal-default</div>
@@ -244,7 +244,7 @@ export default function ShadowSizerSummaryCard() {
               )}
             </div>
 
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[10px] text-text-2">
               Window {summary.window_start} → {summary.window_end}.  Negative
               median delta means the posterior-aware sizer is more
               defensive than the legacy argmax sizer.

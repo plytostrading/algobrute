@@ -31,7 +31,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-base">
           <span>Fleet</span>
-          <span className="text-xs font-normal text-muted-foreground">
+          <span className="text-xs font-normal text-text-2">
             {bots.length} {bots.length === 1 ? 'bot' : 'bots'}
           </span>
         </CardTitle>
@@ -41,11 +41,11 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
             Always expanded — never collapsible. An alert that is hidden
             defeats its purpose. Only rendered when circuit_breaker bots exist. */}
         {circuitBreakerBots.length > 0 && (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 mb-3">
-            <p className="text-sm font-semibold text-destructive leading-none mb-0.5">
+          <div className="rounded-lg border border-destructive/40 bg-alert/5 p-3 mb-3">
+            <p className="text-sm font-semibold text-alert leading-none mb-0.5">
               Risk Controls Active
             </p>
-            <p className="text-xs text-destructive/60 italic mb-3">
+            <p className="text-xs text-alert/60 italic mb-3">
               Risk controls active — system protecting capital.
             </p>
             <div className="space-y-2">
@@ -67,7 +67,7 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
           {inOperationBots.length > 0 ? (
             inOperationBots.map((bot) => <BotAccordionRow key={bot.bot_id} bot={bot} />)
           ) : (
-            <p className="text-xs text-muted-foreground text-center py-3">
+            <p className="text-xs text-text-2 text-center py-3">
               No bots currently in operation.
             </p>
           )}
@@ -87,15 +87,15 @@ export default function BotAccordion({ bots }: BotAccordionProps) {
           {standingDownBots.length > 0 ? (
             standingDownBots.map((bot) => <BotAccordionRow key={bot.bot_id} bot={bot} />)
           ) : (
-            <p className="text-xs text-muted-foreground text-center py-3">No bots standing down.</p>
+            <p className="text-xs text-text-2 text-center py-3">No bots standing down.</p>
           )}
 
           {/* Secondary stopped-bot toggle — intentionally nested two levels deep */}
           {stoppedBots.length > 0 && (
-            <div className="pt-2 border-t border-border mt-2">
+            <div className="pt-2 border-t border-hairline mt-2">
               <button
                 onClick={() => setStoppedOpen((v) => !v)}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 w-full text-left"
+                className="flex items-center gap-1.5 text-xs text-text-2 hover:text-text transition-colors px-1 py-0.5 w-full text-left"
               >
                 <ChevronRight
                   className={`h-3 w-3 transition-transform duration-150 ${stoppedOpen ? 'rotate-90' : ''}`}
@@ -143,17 +143,17 @@ function AccordionGroup({
     <div>
       <button
         onClick={onToggle}
-        className="flex items-center justify-between w-full text-left px-1 py-2 rounded hover:bg-muted/50 transition-colors"
+        className="flex items-center justify-between w-full text-left px-1 py-2 rounded hover:bg-surface-2/50 transition-colors"
       >
         <div className="flex items-center gap-1.5">
           <ChevronRight
-            className={`h-4 w-4 text-muted-foreground transition-transform duration-150 ${
+            className={`h-4 w-4 text-text-2 transition-transform duration-150 ${
               isOpen ? 'rotate-90' : ''
             }`}
           />
           <span className="text-sm font-semibold">{label}</span>
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-text-2">
           {count} {count === 1 ? 'bot' : 'bots'}
           {countSuffix}
         </span>

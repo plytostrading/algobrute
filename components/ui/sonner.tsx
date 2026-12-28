@@ -11,15 +11,15 @@ function Toaster({ ...props }: ToasterProps) {
       className="toaster group"
       style={
         {
-          "--normal-bg": "var(--background)",
-          "--normal-border": "var(--border)",
-          "--normal-text": "var(--foreground)",
-          "--success-bg": "var(--background)",
-          "--success-border": "var(--border)",
-          "--success-text": "var(--foreground)",
-          "--error-bg": "var(--background)",
-          "--error-border": "var(--border)",
-          "--error-text": "var(--foreground)",
+          "--normal-bg": "var(--bg)",
+          "--normal-border": "var(--hairline)",
+          "--normal-text": "var(--text)",
+          "--success-bg": "var(--bg)",
+          "--success-border": "var(--hairline)",
+          "--success-text": "var(--text)",
+          "--error-bg": "var(--bg)",
+          "--error-border": "var(--hairline)",
+          "--error-text": "var(--text)",
         } as React.CSSProperties
       }
       {...props}

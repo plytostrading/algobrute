@@ -135,7 +135,7 @@ export default function RecommendationActionButton({
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction
-                className="bg-destructive text-white hover:bg-destructive/90"
+                className="bg-alert text-white hover:bg-alert/90"
                 disabled={retireBot.isPending}
                 onClick={() => {
                   retireBot.mutate(botId, {

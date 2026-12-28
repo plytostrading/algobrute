@@ -60,7 +60,7 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
       <PlatformHonesty honesty={data.honesty} precisionWindow={data.precision_window_days} />
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-md border bg-card/40 p-3">
+        <div className="rounded-md border bg-surface/40 p-3">
           <CalibrationScatter
             rows={cal.data?.rows ?? []}
             axis="sharpe"
@@ -68,19 +68,19 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
             height={280}
           />
         </div>
-        <div className="rounded-md border bg-card/40 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="rounded-md border bg-surface/40 p-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-text-2">
             Calibration-error distribution (realized − predicted Sharpe)
           </div>
           <MiniHistogram values={calibErrors} />
-          <div className="mt-1 text-[11px] text-muted-foreground">
+          <div className="mt-1 text-[11px] text-text-2">
             Centered on zero = unbiased calibration; skewed = systematic
             over/underestimation. {calibErrors.length} bots with matched predictions.
           </div>
         </div>
       </div>
 
-      <div className="rounded-md border bg-card/40 p-3">
+      <div className="rounded-md border bg-surface/40 p-3">
         <QQPlot
           values={tradePnls}
           title="Trade P&L vs normal quantiles — are your returns fat-tailed?"
@@ -88,8 +88,8 @@ export function Ch6HowToJudgeSuccess({ data }: { data: JourneyResponse }) {
         />
       </div>
 
-      <div className="rounded-md border bg-card/40 p-4">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <div className="rounded-md border bg-surface/40 p-4">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-widest text-text-2">
           Data coverage disclosure
         </div>
         <div className="grid gap-3 md:grid-cols-2">
@@ -140,13 +140,13 @@ function CoverageRow({
     tone === 'good'
       ? 'text-green-600'
       : tone === 'warn'
-        ? 'text-destructive'
+        ? 'text-alert'
         : tone === 'ok'
           ? 'text-amber-600'
-          : 'text-foreground';
+          : 'text-text';
   return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-border/50 py-1.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
+    <div className="flex items-baseline justify-between gap-2 border-b border-hairline/50 py-1.5 text-sm">
+      <span className="text-text-2">{label}</span>
       <span className={`font-mono ${toneClass}`}>{value}</span>
     </div>
   );
@@ -155,7 +155,7 @@ function CoverageRow({
 function MiniHistogram({ values }: { values: number[] }) {
   if (values.length === 0) {
     return (
-      <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-[11px] text-muted-foreground">
+      <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-[11px] text-text-2">
         No matched predictions yet
       </div>
     );
@@ -196,7 +196,7 @@ function MiniHistogram({ values }: { values: number[] }) {
         stroke="currentColor"
         strokeWidth={0.1}
         strokeDasharray="0.2 0.2"
-        className="text-muted-foreground"
+        className="text-text-2"
       />
     </svg>
   );
@@ -204,8 +204,8 @@ function MiniHistogram({ values }: { values: number[] }) {
 
 function GlossaryFooter() {
   return (
-    <details className="rounded-md border bg-card/40 p-4 text-sm">
-      <summary className="cursor-pointer font-semibold text-foreground">
+    <details className="rounded-md border bg-surface/40 p-4 text-sm">
+      <summary className="cursor-pointer font-semibold text-text">
         Glossary — 12 terms the platform uses
       </summary>
       <dl className="mt-3 grid gap-3 md:grid-cols-2">
@@ -267,8 +267,8 @@ function GlossaryFooter() {
 function Term({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="font-mono text-xs font-semibold text-foreground">{name}</dt>
-      <dd className="text-xs text-muted-foreground">{children}</dd>
+      <dt className="font-mono text-xs font-semibold text-text">{name}</dt>
+      <dd className="text-xs text-text-2">{children}</dd>
     </div>
   );
 }

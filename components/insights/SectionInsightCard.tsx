@@ -34,7 +34,7 @@ const SENTIMENT_STYLES: Record<string, { border: string; badge: string; badgeTex
   },
   neutral: {
     border: 'border-l-[3px] border-l-primary',
-    badge: 'bg-primary/10',
+    badge: 'bg-mint/10',
     badgeText: 'text-primary',
   },
   caution: {
@@ -44,8 +44,8 @@ const SENTIMENT_STYLES: Record<string, { border: string; badge: string; badgeTex
   },
   warning: {
     border: 'border-l-[3px] border-l-destructive',
-    badge: 'bg-destructive/10',
-    badgeText: 'text-destructive',
+    badge: 'bg-alert/10',
+    badgeText: 'text-alert',
   },
 };
 
@@ -73,7 +73,7 @@ export default function SectionInsightCard({
   // Loading skeleton — compact, same height as one line of text
   if (isLoading) {
     return (
-      <div className={`rounded-md border bg-muted/20 p-3 ${className}`}>
+      <div className={`rounded-md border bg-surface-2/20 p-3 ${className}`}>
         <div className="flex items-center gap-2 mb-2">
           <Skeleton className="h-3 w-3 rounded-full" />
           <Skeleton className="h-3 w-16" />
@@ -96,13 +96,13 @@ export default function SectionInsightCard({
   if (isError) {
     return (
       <div
-        className={`rounded-md border border-dashed bg-muted/10 p-3 ${className}`}
+        className={`rounded-md border border-dashed bg-surface-2/10 p-3 ${className}`}
         role="note"
         aria-label="AI insight unavailable"
       >
         <div className="flex items-center gap-1.5 opacity-40">
-          <Sparkles className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="h-3 w-3 text-text-2" aria-hidden="true" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
             AI Insight unavailable
           </span>
         </div>
@@ -119,15 +119,15 @@ export default function SectionInsightCard({
 
   return (
     <div
-      className={`rounded-md border bg-muted/20 p-3 ${style.border} ${className}`}
+      className={`rounded-md border bg-surface-2/20 p-3 ${style.border} ${className}`}
       role="note"
       aria-label={`AI insight: ${sentimentLabel}`}
     >
       {/* Header row */}
       <div className="flex items-center justify-between mb-1.5">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Sparkles className="h-3 w-3 text-text-2" aria-hidden="true" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
             AI Insight
           </span>
         </div>
@@ -139,7 +139,7 @@ export default function SectionInsightCard({
       </div>
 
       {/* Summary prose */}
-      <p className="text-xs leading-relaxed text-foreground/90">
+      <p className="text-xs leading-relaxed text-text/90">
         {data.summary}
       </p>
     </div>

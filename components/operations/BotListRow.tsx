@@ -56,22 +56,22 @@ export default function BotListRow({
     <div
       className={cn(
         'rounded-lg border transition-colors',
-        isCircuitBreaker && 'border-l-[3px] border-l-destructive bg-destructive/5',
+        isCircuitBreaker && 'border-l-[3px] border-l-destructive bg-alert/5',
       )}
     >
       {/* Row header — click to expand / collapse */}
       <button
         type="button"
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors text-left rounded-lg"
+        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-surface-2/40 transition-colors text-left rounded-lg"
         onClick={onToggle}
         aria-expanded={isExpanded}
         aria-label={`${getBotIdentifier(bot)} — ${isExpanded ? 'collapse' : 'expand'}`}
       >
         {/* Chevron */}
         {isExpanded ? (
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-4 w-4 shrink-0 text-text-2" />
         ) : (
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-text-2" />
         )}
 
         {/* State dot */}
@@ -83,7 +83,7 @@ export default function BotListRow({
         </Badge>
 
         {/* Bot identifier */}
-        <span className="font-mono-data text-xs text-muted-foreground truncate min-w-0">
+        <span className="font-mono-data text-xs text-text-2 truncate min-w-0">
           {getBotIdentifier(bot)}
         </span>
 
@@ -103,12 +103,12 @@ export default function BotListRow({
 
         {/* Right-side: capital + P&L */}
         <div className="ml-auto flex items-center gap-4 shrink-0">
-          <span className="text-xs text-muted-foreground hidden sm:block">
+          <span className="text-xs text-text-2 hidden sm:block">
             {formatCurrency(bot.current_capital)}
           </span>
           <span
             className={`font-mono-data text-xs font-semibold ${
-              pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+              pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
             }`}
           >
             {pnlPositive ? '+' : ''}

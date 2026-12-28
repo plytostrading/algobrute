@@ -133,7 +133,7 @@ function deriveStatus(report: MonitoringBotReport): StatusLine {
     const n = report.alerts.length;
     return {
       text: `⚠ ${n} alert${n > 1 ? 's' : ''} — attention required`,
-      cls: 'text-destructive',
+      cls: 'text-alert',
     };
   }
   if (report.cusum_status === 'deteriorating') {
@@ -146,9 +146,9 @@ function deriveStatus(report: MonitoringBotReport): StatusLine {
     return { text: 'Edge confirmed — strategy performing as expected', cls: 'text-success' };
   }
   if (report.sprt_win_rate_decision === 'reject_h1') {
-    return { text: 'No statistical edge detected — evaluation ongoing', cls: 'text-destructive' };
+    return { text: 'No statistical edge detected — evaluation ongoing', cls: 'text-alert' };
   }
-  return { text: 'Accumulating evidence — evaluation in progress…', cls: 'text-muted-foreground' };
+  return { text: 'Accumulating evidence — evaluation in progress…', cls: 'text-text-2' };
 }
 
 // ---------------------------------------------------------------------------
@@ -165,7 +165,7 @@ function SignalTooltip({ active, payload }: TooltipProps<number, string>) {
   }
 
   return (
-    <div className="rounded-md border bg-popover px-2.5 py-1.5 shadow-md space-y-1">
+    <div className="rounded-md border bg-surface-2 px-2.5 py-1.5 shadow-md space-y-1">
       <div className="flex items-center justify-between gap-5">
         <span className="text-[10px]" style={{ color: 'var(--color-chart-1)' }}>SPRT LLR</span>
         <span className="font-mono-data text-[10px]">{pt.raw_llr.toFixed(3)}</span>
@@ -190,7 +190,7 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-1.5">
       <div className="h-[2px] w-4 rounded-full" style={{ backgroundColor: color }} />
-      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <span className="text-[10px] text-text-2">{label}</span>
     </div>
   );
 }
@@ -272,23 +272,23 @@ export default function BotActivityMonitor({
   const status = report ? deriveStatus(report) : null;
 
   return (
-    <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+    <div className="rounded-md border bg-surface-2/30 p-3 space-y-2">
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {/* Live pulse — only shown for active bots with real data */}
           {isActive && !isIdle && (
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden>
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-35" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-mint opacity-35" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-mint" />
             </span>
           )}
           <Zap
             className={`h-3 w-3 shrink-0 ${
-              isIdle ? 'text-muted-foreground/50' : 'text-primary'
+              isIdle ? 'text-text-2/50' : 'text-primary'
             }`}
           />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-text-2">
             Decision Engine
           </span>
         </div>
@@ -302,7 +302,7 @@ export default function BotActivityMonitor({
             </div>
           )}
           {secondsAgo != null && (
-            <span className="text-[10px] tabular-nums text-muted-foreground/60">
+            <span className="text-[10px] tabular-nums text-text-2/60">
               {secondsAgo < 60
                 ? `${secondsAgo}s`
                 : `${Math.round(secondsAgo / 60)}m`}
@@ -370,7 +370,7 @@ export default function BotActivityMonitor({
 
       {/* ── Status / idle message ── */}
       {isIdle ? (
-        <p className="text-[10px] italic text-muted-foreground/60">
+        <p className="text-[10px] italic text-text-2/60">
           Monitoring harness active — awaiting first trades
         </p>
       ) : status ? (

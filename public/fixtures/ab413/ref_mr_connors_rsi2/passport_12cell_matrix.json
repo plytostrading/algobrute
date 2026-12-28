@@ -1,0 +1,836 @@
+{
+  "schema_version": "1.0",
+  "use_composite_state_surface": true,
+  "is_consumer_live": false,
+  "read_only_shadow_diagnostic": true,
+  "strategy_id": "ref_mr_connors_rsi2",
+  "ticker": "AAPL",
+  "passport_id": "5336ae19-0220-4b95-baab-e23d99225ee0",
+  "passport_version": 1,
+  "market_regimes": [
+    "bull",
+    "bear",
+    "sideways"
+  ],
+  "stress_levels": [
+    "calm",
+    "normal",
+    "elevated",
+    "crisis"
+  ],
+  "transition_phases": [
+    "none",
+    "watch",
+    "active",
+    "recovery"
+  ],
+  "total_cells": 12,
+  "qualified_count": 0,
+  "unqualified_count": 2,
+  "insufficient_sample_count": 10,
+  "qualified_cells": [],
+  "unqualified_cells": [
+    "bull.calm",
+    "sideways.normal"
+  ],
+  "insufficient_sample_cells": [
+    "bull.normal",
+    "bull.elevated",
+    "bull.crisis",
+    "bear.calm",
+    "bear.normal",
+    "bear.elevated",
+    "bear.crisis",
+    "sideways.calm",
+    "sideways.elevated",
+    "sideways.crisis"
+  ],
+  "transition_phase_totals": {
+    "none": 68,
+    "watch": 12,
+    "active": 10,
+    "recovery": 1
+  },
+  "cells": [
+    {
+      "cell_key": "bull.calm",
+      "market_regime": "bull",
+      "stress_level": "calm",
+      "legacy_stress_key": "CALM",
+      "status": "unqualified",
+      "qualified": false,
+      "qualification_reason": "Non-positive cell Sharpe: sharpe=-0.1360 <= 0.0 (n_events=33)",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "CALM",
+      "projected_stress_qualified": false,
+      "n_trades": 33,
+      "n_events": 33,
+      "sharpe": -0.136,
+      "win_rate": 0.6364,
+      "payoff_ratio": 0.5469,
+      "avg_return_pct": -0.055,
+      "cvar_95_pct": 6.9552,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": true,
+      "max_position_pct": 0.0,
+      "paper_position_pct": 0.0,
+      "transition_phase_counts": {
+        "none": 33,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 33,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bull.normal",
+      "market_regime": "bull",
+      "stress_level": "normal",
+      "legacy_stress_key": "NORMAL",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "Cell not significant: p=0.0611 >= 0.01250 (alpha=0.05 over 4 tested cell(s)); t=1.60 on n_events=25, sharpe=2.4255",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "NORMAL",
+      "projected_stress_qualified": true,
+      "n_trades": 25,
+      "n_events": 25,
+      "sharpe": 2.4255,
+      "win_rate": 0.72,
+      "payoff_ratio": 0.8835,
+      "avg_return_pct": 0.6881,
+      "cvar_95_pct": 4.6822,
+      "kelly_fraction": 0.1,
+      "kelly_sufficient": true,
+      "max_position_pct": 0.1,
+      "paper_position_pct": 0.1,
+      "transition_phase_counts": {
+        "none": 25,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 25,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bull.elevated",
+      "market_regime": "bull",
+      "stress_level": "elevated",
+      "legacy_stress_key": "ELEVATED",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "no_cell_evidence:bull.elevated",
+      "has_direct_cell_rule": false,
+      "has_cell_evidence": false,
+      "stats_projected_from": "ELEVATED",
+      "projected_stress_qualified": false,
+      "n_trades": 0,
+      "n_events": 0,
+      "sharpe": 0.0,
+      "win_rate": 0.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": null,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bull.crisis",
+      "market_regime": "bull",
+      "stress_level": "crisis",
+      "legacy_stress_key": "CRISIS",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "no_cell_evidence:bull.crisis",
+      "has_direct_cell_rule": false,
+      "has_cell_evidence": false,
+      "stats_projected_from": "CRISIS",
+      "projected_stress_qualified": true,
+      "n_trades": 0,
+      "n_events": 0,
+      "sharpe": 0.0,
+      "win_rate": 0.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": null,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bear.calm",
+      "market_regime": "bear",
+      "stress_level": "calm",
+      "legacy_stress_key": "CALM",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "no_cell_evidence:bear.calm",
+      "has_direct_cell_rule": false,
+      "has_cell_evidence": false,
+      "stats_projected_from": "CALM",
+      "projected_stress_qualified": false,
+      "n_trades": 0,
+      "n_events": 0,
+      "sharpe": 0.0,
+      "win_rate": 0.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": null,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bear.normal",
+      "market_regime": "bear",
+      "stress_level": "normal",
+      "legacy_stress_key": "NORMAL",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "Thin cell: n_events=1 < 10 (n_trades=1, sharpe=0.0000)",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "NORMAL",
+      "projected_stress_qualified": true,
+      "n_trades": 1,
+      "n_events": 1,
+      "sharpe": 0.0,
+      "win_rate": 1.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.6881,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.1,
+      "kelly_sufficient": true,
+      "max_position_pct": 0.1,
+      "paper_position_pct": 0.1,
+      "transition_phase_counts": {
+        "none": 1,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 1,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bear.elevated",
+      "market_regime": "bear",
+      "stress_level": "elevated",
+      "legacy_stress_key": "ELEVATED",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "Thin cell: n_events=3 < 10 (n_trades=3, sharpe=0.0000)",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "ELEVATED",
+      "projected_stress_qualified": false,
+      "n_trades": 3,
+      "n_events": 3,
+      "sharpe": 0.0,
+      "win_rate": 0.3333,
+      "payoff_ratio": 0.4507,
+      "avg_return_pct": -1.2355,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": 0.0,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 3,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "watch",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 3,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "bear.crisis",
+      "market_regime": "bear",
+      "stress_level": "crisis",
+      "legacy_stress_key": "CRISIS",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "Cell not significant: p=0.2695 >= 0.01250 (alpha=0.05 over 4 tested cell(s)); t=0.64 on n_events=10, sharpe=2.0689",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "CRISIS",
+      "projected_stress_qualified": true,
+      "n_trades": 10,
+      "n_events": 10,
+      "sharpe": 2.0689,
+      "win_rate": 0.7,
+      "payoff_ratio": 0.6953,
+      "avg_return_pct": 0.9285,
+      "cvar_95_pct": 8.7579,
+      "kelly_fraction": 0.1,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.1,
+      "paper_position_pct": 0.1,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 10,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "active",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 10,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "sideways.calm",
+      "market_regime": "sideways",
+      "stress_level": "calm",
+      "legacy_stress_key": "CALM",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "no_cell_evidence:sideways.calm",
+      "has_direct_cell_rule": false,
+      "has_cell_evidence": false,
+      "stats_projected_from": "CALM",
+      "projected_stress_qualified": false,
+      "n_trades": 0,
+      "n_events": 0,
+      "sharpe": 0.0,
+      "win_rate": 0.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": null,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "sideways.normal",
+      "market_regime": "sideways",
+      "stress_level": "normal",
+      "legacy_stress_key": "NORMAL",
+      "status": "unqualified",
+      "qualified": false,
+      "qualification_reason": "Non-positive cell Sharpe: sharpe=-1.8553 <= 0.0 (n_events=10)",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "NORMAL",
+      "projected_stress_qualified": true,
+      "n_trades": 10,
+      "n_events": 10,
+      "sharpe": -1.8553,
+      "win_rate": 0.6,
+      "payoff_ratio": 0.367,
+      "avg_return_pct": 0.6881,
+      "cvar_95_pct": 4.3605,
+      "kelly_fraction": 0.1,
+      "kelly_sufficient": true,
+      "max_position_pct": 0.1,
+      "paper_position_pct": 0.1,
+      "transition_phase_counts": {
+        "none": 9,
+        "watch": 0,
+        "active": 0,
+        "recovery": 1
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 9,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 1,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "sideways.elevated",
+      "market_regime": "sideways",
+      "stress_level": "elevated",
+      "legacy_stress_key": "ELEVATED",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "Thin cell: n_events=9 < 10 (n_trades=9, sharpe=-1.3829)",
+      "has_direct_cell_rule": true,
+      "has_cell_evidence": true,
+      "stats_projected_from": "ELEVATED",
+      "projected_stress_qualified": false,
+      "n_trades": 9,
+      "n_events": 9,
+      "sharpe": -1.3829,
+      "win_rate": 0.3333,
+      "payoff_ratio": 1.4745,
+      "avg_return_pct": -1.2355,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": 0.0,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 9,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "watch",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 9,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    },
+    {
+      "cell_key": "sideways.crisis",
+      "market_regime": "sideways",
+      "stress_level": "crisis",
+      "legacy_stress_key": "CRISIS",
+      "status": "insufficient_sample",
+      "qualified": false,
+      "qualification_reason": "no_cell_evidence:sideways.crisis",
+      "has_direct_cell_rule": false,
+      "has_cell_evidence": false,
+      "stats_projected_from": "CRISIS",
+      "projected_stress_qualified": true,
+      "n_trades": 0,
+      "n_events": 0,
+      "sharpe": 0.0,
+      "win_rate": 0.0,
+      "payoff_ratio": 0.0,
+      "avg_return_pct": 0.0,
+      "cvar_95_pct": 0.0,
+      "kelly_fraction": 0.0,
+      "kelly_sufficient": false,
+      "max_position_pct": 0.0,
+      "paper_position_pct": null,
+      "transition_phase_counts": {
+        "none": 0,
+        "watch": 0,
+        "active": 0,
+        "recovery": 0
+      },
+      "dominant_transition_phase": "none",
+      "transition_phase_tags": [
+        {
+          "phase": "none",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        },
+        {
+          "phase": "watch",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 0,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "active",
+          "trade_count": 0,
+          "size_multiplier": 0.5,
+          "stop_tightening_pct": 0.2,
+          "blackout_bars": 5,
+          "exempt_from_haircut": false
+        },
+        {
+          "phase": "recovery",
+          "trade_count": 0,
+          "size_multiplier": 1.0,
+          "stop_tightening_pct": 0.0,
+          "blackout_bars": 0,
+          "exempt_from_haircut": true
+        }
+      ]
+    }
+  ]
+}

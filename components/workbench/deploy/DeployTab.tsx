@@ -52,22 +52,22 @@ function NoBacktestGuide() {
   return (
     <div className="max-w-2xl">
       <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed py-12 text-center">
-        <Shield className="h-10 w-10 text-muted-foreground/40" />
+        <Shield className="h-10 w-10 text-text-2/40" />
         <div>
           <p className="text-sm font-medium">No backtest result yet</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-text-2">
             Run a backtest in the{' '}
             <strong>Build &amp; Test</strong> tab first, then return here to generate a
             Strategy Passport and deploy.
           </p>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-            <span className="rounded bg-muted px-1.5 py-0.5">1</span> Build &amp; Test
+          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-text-2">
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">1</span> Build &amp; Test
             <ArrowRight className="h-3 w-3" />
-            <span className="rounded bg-muted px-1.5 py-0.5">2</span> Generate Passport
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">2</span> Generate Passport
             <ArrowRight className="h-3 w-3" />
-            <span className="rounded bg-muted px-1.5 py-0.5">3</span> Deploy
+            <span className="rounded bg-surface-2 px-1.5 py-0.5">3</span> Deploy
           </div>
         </div>
       </div>
@@ -118,13 +118,13 @@ function PassportSection({
             </Badge>
           )}
         </div>
-        <div className="space-y-2 rounded-md border bg-muted/30 p-3">
-          <p className="truncate font-mono-data text-[10px] text-muted-foreground">
+        <div className="space-y-2 rounded-md border bg-surface-2/30 p-3">
+          <p className="truncate font-mono-data text-[10px] text-text-2">
             {passport.passport_id}
           </p>
           <div className="flex flex-wrap gap-4">
             <div>
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">
                 Reliability
               </span>
               <span
@@ -133,21 +133,21 @@ function PassportSection({
                     ? 'text-success'
                     : passport.reliability_overall >= 0.4
                       ? 'text-warning'
-                      : 'text-destructive'
+                      : 'text-alert'
                 }`}
               >
                 {(passport.reliability_overall * 100).toFixed(0)}%
               </span>
             </div>
             <div>
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-text-2">
                 Ticker
               </span>
               <span className="font-mono-data text-sm font-bold">{passport.ticker}</span>
             </div>
           </div>
           {passport.deployment_notes && (
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-text-2">
               {passport.deployment_notes}
             </p>
           )}
@@ -159,15 +159,15 @@ function PassportSection({
   return (
     <div>
       <div className="mb-2 flex items-center gap-2">
-        <Shield className="h-5 w-5 text-muted-foreground" />
+        <Shield className="h-5 w-5 text-text-2" />
         <span className="text-sm font-semibold">Strategy Passport</span>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">
+      <p className="mb-3 text-xs text-text-2">
         Generate an immutable, versioned record of this strategy&apos;s statistical validation,
         risk rules, and deployment approval decision.
       </p>
       {isError && (
-        <div className="mb-3 flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="mb-3 flex items-center gap-2 rounded-md bg-alert/10 px-3 py-2 text-xs text-alert">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           {errorMessage ?? 'Passport generation failed. Please try again.'}
         </div>
@@ -395,7 +395,7 @@ export default function DeployTab({ selectedStrategyId, activeJobId }: DeployTab
             </div>
           )}
           {deployBot.isError && (
-            <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="flex items-center gap-2 rounded-md bg-alert/10 px-3 py-2 text-sm text-alert">
               <AlertCircle className="h-4 w-4" />
               {deployBot.error?.message ?? 'Deployment failed. Please try again.'}
             </div>

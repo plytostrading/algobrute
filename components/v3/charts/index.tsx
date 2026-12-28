@@ -8,7 +8,7 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 // ---------------------------------------------------------------------------
 // Deterministic PRNG
@@ -325,7 +325,15 @@ export function Beeswarm({
     (color === 'mint' ? '' : color === 'alt' ? 'alt' : color === 'warn' ? 'warn' : 'dim');
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height }}>
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${width} / ${height}`,
+        display: 'block',
+      }}
+    >
       <line
         x1={0}
         x2={width}
@@ -364,7 +372,15 @@ export function Ridge({
 }) {
   const laneH = (height - rows.length * gap) / rows.length;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height }}>
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${width} / ${height}`,
+        display: 'block',
+      }}
+    >
       {rows.map((row, i) => {
         const y0 = i * (laneH + gap);
         const max = Math.max(...row.values, 0.1);
@@ -450,45 +466,250 @@ export function EquityChart({
   height?: number;
   width?: number;
 }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+
   const all = [...benchmark, ...strategy];
   if (all.length === 0) return null;
   const min = Math.min(...all),
     max = Math.max(...all);
+  const span = max - min || 1;
+  const n = Math.max(benchmark.length, strategy.length);
+
+  const xOf = (i: number) => (i / Math.max(1, n - 1)) * width;
+  const yOf = (v: number) => height - ((v - min) / span) * (height - 6) - 3;
+
   const path = (data: number[]) =>
     data
-      .map((v, i) => {
-        const x = (i / (data.length - 1)) * width;
-        const y = height - ((v - min) / (max - min)) * (height - 6) - 3;
-        return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
-      })
+      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i)} ${yOf(v)}`)
       .join(' ');
+
+  function handleMouseMove(e: React.MouseEvent<SVGSVGElement>) {
+    const svg = svgRef.current;
+    const wrap = wrapRef.current;
+    if (!svg || !wrap) return;
+    const rect = svg.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const clientX = e.clientX - rect.left;
+    const vbX = (clientX / rect.width) * width;
+    const idx = Math.round((vbX / width) * (n - 1));
+    if (idx < 0 || idx >= n) {
+      setHoverIdx(null);
+      return;
+    }
+    setHoverIdx(idx);
+    setHoverPos({
+      x: e.clientX - wrapRect.left,
+      y: e.clientY - wrapRect.top,
+    });
+  }
+
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ width: '100%', height }}>
-      <g className="grid-h">
-        {[0.25, 0.5, 0.75].map((t) => (
-          <line key={t} x1="0" x2={width} y1={height * t} y2={height * t} />
-        ))}
-      </g>
-      <line
-        x1={width * oosAt}
-        x2={width * oosAt}
-        y1="0"
-        y2={height}
-        stroke="rgba(255,255,255,0.22)"
-        strokeDasharray="3,4"
-      />
-      <text
-        x={width * oosAt + 4}
-        y={12}
-        fontFamily="var(--f-mono)"
-        fontSize="9.5"
-        fill="var(--text-3)"
+    <div ref={wrapRef} style={{ position: 'relative' }}>
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${width} ${height}`}
+        style={{
+          width: '100%',
+          height: 'auto',
+          aspectRatio: `${width} / ${height}`,
+          display: 'block',
+        }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setHoverIdx(null)}
       >
-        OOS START
-      </text>
-      <path d={path(benchmark)} fill="none" stroke="var(--pink)" strokeWidth="1.6" />
-      <path d={path(strategy)} fill="none" stroke="var(--mint)" strokeWidth="1.9" />
-    </svg>
+        <g className="grid-h">
+          {[0.25, 0.5, 0.75].map((t) => (
+            <line key={t} x1="0" x2={width} y1={height * t} y2={height * t} />
+          ))}
+        </g>
+        <line
+          x1={width * oosAt}
+          x2={width * oosAt}
+          y1="0"
+          y2={height}
+          stroke="rgba(255,255,255,0.22)"
+          strokeDasharray="3,4"
+        />
+        <text
+          x={width * oosAt + 4}
+          y={12}
+          fontFamily="var(--f-mono)"
+          fontSize="9.5"
+          fill="var(--text-3)"
+        >
+          OOS START
+        </text>
+        <path
+          d={path(benchmark)}
+          fill="none"
+          stroke="var(--pink)"
+          strokeWidth="1.6"
+        />
+        <path
+          d={path(strategy)}
+          fill="none"
+          stroke="var(--mint)"
+          strokeWidth="1.9"
+        />
+
+        {/* Hover crosshair + dual highlight dots */}
+        {hoverIdx != null && (
+          <>
+            <line
+              x1={xOf(hoverIdx)}
+              x2={xOf(hoverIdx)}
+              y1={0}
+              y2={height}
+              stroke="var(--text-3)"
+              strokeWidth={1}
+              strokeDasharray="2 3"
+              opacity={0.55}
+              pointerEvents="none"
+            />
+            {benchmark[hoverIdx] != null && (
+              <circle
+                cx={xOf(hoverIdx)}
+                cy={yOf(benchmark[hoverIdx])}
+                r={4}
+                fill="var(--pink)"
+                stroke="var(--bg)"
+                strokeWidth={2}
+                pointerEvents="none"
+              />
+            )}
+            {strategy[hoverIdx] != null && (
+              <circle
+                cx={xOf(hoverIdx)}
+                cy={yOf(strategy[hoverIdx])}
+                r={4}
+                fill="var(--mint)"
+                stroke="var(--bg)"
+                strokeWidth={2}
+                pointerEvents="none"
+              />
+            )}
+          </>
+        )}
+      </svg>
+
+      {/* Tooltip with both series + in-sample / OOS pill */}
+      {hoverIdx != null && hoverPos && (() => {
+        const wrapWidth = wrapRef.current?.offsetWidth ?? width;
+        const TIP_W = 200;
+        const leftOf =
+          hoverPos.x + 16 + TIP_W > wrapWidth
+            ? hoverPos.x - 16 - TIP_W
+            : hoverPos.x + 16;
+        const inOOS = hoverIdx / Math.max(1, n - 1) >= oosAt;
+        const bench = benchmark[hoverIdx];
+        const strat = strategy[hoverIdx];
+        return (
+          <div
+            className="equity-chart-tooltip"
+            style={{
+              position: 'absolute',
+              left: Math.max(0, leftOf),
+              top: Math.max(0, hoverPos.y - 12),
+              pointerEvents: 'none',
+              zIndex: 10,
+              minWidth: 160,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--hairline)',
+              borderRadius: 6,
+              padding: '8px 10px',
+              boxShadow: '0 6px 18px rgba(0,0,0,0.35)',
+              fontFamily: 'var(--f-mono)',
+              fontSize: 11,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                gap: 10,
+                paddingBottom: 5,
+                borderBottom: '1px solid var(--hairline)',
+                marginBottom: 6,
+              }}
+            >
+              <span style={{ color: 'var(--text)' }}>
+                Point {hoverIdx + 1} / {n}
+              </span>
+              <span
+                style={{
+                  fontSize: 9,
+                  fontWeight: 600,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: inOOS ? 'var(--warn)' : 'var(--text-3)',
+                }}
+              >
+                {inOOS ? 'OOS' : 'In-sample'}
+              </span>
+            </div>
+            {bench != null && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginBottom: 3,
+                }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: 'var(--pink)',
+                  }}
+                />
+                <span style={{ color: 'var(--text-3)' }}>Benchmark</span>
+                <span
+                  style={{
+                    marginLeft: 'auto',
+                    color: 'var(--text)',
+                    fontWeight: 600,
+                  }}
+                >
+                  {bench.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {strat != null && (
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 6 }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: 'var(--mint)',
+                  }}
+                />
+                <span style={{ color: 'var(--text-3)' }}>Strategy</span>
+                <span
+                  style={{
+                    marginLeft: 'auto',
+                    color: 'var(--text)',
+                    fontWeight: 600,
+                  }}
+                >
+                  {strat.toFixed(2)}
+                </span>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+    </div>
   );
 }
 
@@ -730,3 +951,17 @@ export function Waterfall({ rows }: { rows: WaterfallRow[]; width?: number }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Re-exports for primitives that live in their own files (newer additions)
+// ---------------------------------------------------------------------------
+
+export { LineSeries } from './LineSeries';
+export { Horizon } from './Horizon';
+export { MonteCarloFan, SkillRadar } from './MonteCarloFan';
+export { RegimeBandedChart } from './RegimeBandedChart';
+export type {
+  RegimePoint,
+  RegimeConfig,
+  RegimeBandedChartProps,
+} from './RegimeBandedChart';

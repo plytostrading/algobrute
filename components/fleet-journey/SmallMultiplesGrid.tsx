@@ -38,7 +38,7 @@ export function SmallMultiplesGrid({
 }: SmallMultiplesGridProps) {
   if (panels.length === 0) {
     return (
-      <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-24 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title ? `${title}: no data` : 'No data'}
       </div>
     );
@@ -56,7 +56,7 @@ export function SmallMultiplesGrid({
   return (
     <div className="space-y-3">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}
@@ -67,17 +67,17 @@ export function SmallMultiplesGrid({
           const delta = last !== null && first !== null ? last - first : null;
           const toneClass =
             delta === null || Math.abs(delta) < 1e-9
-              ? 'text-muted-foreground'
+              ? 'text-text-2'
               : delta > 0
                 ? 'text-green-600'
-                : 'text-destructive';
+                : 'text-alert';
           return (
             <div
               key={p.key}
-              className="rounded-md border bg-card/40 p-2 text-xs"
+              className="rounded-md border bg-surface/40 p-2 text-xs"
             >
               <div className="mb-1 flex items-baseline justify-between gap-1">
-                <span className="truncate font-mono font-semibold text-foreground">
+                <span className="truncate font-mono font-semibold text-text">
                   {p.label}
                 </span>
                 {showLastValue && last !== null && (
@@ -87,7 +87,7 @@ export function SmallMultiplesGrid({
                   </span>
                 )}
               </div>
-              <div style={{ color: p.accent ?? 'hsl(var(--primary))' }}>
+              <div style={{ color: p.accent ?? 'hsl(var(--mint))' }}>
                 <Sparkline
                   values={p.values}
                   width={160}
@@ -98,7 +98,7 @@ export function SmallMultiplesGrid({
                 />
               </div>
               {p.sublabel && (
-                <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                <div className="mt-0.5 truncate text-[10px] text-text-2">
                   {p.sublabel}
                 </div>
               )}

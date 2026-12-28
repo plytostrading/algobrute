@@ -121,7 +121,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Fails the class-conditional quality bar in the tested window.',
         Icon: XCircle,
         badgeClassName:
-          'bg-destructive/15 text-destructive border-destructive/30',
+          'bg-alert/15 text-alert border-destructive/30',
         borderClassName: 'border-l-destructive',
       };
     case 'INCONCLUSIVE':
@@ -132,7 +132,7 @@ function verdictStyle(verdict: LightBacktestVerdict): VerdictStyle {
           'Sample too small for an honest verdict.  See next step below.',
         Icon: HelpCircle,
         badgeClassName:
-          'bg-muted text-muted-foreground border-border',
+          'bg-surface-2 text-text-2 border-hairline',
         borderClassName: 'border-l-muted-foreground/40',
       };
   }
@@ -211,13 +211,13 @@ function metricTone(
   tone: MetricChipProps['tone'],
 ): string {
   if (value === null || value === undefined || tone === 'neutral' || !tone) {
-    return 'text-foreground';
+    return 'text-text';
   }
   const isPositive = value >= 0;
   if (tone === 'positive_good') {
     return isPositive
       ? 'text-emerald-600 dark:text-emerald-400'
-      : 'text-destructive';
+      : 'text-alert';
   }
   // negative_good (e.g., max drawdown — closer to 0 is better)
   return value >= -0.1 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400';
@@ -228,10 +228,10 @@ function MetricChip({ label, value, format, tone = 'neutral' }: MetricChipProps)
   const toneClass = metricTone(value, tone);
   return (
     <div
-      className="rounded-md border bg-card p-3 flex flex-col gap-1"
+      className="rounded-md border bg-surface p-3 flex flex-col gap-1"
       data-testid={`screen3-metric-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-text-2">
         {label}
       </span>
       <span className={cn('font-mono text-lg font-semibold', toneClass)}>
@@ -416,7 +416,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
             <Icon className="h-5 w-5 mt-0.5 shrink-0" />
             <div>
               <CardTitle className="text-base">Light-backtest verdict</CardTitle>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-text-2 mt-1">
                 {classLabel(payload.strategy_class)} on{' '}
                 <span className="font-mono">{payload.ticker}</span> &middot;{' '}
                 {payload.window_description}
@@ -434,7 +434,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-text-2">
           {style.description}
         </p>
 
@@ -471,12 +471,12 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
         {/* Trade count + sample-size disclaimer. */}
         <div
-          className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-xs"
+          className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-xs"
           data-testid="screen3-trade-count"
         >
-          <span className="text-muted-foreground">
+          <span className="text-text-2">
             Computed across{' '}
-            <span className="font-mono font-semibold text-foreground">
+            <span className="font-mono font-semibold text-text">
               {payload.trade_count}
             </span>{' '}
             trades
@@ -490,12 +490,12 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
         {/* Expandable disclosures section. */}
         <div
-          className="rounded-lg border bg-card"
+          className="rounded-lg border bg-surface"
           data-testid="screen3-disclosures"
         >
           <button
             type="button"
-            className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-muted/40 transition-colors rounded-lg"
+            className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-surface-2/40 transition-colors rounded-lg"
             onClick={() => setDisclosuresOpen((open) => !open)}
             aria-expanded={disclosuresOpen}
             data-testid="screen3-disclosures-toggle"
@@ -505,9 +505,9 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
               Disclosures &amp; caveats
             </span>
             {disclosuresOpen ? (
-              <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              <ChevronUp className="h-4 w-4 text-text-2" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              <ChevronDown className="h-4 w-4 text-text-2" />
             )}
           </button>
 
@@ -515,7 +515,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
             <div className="border-t px-3 py-3 space-y-3 text-xs">
               {payload.disclosures.biases_not_controlled.length > 0 && (
                 <div data-testid="screen3-biases">
-                  <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                  <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                     Biases not controlled
                   </div>
                   <ul className="flex flex-wrap gap-1.5">
@@ -532,13 +532,13 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
               {payload.disclosures.sample_caveats.length > 0 && (
                 <div data-testid="screen3-sample-caveats">
-                  <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                  <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                     Sample caveats
                   </div>
                   <ul className="flex flex-col gap-1">
                     {payload.disclosures.sample_caveats.map((caveat, idx) => (
                       <li key={idx} className="flex gap-2">
-                        <span className="text-muted-foreground">&bull;</span>
+                        <span className="text-text-2">&bull;</span>
                         <span className="leading-relaxed">{caveat}</span>
                       </li>
                     ))}
@@ -548,7 +548,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
               {payload.disclosures.next_step && (
                 <div data-testid="screen3-next-step">
-                  <div className="font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                  <div className="font-semibold uppercase tracking-wide text-text-2 mb-1">
                     Next step
                   </div>
                   <p className="leading-relaxed">
@@ -560,7 +560,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
               {payload.disclosures.biases_not_controlled.length === 0 &&
                 payload.disclosures.sample_caveats.length === 0 &&
                 !payload.disclosures.next_step && (
-                  <p className="italic text-muted-foreground">
+                  <p className="italic text-text-2">
                     No disclosures recorded for this result.
                   </p>
                 )}
@@ -573,13 +573,13 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
          *  that isn't 409 — those land in their own affordance below). */}
         {ctaState.kind === 'error' && (
           <div
-            className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs flex items-start justify-between gap-2"
+            className="rounded-md border border-destructive/30 bg-alert/5 px-3 py-2 text-xs flex items-start justify-between gap-2"
             data-testid="screen3-cta-error"
             role="alert"
           >
             <div className="flex items-start gap-2">
-              <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive" />
-              <span className="leading-relaxed text-destructive">
+              <XCircle className="h-4 w-4 mt-0.5 shrink-0 text-alert" />
+              <span className="leading-relaxed text-alert">
                 {ctaState.message}
               </span>
             </div>
@@ -628,7 +628,7 @@ export default function Screen3Card({ payload }: Screen3CardProps) {
 
         {/* Accept-Strategy CTA — full state machine wired in F.1.C. */}
         <div className="flex items-center justify-between gap-3 pt-1">
-          <span className="text-[11px] text-muted-foreground" data-testid="screen3-cta-caption">
+          <span className="text-[11px] text-text-2" data-testid="screen3-cta-caption">
             {hasPassport
               ? ctaState.kind === 'success'
                 ? `Queued — deep job ${ctaState.deepJobId.slice(0, 8)}…  Redirecting to the lifecycle view.`

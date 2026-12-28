@@ -68,7 +68,7 @@ export default function WeatherDisplay({ weather }: WeatherDisplayProps) {
           {/* Label + score */}
           <div>
             <p className="text-sm font-semibold leading-none">{displayLabel}</p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-text-2 mt-1">
               Score: {weather.weather_score}
             </p>
           </div>

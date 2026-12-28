@@ -127,7 +127,7 @@ export default function ValidationSimulationCard({
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-1 items-center justify-center">
-          <p className="max-w-xl text-center text-xs text-muted-foreground">
+          <p className="max-w-xl text-center text-xs text-text-2">
             Run or load a backtest with a reserved validation holdout to unlock the replay,
             decision telemetry, and discovery-versus-holdout simulation workspace.
           </p>
@@ -158,7 +158,7 @@ export default function ValidationSimulationCard({
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-1 items-center justify-center">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             Validation metadata is unavailable for this backtest.
           </p>
         </CardContent>
@@ -208,10 +208,10 @@ export default function ValidationSimulationCard({
               {title}
             </CardTitle>
             {jobLabel ? (
-              <p className="mt-1 truncate text-[11px] text-muted-foreground">{jobLabel}</p>
+              <p className="mt-1 truncate text-[11px] text-text-2">{jobLabel}</p>
             ) : null}
             {overview.validation_window ? (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[11px] text-text-2">
                 Reserved window: {overview.validation_window.days} days (
                 {overview.validation_window.validation_start_date} →{' '}
                 {overview.validation_window.validation_end_date})
@@ -226,7 +226,7 @@ export default function ValidationSimulationCard({
         </div>
       </CardHeader>
       <CardContent className={isFullMode ? 'space-y-5' : 'space-y-4'}>
-        <p className="text-sm text-muted-foreground">{statusText}</p>
+        <p className="text-sm text-text-2">{statusText}</p>
 
         <div className="flex flex-wrap items-center gap-2">
           {selectedRun?.progress_phase ? (
@@ -248,7 +248,7 @@ export default function ValidationSimulationCard({
 
         {runs.length > 0 ? (
           <div className={`grid gap-1.5 ${isFullMode ? 'lg:max-w-md' : 'sm:max-w-md'}`}>
-            <p className="text-[11px] font-medium text-muted-foreground">Pinned run</p>
+            <p className="text-[11px] font-medium text-text-2">Pinned run</p>
             <Select
               value={runId ?? undefined}
               onValueChange={(value) => setSelectedRunId(value)}
@@ -266,7 +266,7 @@ export default function ValidationSimulationCard({
               </SelectContent>
             </Select>
             {latestRunMutable || latestRunPrepared ? (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-text-2">
                 Playback is pinned to the active run until that lifecycle reaches a terminal state.
               </p>
             ) : null}
@@ -274,16 +274,16 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {selectedRun?.error_message && selectedRun.status === 'failed' ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">{selectedRun.error_message}</p>
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">{selectedRun.error_message}</p>
           </div>
         ) : null}
 
         {runsQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {runsQuery.error instanceof Error
                 ? runsQuery.error.message
                 : 'Failed to load validation run history.'}
@@ -324,9 +324,9 @@ export default function ValidationSimulationCard({
         </div>
 
         {overviewQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {overviewQuery.error instanceof Error
                 ? overviewQuery.error.message
                 : 'Failed to load validation overview.'}
@@ -337,16 +337,16 @@ export default function ValidationSimulationCard({
         {showArtifactLoading ? (
           <div className="flex items-center gap-3 rounded-md border p-3">
             <Loader2 className="h-4 w-4 animate-spin text-primary" />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               Loading persisted playback artifacts for the pinned validation run.
             </p>
           </div>
         ) : null}
 
         {timelineQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {timelineQuery.error instanceof Error
                 ? timelineQuery.error.message
                 : 'Failed to load validation playback timeline.'}
@@ -355,9 +355,9 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {tradesQuery.isError ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {tradesQuery.error instanceof Error
                 ? tradesQuery.error.message
                 : 'Failed to load validation trade ledger.'}
@@ -366,9 +366,9 @@ export default function ValidationSimulationCard({
         ) : null}
 
         {comparisonQuery.isError && selectedRun?.status === 'complete' ? (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-            <AlertCircle className="mt-0.5 h-4 w-4 text-destructive" />
-            <p className="text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-alert/5 p-3">
+            <AlertCircle className="mt-0.5 h-4 w-4 text-alert" />
+            <p className="text-xs text-alert">
               {comparisonQuery.error instanceof Error
                 ? comparisonQuery.error.message
                 : 'Failed to load validation comparison artifact.'}
@@ -389,13 +389,13 @@ export default function ValidationSimulationCard({
             mode={mode}
           />
         ) : selectedRun?.status === 'running' || selectedRun?.status === 'pending' ? (
-          <div className="rounded-md border border-dashed p-4 text-xs text-muted-foreground">
+          <div className="rounded-md border border-dashed p-4 text-xs text-text-2">
             The worker has not emitted enough telemetry yet to hydrate the playback panel. This
             surface will switch into live mode automatically as soon as the first persisted
             artifacts are available.
           </div>
         ) : selectedRun?.status === 'complete' && !hasTimelineArtifact ? (
-          <div className="rounded-md border border-dashed p-4 text-xs text-muted-foreground">
+          <div className="rounded-md border border-dashed p-4 text-xs text-text-2">
             This completed run has not produced playback artifacts yet.
           </div>
         ) : null}

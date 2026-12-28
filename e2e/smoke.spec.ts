@@ -489,6 +489,7 @@ test.describe('frontend smoke', () => {
     ).toBeVisible();
 
     await page.waitForTimeout(3_500);
+    await page.getByRole('tab', { name: 'Trade Simulation' }).click();
 
     await expect(page.getByText('Discovery vs Holdout Comparison')).toBeVisible();
     await expect(
@@ -765,6 +766,7 @@ test.describe('frontend smoke', () => {
 
     const response = await page.goto('/workbench');
     expect(response?.status()).toBe(200);
+    await page.getByRole('tab', { name: 'Trade Simulation' }).click();
 
     await expect(page.getByText('latest narrative')).toBeVisible();
     await expect(page.getByText('latest comparison insight')).toBeVisible();

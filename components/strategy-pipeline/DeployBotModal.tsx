@@ -192,7 +192,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
               className="font-mono"
               data-testid="deploy-ticker-input"
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-2">
               Pre-filled from the passport; the engine refuses mismatched tickers.
             </p>
           </div>
@@ -213,7 +213,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
                 className="font-mono w-32"
                 data-testid="deploy-allocation-input"
               />
-              <span className="text-sm text-muted-foreground">% of fleet</span>
+              <span className="text-sm text-text-2">% of fleet</span>
             </div>
           </div>
 
@@ -222,7 +222,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
               Initial capital (USD)
             </Label>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">$</span>
+              <span className="text-sm text-text-2">$</span>
               <Input
                 id="deploy-initial-capital"
                 type="number"
@@ -237,7 +237,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
           </div>
 
           {exportQ.isLoading && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs text-text-2">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Resolving passport metadata…
             </div>
@@ -245,7 +245,7 @@ export default function DeployBotModal({ view, open, onClose }: DeployBotModalPr
 
           {validationError && (
             <p
-              className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              className="rounded-md bg-alert/10 px-3 py-2 text-xs text-alert"
               data-testid="deploy-validation-error"
             >
               {validationError}

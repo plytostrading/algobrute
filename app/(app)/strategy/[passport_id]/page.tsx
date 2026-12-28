@@ -52,9 +52,9 @@ export default function StrategyLifecyclePage() {
     return (
       <Card data-testid="strategy-page-error">
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertTriangle className="h-8 w-8 text-destructive" />
+          <AlertTriangle className="h-8 w-8 text-alert" />
           <p className="text-sm font-medium">Couldn&apos;t load this strategy</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-text-2">
             {error?.message ?? 'Unexpected error while loading the lifecycle.'}
           </p>
           <Button variant="outline" size="sm" asChild>
@@ -72,9 +72,9 @@ export default function StrategyLifecyclePage() {
     return (
       <Card data-testid="strategy-page-empty">
         <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-          <AlertTriangle className="h-8 w-8 text-muted-foreground" />
+          <AlertTriangle className="h-8 w-8 text-text-2" />
           <p className="text-sm font-medium">Strategy not found</p>
-          <p className="max-w-md text-xs text-muted-foreground">
+          <p className="max-w-md text-xs text-text-2">
             No light-backtest passport matches{' '}
             <span className="font-mono">{passportId?.slice(0, 8) ?? '—'}…</span>{' '}
             for this account.  The passport may have been retired, or it may
@@ -94,6 +94,14 @@ export default function StrategyLifecyclePage() {
   return (
     <div className="flex flex-col gap-4" data-testid="strategy-page">
       <StrategyHeader view={data} />
+      <div className="flex justify-end" data-testid="strategy-actions">
+        <Link
+          href={`/v3/validation/${passportId}`}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          View validation replay →
+        </Link>
+      </div>
       <div className="flex flex-col gap-3" data-testid="strategy-timeline">
         <OriginationStageCard view={data} />
         <LightBacktestStageCard view={data} />

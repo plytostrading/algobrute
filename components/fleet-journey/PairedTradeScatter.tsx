@@ -47,7 +47,7 @@ export function PairedTradeScatter({
 
   if (data.length === 0) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+      <div className="flex h-64 items-center justify-center rounded-md border border-dashed text-sm text-text-2">
         {title
           ? `${title}: no paired trades`
           : 'No trades with shadow counterfactual'}
@@ -64,11 +64,11 @@ export function PairedTradeScatter({
   return (
     <div className="space-y-2">
       {title && (
-        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="text-xs font-semibold uppercase tracking-widest text-text-2">
           {title}
         </div>
       )}
-      <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-4 text-[11px] text-text-2">
         <span>
           <span className="font-mono font-semibold text-green-600">
             {aboveDiagonal}
@@ -76,7 +76,7 @@ export function PairedTradeScatter({
           trades helped by platform
         </span>
         <span>
-          <span className="font-mono font-semibold text-destructive">
+          <span className="font-mono font-semibold text-alert">
             {belowDiagonal}
           </span>{' '}
           trades hurt by platform
@@ -85,20 +85,20 @@ export function PairedTradeScatter({
       <div style={{ height }}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 10 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
             <XAxis
               type="number"
               dataKey="x"
               name="Shadow P&L"
               domain={[lo, hi]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
               label={{
                 value: 'Shadow P&L (what baseline would have earned)',
                 position: 'insideBottom',
                 offset: -8,
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <YAxis
@@ -107,13 +107,13 @@ export function PairedTradeScatter({
               name="Live P&L"
               domain={[lo, hi]}
               tick={{ fontSize: 11 }}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               tickFormatter={(v) => `${Number(v).toFixed(1)}%`}
               label={{
                 value: 'Live P&L (what you earned)',
                 angle: -90,
                 position: 'insideLeft',
-                style: { fontSize: 10, fill: 'hsl(var(--muted-foreground))' },
+                style: { fontSize: 10, fill: 'hsl(var(--text-2))' },
               }}
             />
             <ZAxis range={[20, 20]} />
@@ -122,13 +122,13 @@ export function PairedTradeScatter({
                 { x: lo, y: lo },
                 { x: hi, y: hi },
               ]}
-              stroke="hsl(var(--muted-foreground))"
+              stroke="hsl(var(--text-2))"
               strokeDasharray="3 3"
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                borderColor: 'hsl(var(--border))',
+                backgroundColor: 'hsl(var(--surface-2))',
+                borderColor: 'hsl(var(--hairline))',
                 fontSize: 12,
               }}
               formatter={(v: unknown) => (typeof v === 'number' ? `${v.toFixed(2)}%` : '—')}
@@ -139,7 +139,7 @@ export function PairedTradeScatter({
             />
             <Scatter
               data={data}
-              fill="hsl(var(--primary))"
+              fill="hsl(var(--mint))"
               fillOpacity={0.4}
               isAnimationActive={false}
             />

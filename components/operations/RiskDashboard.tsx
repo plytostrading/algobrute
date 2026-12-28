@@ -32,7 +32,7 @@ const actionIcons: Record<RiskActionType, typeof CheckCircle> = {
   keep: CheckCircle, add: PlusCircle, monitor: Eye, remove: MinusCircle,
 };
 const actionColors: Record<RiskActionType, string> = {
-  keep: 'text-success', add: 'text-info', monitor: 'text-warning', remove: 'text-destructive',
+  keep: 'text-success', add: 'text-info', monitor: 'text-warning', remove: 'text-alert',
 };
 
 function toActionType(type: string): RiskActionType {
@@ -45,7 +45,7 @@ function toActionType(type: string): RiskActionType {
 const gradeColor = (grade: RiskGrade) =>
   grade.startsWith('A') ? 'text-success' :
   grade.startsWith('B') ? 'text-info' :
-  grade.startsWith('C') ? 'text-warning' : 'text-destructive';
+  grade.startsWith('C') ? 'text-warning' : 'text-alert';
 
 export default function RiskDashboard() {
   const { data: weather, isLoading: weatherLoading } = useFleetWeather();
@@ -97,7 +97,7 @@ export default function RiskDashboard() {
   if (!weather) {
     return (
       <div className="flex items-center justify-center h-40">
-        <p className="text-sm text-muted-foreground">Unable to load risk data. Is the backend running?</p>
+        <p className="text-sm text-text-2">Unable to load risk data. Is the backend running?</p>
       </div>
     );
   }
@@ -152,10 +152,10 @@ export default function RiskDashboard() {
                 <span className="text-sm font-semibold capitalize">
                   {getWeatherDisplayLabel(weather.weather_label)}
                 </span>
-                <span className="text-xs text-muted-foreground">· Score: {weather.weather_score}/100</span>
-                <span className="text-xs text-muted-foreground">· Updated {weatherUpdated}</span>
+                <span className="text-xs text-text-2">· Score: {weather.weather_score}/100</span>
+                <span className="text-xs text-text-2">· Updated {weatherUpdated}</span>
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed">
+              <p className="text-sm text-text-2 leading-relaxed">
                 {narrative?.briefing ?? weather.top_recommendation_summary ?? 'Fleet weather data is up to date.'}
               </p>
 
@@ -163,13 +163,13 @@ export default function RiskDashboard() {
               <div>
                 <div className="flex justify-between mb-1">
                   <span className="text-xs font-medium">VaR 95% vs Capital</span>
-                  <span className="font-mono-data text-xs text-muted-foreground">
+                  <span className="font-mono-data text-xs text-text-2">
                     {drawdownPct.toFixed(1)}% / {drawdownTolerance}%
                   </span>
                 </div>
                 {(() => {
                   const pct = Math.min((drawdownPct / drawdownTolerance) * 100, 100);
-                  const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+                  const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
                   return <Progress value={pct} className={`h-2 ${indicatorClass}`} />;
                 })()}
               </div>
@@ -184,18 +184,18 @@ export default function RiskDashboard() {
         <div className="grid gap-4 md:grid-cols-3">
           {budgetItems.map((item, i) => {
             const pct = Math.min((item.current / item.limit) * 100, 100);
-            const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-destructive' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
+            const indicatorClass = pct > 75 ? '[&>[data-slot=progress-indicator]]:bg-alert' : pct > 50 ? '[&>[data-slot=progress-indicator]]:bg-warning' : '[&>[data-slot=progress-indicator]]:bg-success';
             return (
               <Card key={i}>
                 <CardContent className="pt-4">
                   <div className="flex justify-between mb-1.5">
                     <span className="text-xs font-medium">{item.label}</span>
-                    <span className="font-mono-data text-xs text-muted-foreground">
+                    <span className="font-mono-data text-xs text-text-2">
                       {item.current}{item.unit} / {item.limit}{item.unit}
                     </span>
                   </div>
                   <Progress value={pct} className={`h-1.5 mb-3 ${indicatorClass}`} />
-                  <p className="text-xs text-muted-foreground leading-relaxed">{item.explanation}</p>
+                  <p className="text-xs text-text-2 leading-relaxed">{item.explanation}</p>
                 </CardContent>
               </Card>
             );
@@ -227,7 +227,7 @@ export default function RiskDashboard() {
                 { label: 'Net Market Beta', value: weather.net_market_beta.toFixed(2) },
               ].map((row) => (
                 <div key={row.label} className="flex justify-between items-center">
-                  <span className="text-xs text-muted-foreground">{row.label}</span>
+                  <span className="text-xs text-text-2">{row.label}</span>
                   <span className="font-mono-data text-xs font-medium">{row.value}</span>
                 </div>
               ))}
@@ -236,7 +236,7 @@ export default function RiskDashboard() {
               <div className="mt-4 pt-4 border-t">
                 <div className="rounded-lg border-l-4 border-info bg-info/5 p-3">
                   <p className="text-xs font-semibold text-info mb-0.5">Next Step</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{narrative.next_step}</p>
+                  <p className="text-xs text-text-2 leading-relaxed">{narrative.next_step}</p>
                 </div>
               </div>
             )}
@@ -251,7 +251,7 @@ export default function RiskDashboard() {
           </CardHeader>
           <CardContent>
             {recs.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No recommendations at this time.</p>
+              <p className="text-sm text-text-2 text-center py-6">No recommendations at this time.</p>
             ) : (
               <div className="space-y-3">
                 {recs.map((rec) => {
@@ -264,7 +264,7 @@ export default function RiskDashboard() {
                         <ActionIcon className={`h-4 w-4 ${color}`} />
                       </div>
                       <p className="text-sm font-semibold">{rec.title}</p>
-                      <p className="text-xs text-muted-foreground leading-relaxed">{rec.description}</p>
+                      <p className="text-xs text-text-2 leading-relaxed">{rec.description}</p>
                       <RecommendationActionButton
                         recommendationType={rec.recommendationType}
                         botId={rec.botId}

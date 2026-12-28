@@ -7,6 +7,11 @@
  *
  * The actual token validity is enforced on the backend; this cookie is only
  * a UI convenience to avoid showing the dashboard to logged-out users.
+ *
+ * DEV-ONLY BYPASS: when `NEXT_PUBLIC_AUTH_BYPASS_DEV=true` is set AND the
+ * build is in development mode, the middleware skips the auth redirect.
+ * This is for local UI development + automated browser testing only —
+ * the dual gate (env var + NODE_ENV) prevents accidental production bypass.
  */
 
 import { NextResponse } from "next/server";
@@ -14,6 +19,20 @@ import type { NextRequest } from "next/server";
 
 /** Paths that do NOT require authentication. */
 const PUBLIC_PATHS = ["/login"];
+
+/**
+ * Dev-only auth bypass. Both conditions must hold:
+ *   1. NEXT_PUBLIC_AUTH_BYPASS_DEV === "true" in .env.local
+ *   2. NODE_ENV === "development" (set automatically by `next dev`)
+ *
+ * Production builds (`next build && next start`, Cloud Run, etc.) have
+ * NODE_ENV=production so the bypass is structurally unreachable there
+ * even if the env var leaks. The flag is .env.local only — never
+ * committed, never deployed.
+ */
+const AUTH_BYPASS_ACTIVE =
+  process.env.NEXT_PUBLIC_AUTH_BYPASS_DEV === "true" &&
+  process.env.NODE_ENV === "development";
 
 export function middleware(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
@@ -25,6 +44,11 @@ export function middleware(request: NextRequest): NextResponse {
 
   // Always allow public paths through.
   if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) {
+    return NextResponse.next();
+  }
+
+  // Dev bypass — local UI development + Playwright automation only.
+  if (AUTH_BYPASS_ACTIVE) {
     return NextResponse.next();
   }
 

@@ -31,12 +31,12 @@ export function PlatformBaselineDelta({
     deltaTone === 'positive'
       ? 'text-green-600'
       : deltaTone === 'negative'
-        ? 'text-destructive'
-        : 'text-muted-foreground';
+        ? 'text-alert'
+        : 'text-text-2';
 
   return (
-    <div className="rounded-lg border bg-card/60 p-3" title={helpText}>
-      <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+    <div className="rounded-lg border bg-surface/60 p-3" title={helpText}>
+      <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-text-2">
         <span>{label}</span>
         {icon}
       </div>
@@ -53,7 +53,7 @@ function Col({
   label,
   value,
   strong = false,
-  tone = 'text-foreground',
+  tone = 'text-text',
 }: {
   label: string;
   value: string | number;
@@ -62,7 +62,7 @@ function Col({
 }) {
   return (
     <div className="space-y-0.5">
-      <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
+      <div className="text-[9px] uppercase tracking-widest text-text-2">
         {label}
       </div>
       <div

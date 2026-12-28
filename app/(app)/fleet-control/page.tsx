@@ -150,7 +150,7 @@ export default function FleetControlPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Fleet Control</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-2">
             Is the platform earning its keep? Live vs shadow benchmark, controller state, and
             every fleet-scope decision the arbiter has resolved.
           </p>
@@ -227,22 +227,22 @@ export default function FleetControlPage() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={cumulativeSeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                     <XAxis
                       dataKey="label"
                       tick={{ fontSize: 11 }}
-                      stroke="hsl(var(--muted-foreground))"
+                      stroke="hsl(var(--text-2))"
                     />
                     <YAxis
                       tickFormatter={(v) => `${v.toFixed(1)}%`}
                       tick={{ fontSize: 11 }}
-                      stroke="hsl(var(--muted-foreground))"
+                      stroke="hsl(var(--text-2))"
                     />
                     <Tooltip
                       formatter={(v: number) => [`${v.toFixed(2)}%`, 'cumulative']}
                       contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        borderColor: 'hsl(var(--border))',
+                        backgroundColor: 'hsl(var(--surface-2))',
+                        borderColor: 'hsl(var(--hairline))',
                         fontSize: 12,
                       }}
                     />
@@ -298,8 +298,8 @@ export default function FleetControlPage() {
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        borderColor: 'hsl(var(--border))',
+                        backgroundColor: 'hsl(var(--surface-2))',
+                        borderColor: 'hsl(var(--hairline))',
                         fontSize: 12,
                       }}
                     />
@@ -345,26 +345,26 @@ export default function FleetControlPage() {
                 <div className="h-44">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={controllerBars} layout="vertical" margin={{ left: 24 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--hairline))" />
                       <XAxis
                         type="number"
                         domain={[0, 1]}
                         tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
                         tick={{ fontSize: 11 }}
-                        stroke="hsl(var(--muted-foreground))"
+                        stroke="hsl(var(--text-2))"
                       />
                       <YAxis
                         type="category"
                         dataKey="name"
                         tick={{ fontSize: 11 }}
                         width={140}
-                        stroke="hsl(var(--muted-foreground))"
+                        stroke="hsl(var(--text-2))"
                       />
                       <Tooltip
                         formatter={(v: number) => [`${(v * 100).toFixed(1)}%`, 'multiplier']}
                         contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          borderColor: 'hsl(var(--border))',
+                          backgroundColor: 'hsl(var(--surface-2))',
+                          borderColor: 'hsl(var(--hairline))',
                           fontSize: 12,
                         }}
                       />
@@ -521,7 +521,7 @@ export default function FleetControlPage() {
           {policyQ.isLoading ? (
             <Skeleton className="h-32 w-full" />
           ) : policyQ.isError ? (
-            <p className="text-sm text-destructive">
+            <p className="text-sm text-alert">
               Fleet-control framework not enabled for this user.
             </p>
           ) : (
@@ -545,7 +545,7 @@ export default function FleetControlPage() {
               <Separator />
 
               <div className="space-y-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium uppercase tracking-wide text-text-2">
                   Fleet-scope action opt-ins
                 </p>
                 <FleetActionRow
@@ -569,7 +569,7 @@ export default function FleetControlPage() {
               </div>
 
               <div className="flex items-center justify-between border-t pt-4">
-                <div className="text-xs text-muted-foreground">
+                <div className="text-xs text-text-2">
                   Policy ID:{' '}
                   <span className="font-mono">{policyQ.data?.policy_id.slice(0, 8)}…</span>
                 </div>
@@ -578,7 +578,7 @@ export default function FleetControlPage() {
                 </Button>
               </div>
               {updatePolicy.isError && (
-                <p className="text-sm text-destructive">{updatePolicy.error.message}</p>
+                <p className="text-sm text-alert">{updatePolicy.error.message}</p>
               )}
               {updatePolicy.isSuccess && !updatePolicy.isPending && (
                 <p className="flex items-center gap-1 text-sm text-green-600">
@@ -627,7 +627,7 @@ function KpiStrip({
   const multiplier = kpis.fleet_multiplier;
   const multiplierColor =
     multiplier < 0.5
-      ? 'text-destructive'
+      ? 'text-alert'
       : multiplier < 1.0
         ? 'text-amber-500'
         : 'text-green-600';
@@ -660,7 +660,7 @@ function KpiStrip({
             ? ''
             : deltaPositive
               ? 'text-green-600'
-              : 'text-destructive'
+              : 'text-alert'
         }
       />
       <KpiTile
@@ -709,13 +709,13 @@ function KpiTile({
   valueClass?: string;
 }) {
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="rounded-lg border bg-surface p-4">
+      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-text-2">
         <span>{label}</span>
         {icon}
       </div>
       <div className={`mt-2 text-2xl font-semibold ${valueClass ?? ''}`}>{value}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
+      <div className="mt-1 text-xs text-text-2">{sub}</div>
     </div>
   );
 }
@@ -731,23 +731,23 @@ function BenchmarkDeltaPanel({
   return (
     <div className="space-y-3 text-sm">
       <div className="flex items-baseline justify-between">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">Δ equity</span>
+        <span className="text-xs uppercase tracking-wide text-text-2">Δ equity</span>
         <span
-          className={`text-lg font-semibold ${positive ? 'text-green-600' : 'text-destructive'}`}
+          className={`text-lg font-semibold ${positive ? 'text-green-600' : 'text-alert'}`}
         >
           {positive ? '+' : ''}
           {(delta.platform_delta * 100).toFixed(2)}%
         </span>
       </div>
       <div className="flex items-baseline justify-between">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">Δ Sharpe</span>
+        <span className="text-xs uppercase tracking-wide text-text-2">Δ Sharpe</span>
         <span className="font-mono">{delta.sharpe_delta.toFixed(2)}</span>
       </div>
       <div className="flex items-baseline justify-between">
-        <span className="text-xs uppercase tracking-wide text-muted-foreground">Suppressed</span>
+        <span className="text-xs uppercase tracking-wide text-text-2">Suppressed</span>
         <span className="font-mono">{delta.n_suppressed_in_live}</span>
       </div>
-      <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+      <div className="flex items-baseline justify-between text-xs text-text-2">
         <span>live {delta.n_live_trades}</span>
         <span>shadow {delta.n_shadow_trades}</span>
       </div>
@@ -762,7 +762,7 @@ function ShadowTradeTable({ trades }: { trades: ShadowTradeView[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b text-xs uppercase tracking-wide text-text-2">
             <th className="px-2 py-2 text-left font-medium">Entered</th>
             <th className="px-2 py-2 text-left font-medium">Symbol</th>
             <th className="px-2 py-2 text-left font-medium">Side</th>
@@ -779,7 +779,7 @@ function ShadowTradeTable({ trades }: { trades: ShadowTradeView[] }) {
             const pnlPos = (t.realized_pnl_pct ?? 0) >= 0;
             return (
               <tr key={t.shadow_trade_id} className="border-b last:border-b-0">
-                <td className="px-2 py-2 text-xs text-muted-foreground">
+                <td className="px-2 py-2 text-xs text-text-2">
                   {new Date(t.entered_at).toLocaleTimeString()}
                 </td>
                 <td className="px-2 py-2 font-mono">{t.symbol}</td>
@@ -794,7 +794,7 @@ function ShadowTradeTable({ trades }: { trades: ShadowTradeView[] }) {
                 <td className="px-2 py-2 text-right font-mono text-xs">
                   {t.shadow_fill_price.toFixed(2)}
                 </td>
-                <td className="px-2 py-2 text-right font-mono text-xs text-muted-foreground">
+                <td className="px-2 py-2 text-right font-mono text-xs text-text-2">
                   {t.slippage_bps_applied.toFixed(1)}
                 </td>
                 <td className="px-2 py-2 text-right font-mono text-xs">
@@ -803,10 +803,10 @@ function ShadowTradeTable({ trades }: { trades: ShadowTradeView[] }) {
                 <td
                   className={`px-2 py-2 text-right font-mono text-xs ${
                     t.realized_pnl_pct === null
-                      ? 'text-muted-foreground'
+                      ? 'text-text-2'
                       : pnlPos
                         ? 'text-green-600'
-                        : 'text-destructive'
+                        : 'text-alert'
                   }`}
                 >
                   {t.realized_pnl_pct !== null
@@ -842,7 +842,7 @@ function DecisionsTable({ decisions }: { decisions: AutonomyDecisionView[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+          <tr className="border-b text-xs uppercase tracking-wide text-text-2">
             <th className="px-2 py-2 text-left font-medium">Resolved</th>
             <th className="px-2 py-2 text-left font-medium">Controller</th>
             <th className="px-2 py-2 text-left font-medium">Action</th>
@@ -854,7 +854,7 @@ function DecisionsTable({ decisions }: { decisions: AutonomyDecisionView[] }) {
         <tbody>
           {decisions.map((d) => (
             <tr key={d.decision_id} className="border-b last:border-b-0">
-              <td className="px-2 py-2 text-xs text-muted-foreground">
+              <td className="px-2 py-2 text-xs text-text-2">
                 {new Date(d.resolved_at).toLocaleTimeString()}
               </td>
               <td className="px-2 py-2 font-mono text-xs">{d.controller_kind}</td>
@@ -876,7 +876,7 @@ function DecisionsTable({ decisions }: { decisions: AutonomyDecisionView[] }) {
                   ? `${d.suggested_multiplier.toFixed(2)}×`
                   : '—'}
               </td>
-              <td className="px-2 py-2 text-right font-mono text-xs text-muted-foreground">
+              <td className="px-2 py-2 text-right font-mono text-xs text-text-2">
                 {d.latency_ms}
               </td>
             </tr>
@@ -890,8 +890,8 @@ function DecisionsTable({ decisions }: { decisions: AutonomyDecisionView[] }) {
 function FleetMultiplierLine({ value }: { value: number }) {
   const pct = (value * 100).toFixed(0);
   return (
-    <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
-      <span className="text-xs uppercase tracking-wide text-muted-foreground">
+    <div className="flex items-center justify-between rounded-md border bg-surface-2/30 px-3 py-2 text-sm">
+      <span className="text-xs uppercase tracking-wide text-text-2">
         Composed fleet multiplier
       </span>
       <span className="font-mono text-base font-semibold">{pct}%</span>
@@ -909,23 +909,23 @@ function RecommendationCard({
   const target =
     typeof rec.payload?.target_multiplier === 'number' ? rec.payload.target_multiplier : null;
   return (
-    <div className="rounded-md border bg-muted/30 p-4">
+    <div className="rounded-md border bg-surface-2/30 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-medium">
             <Badge variant="outline" className="uppercase">
               {rec.action.replace(/_/g, ' ')}
             </Badge>
-            <span className="text-xs text-muted-foreground">{rec.controller_kind}</span>
+            <span className="text-xs text-text-2">{rec.controller_kind}</span>
           </div>
-          {reason && <p className="mt-2 text-sm text-foreground">{reason}</p>}
+          {reason && <p className="mt-2 text-sm text-text">{reason}</p>}
           {target !== null && (
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-text-2">
               Target sizing multiplier: <span className="font-mono">{target.toFixed(2)}×</span>
             </p>
           )}
         </div>
-        <div className="text-right text-xs text-muted-foreground">
+        <div className="text-right text-xs text-text-2">
           {resolvedAt.toLocaleString()}
         </div>
       </div>
@@ -948,7 +948,7 @@ function FleetActionRow({
     <div className="flex items-start justify-between gap-4">
       <div className="flex-1">
         <div className="text-sm font-medium">{label}</div>
-        <div className="text-xs text-muted-foreground">{description}</div>
+        <div className="text-xs text-text-2">{description}</div>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} />
     </div>
@@ -957,7 +957,7 @@ function FleetActionRow({
 
 function ModeBadge({ mode }: { mode: AutonomyMode }) {
   const tone: Record<AutonomyMode, string> = {
-    advisory_only: 'bg-muted text-muted-foreground',
+    advisory_only: 'bg-surface-2 text-text-2',
     auto_protect_only: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
     auto_protect_and_revalidate: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
     auto_manage_with_bounds: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
@@ -986,9 +986,9 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-10 text-center">
-      <div className="text-muted-foreground">{icon}</div>
+      <div className="text-text-2">{icon}</div>
       <div className="text-sm font-medium">{title}</div>
-      <div className="max-w-sm text-xs text-muted-foreground">{body}</div>
+      <div className="max-w-sm text-xs text-text-2">{body}</div>
     </div>
   );
 }
@@ -1085,7 +1085,7 @@ function EventPlayground({
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="playground-ticker" className="text-xs uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="playground-ticker" className="text-xs uppercase tracking-wide text-text-2">
               Ticker
             </Label>
             <Input
@@ -1139,14 +1139,14 @@ function EventPlayground({
         </div>
 
         {lastAck && lastSide && (
-          <div className="rounded-md border bg-muted/40 p-3 text-sm">
+          <div className="rounded-md border bg-surface-2/40 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="outline" className="uppercase">{lastSide}</Badge>
-              <span className="text-muted-foreground">published</span>
+              <span className="text-text-2">published</span>
               <span className="font-mono">{new Date(lastAck.published_at).toLocaleTimeString()}</span>
               {lastAck.resolved_price != null && (
                 <>
-                  <span className="text-muted-foreground">·</span>
+                  <span className="text-text-2">·</span>
                   <span>
                     price{' '}
                     <span className="font-mono font-semibold">
@@ -1163,7 +1163,7 @@ function EventPlayground({
                       ? 'border-green-500/50 text-green-600'
                       : lastAck.price_source === 'override'
                         ? 'border-amber-500/50 text-amber-600'
-                        : 'border-muted-foreground/40 text-muted-foreground'
+                        : 'border-muted-foreground/40 text-text-2'
                   }
                 >
                   {lastAck.price_source.replace(/_/g, ' ')}
@@ -1174,7 +1174,7 @@ function EventPlayground({
         )}
 
         {(publishRegime.isError || publishSignal.isError || publishTradeClosed.isError) && (
-          <p className="flex items-center gap-1 text-sm text-destructive">
+          <p className="flex items-center gap-1 text-sm text-alert">
             <AlertTriangle className="h-4 w-4" />
             {publishSignal.error?.message ??
               publishTradeClosed.error?.message ??

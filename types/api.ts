@@ -1228,6 +1228,20 @@ export interface FleetBreakerStatus {
   is_tripped: boolean;
   /** 'user_configured' | 'default' */
   thresholds_source: string;
+  /** Where drawdown_pct came from: 'breaker' (the live module's own evaluation) or
+   *  'unavailable' (not measured yet). 0.0 with 'unavailable' means NOT MEASURED, not healthy. */
+  drawdown_source: 'breaker' | 'unavailable';
+  /** Where avg_correlation came from: 'analytics' (the fleet-analytics matrix the
+   *  correlation breaker trips on) or 'unavailable' (no matrix for this regime yet --
+   *  young fleet, fewer than two bots with closed trades). 0.0 with 'unavailable' means
+   *  NOT MEASURED, not diversified. */
+  correlation_source: 'analytics' | 'unavailable';
+  /** Bots currently halted in CIRCUIT_BREAKER (can disagree with is_tripped). */
+  n_bots_halted: number;
+  /** True while the fleet correlation ENTRY HALT is engaged: new entries are refused
+   *  fleet-wide and open positions unwind on their own exits. Not a trip -- is_tripped
+   *  stays false and nothing is liquidated (owner decision O6, 2026-09-03). */
+  correlation_entries_halted: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1678,4 +1692,68 @@ export interface NotificationUnreadCountResponse {
 export interface NotificationMarkReadResponse {
   /** Number of rows actually flipped to read by this call (0 if idempotent no-op). */
   marked_read: number;
+}
+
+// ---------------------------------------------------------------------------
+// Qualification lifecycle (Lane 3A backend — algobrute-engine commit adeecb4)
+//
+// Mirrors algobrute.services.lifecycle_summary.BotLifecycleSummary.
+// Source contract: docs/devplan/qualification-lifecycle/FRONTEND_CONTRACT.md
+// ---------------------------------------------------------------------------
+
+/** A single regime's qualification level on a passport. */
+export type PassportQualificationLevel =
+  | 'unqualified'
+  | 'backfill_diffuse'
+  | 'provisional'
+  | 'qualified';
+
+/** Active monitoring/trading mode of the strategy harness. */
+export type HarnessMode = 'dormant' | 'observing' | 'active';
+
+/**
+ * Customer-facing display copy attached to a qualification level or
+ * harness mode by the backend service.  Keeps the UI free of any
+ * lifecycle-state-to-copy mapping logic — the backend owns the wording.
+ */
+export interface QualificationDisplay {
+  /** e.g. "Active", "Setting up", "Learning" */
+  short_label: string;
+  /** 1-2 sentence customer-facing explanation */
+  caption: string;
+  /** null when nothing actionable */
+  suggested_action: string | null;
+  is_actionable: boolean;
+}
+
+/**
+ * GET /api/v1/bots/{bot_id}/lifecycle?asof=YYYY-MM-DD response shape.
+ * Also returned as ``BotLifecycleSummary[]`` by the per-user variant
+ * ``GET /api/v1/users/{user_id}/lifecycle?asof=YYYY-MM-DD``.
+ */
+export interface BotLifecycleSummary {
+  /** Bot UUID */
+  bot_id: string;
+  /** Passport UUID feeding the bot */
+  passport_id: string;
+
+  overall_level: PassportQualificationLevel;
+  harness_mode: HarnessMode;
+
+  overall_display: QualificationDisplay;
+  mode_display: QualificationDisplay;
+
+  /** Regime name -> qualification level (e.g. "NORMAL" -> "qualified") */
+  per_regime_levels: Record<string, PassportQualificationLevel>;
+  /** Regime name -> short customer-facing label (matches overall_display.short_label vocabulary) */
+  per_regime_short_labels: Record<string, string>;
+  /** e.g. "Active in NORMAL.  Setting up in CRISIS." */
+  capability_phrase: string;
+
+  /** Regime names that have decayed past their freshness window. */
+  expired_regimes: string[];
+  /** Regime names approaching decay (warning-only, still qualified). */
+  warning_regimes: string[];
+  /** null when the passport has no usable creation timestamp. */
+  passport_age_days: number | null;
 }

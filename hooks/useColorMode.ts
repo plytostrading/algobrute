@@ -14,32 +14,38 @@ const STORAGE_KEY = 'color-mode';
  * STORAGE_KEY and applies the class before first paint, preventing flash.
  */
 export function useColorMode(): [ColorMode, (mode: ColorMode) => void] {
-  const [colorMode, setColorModeState] = useState<ColorMode>('light');
+  // Default to 'dark' to match the theme-init script's default. The real
+  // value gets reconciled in the mount effect below by reading the
+  // classList that the theme-init script already applied before hydration.
+  const [colorMode, setColorModeState] = useState<ColorMode>('dark');
+  // Track whether the user has actively changed the mode in THIS session.
+  // We don't write to localStorage on first sync (theme-init owns that
+  // decision); we only write when the user explicitly toggles.
+  const [hasUserChanged, setHasUserChanged] = useState(false);
 
-  // Read saved preference from localStorage on mount
+  // On mount, reconcile state with whatever the theme-init script chose.
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY) as ColorMode | null;
-      if (stored === 'dark' || stored === 'light') {
-        setColorModeState(stored);
-      }
-    } catch {
-      // localStorage blocked (e.g. private browsing in some browsers)
-    }
+    const initial: ColorMode = document.documentElement.classList.contains('light')
+      ? 'light'
+      : 'dark';
+    setColorModeState(initial);
   }, []);
 
-  // Sync to DOM and localStorage whenever mode changes
+  // Sync to DOM whenever mode changes. Write to localStorage ONLY when the
+  // user has actively changed the mode — never on the initial reconcile.
   useEffect(() => {
     document.documentElement.classList.toggle('dark', colorMode === 'dark');
     document.documentElement.classList.toggle('light', colorMode !== 'dark');
+    if (!hasUserChanged) return;
     try {
       localStorage.setItem(STORAGE_KEY, colorMode);
     } catch {
-      // Ignore write failures
+      // Ignore write failures (private browsing, etc.)
     }
-  }, [colorMode]);
+  }, [colorMode, hasUserChanged]);
 
   const setColorMode = useCallback((mode: ColorMode) => {
+    setHasUserChanged(true);
     setColorModeState(mode);
   }, []);
 

@@ -68,15 +68,15 @@ interface StatBoxProps {
 
 function StatBox({ label, value, sub, highlight }: StatBoxProps) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-lg bg-muted/50 px-3 py-2.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="flex flex-col gap-0.5 rounded-lg bg-surface-2/50 px-3 py-2.5">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-text-2">
         {label}
       </span>
-      <span className={`font-mono-data text-lg font-bold leading-none ${highlight ? 'text-destructive' : ''}`}>
+      <span className={`font-mono-data text-lg font-bold leading-none ${highlight ? 'text-alert' : ''}`}>
         {value}
       </span>
       {sub && (
-        <span className="text-[10px] text-muted-foreground">{sub}</span>
+        <span className="text-[10px] text-text-2">{sub}</span>
       )}
     </div>
   );
@@ -120,32 +120,32 @@ function BotADXTooltip({
   if (!active || !payload?.length) return null;
   const entry = payload[0].payload;
   return (
-    <div className="rounded-lg border bg-popover p-3 text-xs shadow-lg min-w-[220px] max-w-[280px]">
+    <div className="rounded-lg border bg-surface-2 p-3 text-xs shadow-lg min-w-[220px] max-w-[280px]">
       <p className="font-semibold text-sm mb-0.5">{entry.botName}</p>
-      <p className="font-mono-data text-muted-foreground mb-2">
+      <p className="font-mono-data text-text-2 mb-2">
         Avg ADX{' '}
-        <span className="font-bold text-foreground">{entry.meanAdx.toFixed(1)}</span>
+        <span className="font-bold text-text">{entry.meanAdx.toFixed(1)}</span>
         {' · '}
         <span style={{ color: directionColor(entry.dominantDirection) }}>
           {directionIcon(entry.dominantDirection)} {entry.dominantDirection}
         </span>
       </p>
-      <div className="border-t border-border pt-2 space-y-1.5">
+      <div className="border-t border-hairline pt-2 space-y-1.5">
         {entry.tickers.map((t) => {
           const dir = t.trend_direction as TrendDirection;
           return (
             <div key={t.ticker} className="grid grid-cols-[2.5rem_1fr_auto] gap-1 font-mono-data items-center">
-              <span className="font-semibold text-foreground">{t.ticker}</span>
-              <span className="text-muted-foreground text-[10px]">{t.trend_strength_label}</span>
+              <span className="font-semibold text-text">{t.ticker}</span>
+              <span className="text-text-2 text-[10px]">{t.trend_strength_label}</span>
               <span className="text-right">
-                <span className="font-bold text-foreground">{t.adx.toFixed(1)}</span>{' '}
+                <span className="font-bold text-text">{t.adx.toFixed(1)}</span>{' '}
                 <span style={{ color: directionColor(dir) }}>{directionIcon(dir)}</span>
               </span>
             </div>
           );
         })}
       </div>
-      <p className="text-[10px] text-muted-foreground mt-2 border-t border-border pt-1.5">
+      <p className="text-[10px] text-text-2 mt-2 border-t border-hairline pt-1.5">
         Wilder ADX · 14-period
       </p>
     </div>
@@ -260,7 +260,7 @@ export default function RiskSnapshotCard() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-destructive">Failed to load risk snapshot.</p>
+          <p className="text-sm text-alert">Failed to load risk snapshot.</p>
         </CardContent>
       </Card>
     );
@@ -279,7 +279,7 @@ export default function RiskSnapshotCard() {
           <CardDescription>Volatility · VaR · Trend strength</CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground text-center py-6">
+          <p className="text-sm text-text-2 text-center py-6">
             No active bots — deploy a bot to see live risk metrics.
           </p>
         </CardContent>
@@ -308,7 +308,7 @@ export default function RiskSnapshotCard() {
           >
             {regimeLabel}
           </Badge>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-[10px] text-text-2">
             <RefreshCw className="inline h-3 w-3 mr-0.5" />
             {formatRelativeTimeFromISOString(data.computed_at)}
           </span>
@@ -348,15 +348,15 @@ export default function RiskSnapshotCard() {
           <>
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="text-xs font-medium text-text-2">
                   Bot Trend Environment (Mean Wilder ADX · 14-period)
                 </p>
-                <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-3 text-[10px] text-text-2">
                   <span className="flex items-center gap-1">
                     <TrendingUp className="h-3 w-3 text-success" /> Bullish
                   </span>
                   <span className="flex items-center gap-1">
-                    <TrendingDown className="h-3 w-3 text-destructive" /> Bearish
+                    <TrendingDown className="h-3 w-3 text-alert" /> Bearish
                   </span>
                   <span className="flex items-center gap-1">
                     <Minus className="h-3 w-3 text-warning" /> Neutral
@@ -479,16 +479,16 @@ export default function RiskSnapshotCard() {
             </div>
 
             {/* ── Summary row ─────────────────────────────────────────── */}
-            <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-xs">
-              <span className="text-muted-foreground">
+            <div className="flex items-center justify-between rounded-lg bg-surface-2/50 px-3 py-2 text-xs">
+              <span className="text-text-2">
                 Avg ADX{' '}
-                <span className="font-mono-data font-semibold text-foreground">
+                <span className="font-mono-data font-semibold text-text">
                   {data.avg_adx.toFixed(1)}
                 </span>
               </span>
-              <span className="text-muted-foreground">
+              <span className="text-text-2">
                 Trending tickers{' '}
-                <span className="font-mono-data font-semibold text-foreground">
+                <span className="font-mono-data font-semibold text-text">
                   {data.trending_ticker_count} / {data.total_ticker_count}
                 </span>
               </span>
@@ -508,7 +508,7 @@ export default function RiskSnapshotCard() {
             </div>
           </>
         ) : (
-          <p className="text-center text-xs text-muted-foreground py-4">
+          <p className="text-center text-xs text-text-2 py-4">
             No active bots — trend data appears once bots are trading.
           </p>
         )}

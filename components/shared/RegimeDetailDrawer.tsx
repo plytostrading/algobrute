@@ -64,7 +64,7 @@ function transitionInterpretation(
   return {
     label: 'Stable',
     description: 'No transition signals detected. Current regime expected to continue.',
-    colorClass: 'text-muted-foreground',
+    colorClass: 'text-text-2',
   };
 }
 
@@ -106,7 +106,7 @@ export default function RegimeDetailDrawer({
         <div className="flex items-center justify-between px-5 py-4 border-b shrink-0">
           <div>
             <h2 className="text-sm font-semibold">{regimeLabel} Regime</h2>
-            <p className="text-xs text-muted-foreground capitalize">
+            <p className="text-xs text-text-2 capitalize">
               {weather.regime_conviction} conviction
             </p>
           </div>
@@ -120,12 +120,12 @@ export default function RegimeDetailDrawer({
           <div className="px-5 py-4 space-y-6">
             {/* ── Current Regime ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Current Regime
               </h3>
               <div className="rounded-lg border p-4 space-y-2">
                 <p className="text-sm font-semibold">{regimeLabel}</p>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-text-2 leading-relaxed">
                   {REGIME_DESCRIPTIONS[weather.current_regime] ?? ''}
                 </p>
               </div>
@@ -133,7 +133,7 @@ export default function RegimeDetailDrawer({
 
             {/* ── Conviction ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Conviction
               </h3>
               <div className="rounded-lg border p-4 space-y-3">
@@ -145,13 +145,13 @@ export default function RegimeDetailDrawer({
                       <div
                         key={i}
                         className={`h-2 w-2 rounded-full ${
-                          i < dotCount ? 'bg-primary' : 'bg-muted'
+                          i < dotCount ? 'bg-mint' : 'bg-surface-2'
                         }`}
                       />
                     ))}
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-text-2 leading-relaxed">
                   {convictionDescription(weather.regime_conviction)}
                 </p>
               </div>
@@ -159,7 +159,7 @@ export default function RegimeDetailDrawer({
 
             {/* ── Transition Status ── */}
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                 Transition Status
               </h3>
               <div className="rounded-lg border p-4 space-y-3">
@@ -167,24 +167,24 @@ export default function RegimeDetailDrawer({
                   <p className={`text-sm font-semibold ${transition.colorClass}`}>
                     {transition.label}
                   </p>
-                  <span className="font-mono-data text-xs text-muted-foreground">
+                  <span className="font-mono-data text-xs text-text-2">
                     {(weather.top_transition_probability * 100).toFixed(0)}%
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-text-2 leading-relaxed">
                   {transition.description}
                 </p>
                 {weather.top_transition_probability > 0.2 && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-2">
                     Most likely target:{' '}
-                    <span className="font-semibold text-foreground">{targetLabel}</span>
+                    <span className="font-semibold text-text">{targetLabel}</span>
                   </p>
                 )}
               </div>
             </section>
 
             {/* Timestamp */}
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[10px] text-text-2">
               Last updated: {new Date(weather.timestamp).toLocaleString()}
             </p>
           </div>

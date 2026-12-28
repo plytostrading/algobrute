@@ -30,6 +30,7 @@ import { getBotStateLabel } from '@/lib/regimeLabel';
 import { formatCurrency } from '@/utils/formatters';
 import { toast } from 'sonner';
 import BotActivityMonitor from '@/components/operations/BotActivityMonitor';
+import LifecyclePanel from '@/components/operations/LifecyclePanel';
 import StrategyDNA from '@/components/portfolio/StrategyDNA';
 import { useBacktestList } from '@/hooks/useBacktestWorkflow';
 import type { BotSnapshot, BotState, BacktestJobSummary } from '@/types/api';
@@ -53,7 +54,7 @@ function findDnaJobId(
       (j) =>
         j.strategy_id === strategyId &&
         j.ticker === ticker &&
-        j.status === 'completed' &&
+        j.status === 'complete' &&
         j.passport_id != null,
     )
     .sort((a, b) => {
@@ -139,7 +140,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                   </Badge>
                 </>
               ) : (
-                <span className="text-sm font-semibold text-muted-foreground">Bot Detail</span>
+                <span className="text-sm font-semibold text-text-2">Bot Detail</span>
               )}
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={onClose}>
@@ -150,19 +151,19 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
 
           {!bot ? (
             <div className="flex-1 flex items-center justify-center">
-              <p className="text-sm text-muted-foreground">Bot not found.</p>
+              <p className="text-sm text-text-2">Bot not found.</p>
             </div>
           ) : (
             <ScrollArea className="flex-1">
               <div className="px-5 py-4 space-y-6">
                 {/* ── Snapshot grid ── */}
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                     Snapshot
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Capital
                       </p>
                       <p className="font-mono-data text-sm font-semibold mt-1">
@@ -170,12 +171,12 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                     </div>
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Unrealized P&amp;L
                       </p>
                       <p
                         className={`font-mono-data text-sm font-semibold mt-1 ${
-                          pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-destructive'
+                          pnlPositive ? 'text-green-600 dark:text-green-400' : 'text-alert'
                         }`}
                       >
                         {pnlPositive ? '+' : ''}
@@ -183,7 +184,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                     </div>
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Open Trades
                       </p>
                       <p className="font-mono-data text-sm font-semibold mt-1">
@@ -191,7 +192,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                     </div>
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Closed Trades
                       </p>
                       <p className="font-mono-data text-sm font-semibold mt-1">
@@ -199,7 +200,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                     </div>
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Sharpe (Realized)
                       </p>
                       <p className="font-mono-data text-sm font-semibold mt-1">
@@ -207,10 +208,10 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                       </p>
                     </div>
                     <div className="rounded-lg border p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <p className="text-[10px] uppercase tracking-wider text-text-2">
                         Bot ID
                       </p>
-                      <p className="font-mono-data text-[10px] text-muted-foreground mt-1 break-all">
+                      <p className="font-mono-data text-[10px] text-text-2 mt-1 break-all">
                         {bot.bot_id}
                       </p>
                     </div>
@@ -219,7 +220,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
 
                 {/* ── Decision engine activity ── */}
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                     Decision Engine
                   </h3>
                   <BotActivityMonitor
@@ -231,15 +232,26 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
 
                 {/* ── Strategy DNA ── */}
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                     Strategy DNA
                   </h3>
                   <StrategyDNA jobId={dnaJobId} compact />
                 </section>
 
-                {/* ── Monitoring indicators ── */}
+                {/* ── Qualification lifecycle (Lane 3B) ── */}
                 <section>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                    Lifecycle
+                  </h3>
+                  <LifecyclePanel
+                    botId={bot.bot_id}
+                    headerLabel={getBotIdentifier(bot)}
+                  />
+                </section>
+
+                {/* ── Monitoring indicators ── */}
+                <section>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                     Monitoring Indicators
                   </h3>
                   <MonitoringPanel report={report} isLoading={reportLoading} />
@@ -247,7 +259,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
 
                 {/* ── Actions ── */}
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-2 mb-3">
                     Actions
                   </h3>
                   <div className="flex flex-wrap gap-2">
@@ -281,7 +293,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-muted-foreground hover:text-destructive"
+                            className="text-text-2 hover:text-alert"
                           >
                             Retire Bot
                           </Button>
@@ -297,7 +309,7 @@ export default function BotDetailDrawer({ botId, bots, onClose }: BotDetailDrawe
                           <AlertDialogFooter>
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              className="bg-alert text-bg hover:bg-alert/90"
                               onClick={() => {
                                 retireBot.mutate(bot.bot_id, {
                                   onSuccess: onClose,
